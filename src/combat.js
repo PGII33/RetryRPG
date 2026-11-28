@@ -7,7 +7,7 @@ import { save, combat, setCombat, persist, runState, addItem } from "./state.js"
 import { totals, inheritedBonuses, inheritedDomainBonuses } from "./formulas.js";
 import { classLineage } from "./activities.js";
 import { attackAvailability, classProgressionHistory, attackMasteryStats } from "./progression.js";
-import { gainClassXp, gainMastery, advanceYear, die, log, refreshShop, completeAction } from "./actions.js";
+import { gainClassXp, gainMastery, advanceYear, die, log, refreshShop, completeAction, spendGold } from "./actions.js";
 import { renderGame } from "./ui.js";
 
 export { ENEMY_STATUS_EFFECTS, PLAYER_STATUS_EFFECTS };
@@ -332,6 +332,24 @@ export function autoTurn() {
   resolveRound(a || ATTACKS[0]);
 }
 
+export function countPlayerRelics(run) {
+  if (!run) return 0;
+  let count = 0;
+  Object.entries(run.inventory || {}).forEach(([id, amount]) => {
+    const it = item(id);
+    if (it && (it.rarity === "Rare" || it.rarity === "Mythique" || it.kind === "valuable")) {
+      count += amount;
+    }
+  });
+  Object.values(run.equipment || {}).forEach(id => {
+    const it = item(id);
+    if (it && (it.rarity === "Rare" || it.rarity === "Mythique" || it.kind === "valuable")) {
+      count += 1;
+    }
+  });
+  return count;
+}
+
 export function resolveRound(a) {
   if (!a || !combat || combat.finished) return;
   const r = save.run;
@@ -349,6 +367,10 @@ const stats = attackMasteryStats(r, a);
   const check = attackAvailability(r, a, cost);
   if (!check.available) return notify(check.reasons[0] || "Attaque indisponible.");
   r.mana -= cost;
+  if (a.goldCost) {
+    spendGold(a.goldCost);
+    line += ` (-${a.goldCost} or)`;
+  }
   if (a.classId && (classLineage(r.classId).includes(a.classId) || classProgressionHistory(r).includes(a.classId))) {
     const classXp = gainClassXp(0.25, classLineage(r.classId).includes(a.classId) ? null : a.classId);
     line += ` +${classXp} XP de classe.`;
@@ -365,11 +387,15 @@ const stats = attackMasteryStats(r, a);
   if (Math.random() * 100 > stats.accuracy + (tot.accuracy - 80) + (weaponLegacy.accuracy || 0)) {
       line += " L'attaque échoue.";
     } else {
-      let damage = stats.power +
-        (a.type === "magic" ? tot.magicPower + (elementLegacy.magicPower || 0) : tot.strength * 0.7) +
-        (a.luckScaling ? tot.luck * a.luckScaling : 0) +
-        (weaponLegacy.damage || 0) +
-        (inherited.damage || 0);
+    const relicBonus = a.relicScaling ? countPlayerRelics(r) * a.relicScaling : 0;
+    const goldBonus = a.goldScaling ? Math.min(40, (r.gold || 0) * a.goldScaling) : 0;
+    let damage = stats.power +
+     (a.type === "magic" ? tot.magicPower + (elementLegacy.magicPower || 0) : tot.strength * 0.7) +
+     (a.luckScaling ? tot.luck * a.luckScaling : 0) +
+     relicBonus +
+     goldBonus +
+     (weaponLegacy.damage || 0) +
+     (inherited.damage || 0);
       if (r.hp < r.maxHp * 0.3) {
         damage *= 1.15;
         line += " Berserker augmente les dégâts.";
@@ -396,6 +422,13 @@ const stats = attackMasteryStats(r, a);
       }
       if (e.hp > 0 && a.status?.length) {
         const statusMessages = applyEnemyStatuses(e, a.status, a.statusChance ?? 1);
+        if (statusMessages.length) {
+          line += ` ${statusMessages.join(", ")}.`;
+        }
+      }
+      if (e.hp > 0 && a.randomStatus?.length) {
+        const picked = a.randomStatus[Math.floor(Math.random() * a.randomStatus.length)];
+        const statusMessages = applyEnemyStatuses(e, [picked], a.statusChance ?? 1);
         if (statusMessages.length) {
           line += ` ${statusMessages.join(", ")}.`;
         }
@@ -449,6 +482,10 @@ export function finishCombat(win) {
     combat.log.unshift(`Défaite dans ${z.name} contre ${e.name}.`);
     log(`Défaite dans ${z.name} contre ${e.name}.`);
     return die("Vos blessures de combat sont mortelles.");
+  }
+  r.clearedZones ||= [];
+  if (!r.clearedZones.includes(z.id)) {
+    r.clearedZones.push(z.id);
   }
   const reward = z.reward[Math.floor(Math.random() * z.reward.length)];
   const gained = [];

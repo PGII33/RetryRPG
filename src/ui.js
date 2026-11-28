@@ -269,7 +269,7 @@ export function attackCard(a) {
   const levelBadge = (a.weapon || a.element) ? ` · ${stats.levelLabel}` : "";
   const check = attackAvailability(save.run, a, cost);
   const lockNote = !check.available ? `<small class="danger">${esc(check.reasons.join(" · "))}</small>` : "";
-  return `<article class="attack-card${check.available ? "" : " locked"}" data-attack-card="${a.id}"><strong>${esc(a.name)}${levelBadge}</strong><small>${a.damage || a.type} · puissance ${stats.power} · Précision : ${stats.accuracy}% · ${cost} mana</small>${attackTagsMarkup(a)}<p>${esc(a.desc)}</p>${lockNote}<button class="mini-button" data-attack="${a.id}" ${check.available ? "" : "disabled"}>Utiliser</button></article>`;
+  return `<article class="attack-card${check.available ? "" : " locked"}" data-attack-card="${a.id}"><strong>${esc(a.name)}${levelBadge}</strong><small>${a.damage || a.type} · puissance ${stats.power} · Précision : ${stats.accuracy}% · ${a.goldCost ? `${a.goldCost} or` : `${cost} mana`}</small>${attackTagsMarkup(a)}<p>${esc(a.desc)}</p>${lockNote}<button class="mini-button" data-attack="${a.id}" ${check.available ? "" : "disabled"}>Utiliser</button></article>`;
 }
 
 export function lockedAttackCard(a) {
@@ -307,7 +307,7 @@ export function formatAttackDetails(a) {
     details.push(`Précision : ${stats.accuracy}%`);
   }
 
-  details.push(`Coût : ${effectiveAttackCost(a)} mana`);
+  details.push(a.goldCost ? `Coût : ${a.goldCost} or` : `Coût : ${effectiveAttackCost(a)} mana`);
 
   if (a.weapon) {
     details.push(`Arme : ${WEAPONS[a.weapon] || a.weapon}`);

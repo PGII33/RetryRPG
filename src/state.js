@@ -49,6 +49,9 @@ export function newRun() {
     techniqueMastery: { concentration: { xp: 0 }, manaExpansion: { xp: 0 } },
     equipmentRefinement: 0,
     discoveredZones: [],
+    clearedZones: [],
+    goldSpent: 0,
+    discoveredZones: [],
     classXP: 0,
     classXPById: {},
     jobXP: 0,
@@ -69,6 +72,8 @@ export function normalizeLoadedSave(raw) {
   if (raw.schema !== 3) raw.schema = 3;
   if (raw.run) {
     raw.run.discoveredZones ||= [];
+    raw.run.clearedZones ||= [];
+    raw.run.goldSpent ||= 0;
     raw.run.techniqueMastery ||= {};
     if (typeof raw.run.techniqueMastery.concentration === "number") {
       raw.run.techniqueMastery.concentration = { xp: raw.run.techniqueMastery.concentration * 5 };
@@ -210,6 +215,8 @@ export function ensureSaveShape() {
   r.techniqueMastery.manaExpansion ||= { xp: 0 };
   r.equipmentRefinement ||= 0;
   r.discoveredZones ||= [];
+  r.clearedZones ||= [];
+  r.goldSpent ||= 0;
   r.log ||= [];
   r.learned ||= ["punch"];
   r.statuses ||= [];

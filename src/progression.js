@@ -16,12 +16,15 @@ export const CLASS_EVOLUTION_STATS = {
   reaver: [{ strength: 0.5 }, { strength: 0.5, agility: 0.5 }],
   archer: [{ agility: 0.5 }, { agility: 0.5, strength: 0.5 }],
   rogue: [{ agility: 0.5 }, { agility: 0.5, luck: 0.5 }],
+  relicHunter: [{ agility: 0.5 }, { agility: 0.5, knowledge: 0.5 }],
   fireMage: [{ magic: 0.5 }, { magic: 0.5, luck: 0.5 }],
   evoker: [{ magic: 0.5 }, { magic: 0.5, knowledge: 0.5 }],
   iceMage: [{ magic: 0.5 }, { magic: 0.5, constitution: 0.5 }],
   windMage: [{ magic: 0.5 }, { magic: 0.5, agility: 0.5 }],
   earthMage: [{ magic: 0.5 }, { magic: 0.5, constitution: 0.5 }],
-  primordial: [{ magic: 0.5 }, { magic: 0.5, knowledge: 0.5 }]
+  primordial: [{ magic: 0.5 }, { magic: 0.5, knowledge: 0.5 }],
+  richman: [{ luck: 0.5 }, { luck: 0.5, strength: 0.5 }],
+  fateProdigy: [{ luck: 0.5 }, { luck: 0.5, magic: 0.5 }]
 };
 
 export function masteryDomain(id) {
@@ -153,6 +156,9 @@ export function attackAvailability(run, attack, effectiveManaCost = null) {
   if ((run.mana || 0) < manaCost) {
     insufficientMana = true;
     reasons.push(`Mana insuffisant (${manaCost} requis)`);
+  }
+  if (attack.goldCost && (run.gold || 0) < attack.goldCost) {
+    reasons.push(`Or insuffisant (${attack.goldCost} po requis)`);
   }
 
   return {

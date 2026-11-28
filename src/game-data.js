@@ -52,7 +52,10 @@ export const CLASSES = {
   ranger: { name: "Rôdeur", description: "Exploration et survie.", stat: "agility", unlock: s => s.run.maxStats.agility >= STAT_UNLOCK },
   archer: { name: "Archer", description: "Évolution du Rôdeur spécialisée dans les arcs.", stat: "agility", parent: "ranger", hidden: true, weapon: "bow", unlock: s => s.run.classId === "ranger" && s.run.weaponMastery.bow.xp >= EXP_UNLOCK },
   rogue: { name: "Voleur", description: "Évolution du Rôdeur spécialisée dans la précision et les dagues.", stat: "agility", parent: "ranger", hidden: true, weapon: "dagger", unlock: s => s.run.classId === "ranger" && s.run.weaponMastery.dagger.xp >= EXP_UNLOCK },
-  luckyman: { name: "Fortuneur", description: "Chance élevée pour des tirages avantageux.", stat: "luck", unlock: s => s.run.explorations >= 20 }
+  relicHunter: { name: "Chasseur de reliques", description: "Évolution du Rôdeur dont la puissance croît avec les trésors et reliques qu'il transporte.", stat: "agility", parent: "ranger", hidden: true, unlock: s => s.run.classId === "ranger" && (s.run.discoveredZones?.length || 0) >= 5 && (s.run.itemsFound || 0) >= 8 },
+  luckyman: { name: "Fortuneur", description: "Chance élevée pour des tirages avantageux.", stat: "luck", unlock: s => s.run.explorations >= 20 },
+  richman: { name: "Plein aux as", description: "Évolution du Fortuneur qui convertit sa fortune brute en puissance de frappe.", stat: "luck", parent: "luckyman", hidden: true, unlock: s => s.run.classId === "luckyman" && (s.run.goldSpent || 0) >= 500 },
+  fateProdigy: { name: "Prodige du destin", description: "Continuité du Fortuneur capable de plier les probabilités à sa volonté.", stat: "luck", parent: "luckyman", hidden: true, unlock: s => s.run.classId === "luckyman" && (s.run.clearedZones || []).includes("catacombs") },
 };
 export const JOBS = {
   none: { name: "Sans métier", description: "Travail simple, revenus faibles.", stat: null, unlock: () => true, work: 12 },
@@ -100,7 +103,6 @@ ITEMS.push(
   { id: "frost-orb", name: "Orbe cryogène", kind: "equipment", rarity: "Rare", slot: "main", weapon: "catalyst", classWeapon: "iceMage", price: 180, sell: 98, bonus: { magic: 2, magicPower: 5, iceRes: 5 }, req: { magic: 7 }, description: "Un orbe pour le Mage de glace." },
   { id: "rogue-daggers", name: "Dagues jumelles", kind: "equipment", rarity: "Rare", slot: "main", weapon: "dagger", classWeapon: "rogue", price: 145, sell: 78, bonus: { agility: 2, accuracy: 5, crit: 3 }, req: { agility: 6 }, description: "Les lames rapides du Voleur." },
   { id: "ranger-longbow", name: "Arc des lisières", kind: "equipment", rarity: "Rare", slot: "main", weapon: "bow", classWeapon: "ranger", price: 155, sell: 84, bonus: { agility: 2, attackSpeed: 3, accuracy: 5 }, req: { agility: 6 }, description: "Un arc pour le Rôdeur." },
-  { id: "alchemist-vial", name: "Baguette de distillation", kind: "equipment", rarity: "Rare", slot: "main", weapon: "catalyst", classWeapon: "alchemist", price: 150, sell: 82, bonus: { knowledge: 2, magicPower: 3, lifeRegen: 2 }, req: { knowledge: 6 }, description: "Le catalyseur de l'Alchimiste." },
   { id: "primordial-core", name: "Lance des origines", kind: "equipment", rarity: "Mythique", slot: "main", weapon: "spear", classWeapon: "primordial", price: 260, sell: 140, bonus: { magic: 3, strength: 2, magicPower: 7, fireRes: 3, iceRes: 3, windRes: 3, earthRes: 3 }, req: { magic: 8 }, description: "Une arme adaptée à l'Arcaniste primordial." },
   { id: "iron-helm", name: "Heaume de garde", kind: "equipment", rarity: "Commun", slot: "helmet", price: 48, sell: 25, bonus: { constitution: 1, defense: 3 }, req: { constitution: 4 }, description: "Protège efficacement la tête." },
   { id: "scholar-hood", name: "Capuche de l'érudit", kind: "equipment", rarity: "Inhabituel", slot: "helmet", price: 70, sell: 38, bonus: { knowledge: 2, magicResistance: 2 }, req: { knowledge: 4 }, description: "Un couvre-chef chargé de notes." },
@@ -136,16 +138,22 @@ export const CLASS_STARTING_EQUIPMENT = {
   ranger: null,
   luckyman: null,
 
+  fireMage: null,
+  iceMage: null,
+  windMage: null,
+  earthMage: null,
+  primordial: null,
+
+  richman: null,
+  fateProdigy: null,
+
+  relicHunter: null,
+
   knight: "iron-sword",
   lancer: "wooden-spear",
   hammerer: "mallet-hammer",
   reaver: "wood-axe",
-  fireMage: "ember-wand",
-  iceMage: "frost-wand",
-  windMage: "wind-wand",
-  earthMage: "earth-wand",
   evoker: "oak-staff",
-  primordial: "oak-staff",
   archer: "short-bow",
   rogue: "iron-dagger"
 };
@@ -176,7 +184,10 @@ export const ATTACKS = [
   { id: "lucky-punch", name: "Lucky Punch", type: "physical", damage: "blunt", power: 6, accuracy: 88, mana: 0, classId: "luckyman", luckScaling: 0.6, luckCritBonus: 10, desc: "Un coup imprévisible dont la puissance et les chances de critique augmentent avec la Chance." },
   { id: "hammerer-smash", name: "Impact dévastateur", type: "physical", damage: "blunt", power: 19, accuracy: 83, mana: 6, weapon: "hammer", classId: "hammerer", status: ["stun"], statusChance: 0.4, desc: "Un coup de marteau écrasant pouvant étourdir la cible." },
   { id: "reaver-cleave", name: "Entaille sauvage", type: "physical", damage: "slash", power: 18, accuracy: 90, mana: 5, weapon: "axe", classId: "reaver", desc: "Un puissant coup de hache capable de fendre les défenses adverses." },
-  { id: "evoker-overload", name: "Surcharge arcanique", type: "magic", damage: "magic", power: 20, accuracy: 93, mana: 11, weapon: "catalyst", classId: "evoker", desc: "Le catalyseur concentre le mana pour libérer une décharge arcanique dévastatrice." }
+  { id: "evoker-overload", name: "Surcharge arcanique", type: "magic", damage: "magic", power: 20, accuracy: 93, mana: 11, weapon: "catalyst", classId: "evoker", desc: "Le catalyseur concentre le mana pour libérer une décharge arcanique dévastatrice." },
+  { id: "gold-rain", name: "Pluie d'or", type: "physical", damage: "blunt", power: 16, accuracy: 95, mana: 0, goldCost: 15, luckScaling: 0.7, goldScaling: 0.04, classId: "richman", desc: "Projette 15 pièces d'or à pleine puissance. Les dégâts augmentent avec votre Chance et votre or en poche." },
+  { id: "fate-draw", name: "Tirage du destin", type: "magic", damage: "magic", power: 15, accuracy: 96, mana: 8, luckScaling: 0.9, luckCritBonus: 18, randomStatus: ["burn", "slow", "poison", "defenseDown"], classId: "fateProdigy", desc: "Manipule le destin pour frapper avec une chance critique décuplée et infliger une altération aléatoire." },
+  { id: "relic-strike", name: "Frappe de relique", type: "physical", damage: "pierce", power: 14, accuracy: 96, mana: 5, relicScaling: 1.5, classId: "relicHunter", status: ["defenseDown"], statusChance: 0.5, desc: "Exploite l'énergie des reliques transportées (+1.5 puissance par objet rare, mythique ou de valeur)." }
 ];
 export const ZONES = [
   { id: "forest", name: "Forêt ancienne", difficulty: 1, description: "Loups et gobelins entre les racines.", enemy: ["Loup ancien", "Gobelin rôdeur"], reward: ["ore", "health-potion", "medicinal-herb"] },

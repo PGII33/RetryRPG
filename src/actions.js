@@ -90,6 +90,12 @@ export function advanceYear() {
   persist();
 }
 
+export function spendGold(amount) {
+  if (!save.run || amount <= 0) return;
+  save.run.gold = Math.max(0, (save.run.gold || 0) - amount);
+  save.run.goldSpent = (save.run.goldSpent || 0) + amount;
+}
+
 export function gainStat(key, amount = 0.1) {
   save.run.stats[key] += amount;
 }
@@ -375,7 +381,7 @@ export function doAction(id) {
   if (id === "work:scholar:read") {
     if (r.jobId !== "scholar") return notify("Cette activité est réservée aux érudits.");
     if ((r.gold || 0) < 20) return notify("Vous n'avez pas assez d'or (20 po nécessaires).");
-    r.gold -= 20;
+    spendGold(20);
     r.mana = Math.min(totals().maxMana, r.mana + 15);
     const mg = gainMastery("techniqueMastery", "manaExpansion", 2);
     r.workActions++;
@@ -388,7 +394,7 @@ export function doAction(id) {
   if (id === "work:blacksmith:upgrade:gold") {
     if (r.jobId !== "blacksmith") return notify("Cette activité est réservée aux forgerons.");
     if ((r.gold || 0) < 30) return notify("Vous n'avez pas assez d'or (30 po nécessaires).");
-    r.gold -= 30;
+    spendGold(30);
     r.equipmentRefinement = (r.equipmentRefinement || 0) + 1;
     r.workActions++;
     const jobXp = gainJobXp(BASE_JOB_XP);
@@ -417,7 +423,7 @@ export function doAction(id) {
     if (r.jobId !== "alchemist") return notify("Cette activité est réservée aux alchimistes.");
     if (!r.diseases.length) return notify("Vous ne souffrez d'aucune maladie à soigner.");
     if ((r.gold || 0) < 25) return notify("Vous n'avez pas assez d'or (25 po nécessaires).");
-    r.gold -= 25;
+    spendGold(25);
     r.workActions++;
     const jobXp = gainJobXp(BASE_JOB_XP);
     advanceYear();
@@ -506,6 +512,11 @@ export function exploreZone(zoneId) {
   const locked = z.req && (z.req.stat ? s[z.req.stat] < z.req.value : level(r.elementMastery[z.req.element]?.xp || 0) < z.req.value);
   if (locked) return notify("Cette zone n'est pas encore accessible.");
   if (!r.discoveredZones.includes(z.id)) {
+    if (r.classId === "relicHunter" && Math.random() < 0.25) {
+    addItem("old-gem");
+    r.itemsFound++;
+    log("Instinct du Chasseur de reliques : Gemme ancienne supplémentaire déterrée !");
+  }
     r.discoveredZones.push(z.id);
     save.legacy.discoveries = [...new Set([...(save.legacy.discoveries || []), z.id])];
     refreshShop(false);
@@ -528,7 +539,7 @@ export function buy(id) {
   if (combat) return;
   const i = item(id);
   if (!i || save.run.gold < i.price) return;
-  save.run.gold -= i.price;
+  spendGold(i.price);
   addItem(id);
   log(`Achat : ${i.name} x1.`);
   persist();

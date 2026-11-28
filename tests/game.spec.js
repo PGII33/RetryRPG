@@ -1174,16 +1174,18 @@ test("weapon attacks require an equipped compatible weapon, block inventory-only
 });
 
 test("each created class receives and auto-equips its starting equipment without duplicating on reload", async ({ page }) => {
-  const cases = [
+  const withStarter = [
     { classId: "lancer", itemId: "wooden-spear", slot: "main" },
     { classId: "reaver", itemId: "wood-axe", slot: "main" },
     { classId: "hammerer", itemId: "mallet-hammer", slot: "main" },
     { classId: "archer", itemId: "short-bow", slot: "main" },
     { classId: "rogue", itemId: "iron-dagger", slot: "main" },
-    { classId: "fireMage", itemId: "ember-wand", slot: "main" },
+    { classId: "evoker", itemId: "oak-staff", slot: "main" },
   ];
 
-  for (const c of cases) {
+  const withoutStarter = ["mage", "fireMage", "iceMage", "windMage", "earthMage", "primordial"];
+
+  for (const c of withStarter) {
     await page.evaluate(classId => {
       const key = "retry-rpg-save-v2";
       const save = JSON.parse(localStorage.getItem(key)) || { schema: 3, legacy: { deaths: 0, abandoned: 0, totalActions: 0, bestAge: 16, goldEarned: 0, unlockedClasses: ["none"], unlockedJobs: ["none"], talents: [], classStatBonuses: {}, history: {}, characters: [], discoveries: [] }, run: null };
@@ -1206,6 +1208,24 @@ test("each created class receives and auto-equips its starting equipment without
     expect(afterReload.inventory[c.itemId]).toBe(1);
     expect(afterReload.equipment[c.slot]).toBe(c.itemId);
   }
+
+  for (const classId of withoutStarter) {
+    await page.evaluate(id => {
+      const key = "retry-rpg-save-v2";
+      const save = JSON.parse(localStorage.getItem(key));
+      save.run = null;
+      if (!save.legacy.unlockedClasses.includes(id)) save.legacy.unlockedClasses.push(id);
+      localStorage.setItem(key, JSON.stringify(save));
+    }, classId);
+    await page.reload();
+
+    await page.locator(`input[name="class"][value="${classId}"]`).check();
+    await page.getByRole("button", { name: "Commencer à 16 ans" }).click();
+
+    const createdRun = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
+    expect(createdRun.equipment.main).toBeUndefined();
+    expect(Object.keys(createdRun.inventory)).toEqual(["health-potion"]);
+  }
 });
 
 test("class evolution preserves parent attacks while direct advanced class creation does not inherit parent attacks", async ({ page }) => {
@@ -1226,7 +1246,7 @@ test("class evolution preserves parent attacks while direct advanced class creat
   expect(directFireMage.learned).toContain("punch");
   expect(directFireMage.learned).toContain("fire-sphere");
   expect(directFireMage.learned).not.toContain("mana-sphere");
-  expect(directFireMage.equipment.main).toBe("ember-wand");
+  expect(directFireMage.equipment.main).toBeUndefined();
 
   // Combat UI shows mana-sphere as locked by class
   await page.getByRole("button", { name: "Combat", exact: true }).click();
@@ -1252,6 +1272,7 @@ test("class evolution preserves parent attacks while direct advanced class creat
   expect(evolvedFireMage.learned).toContain("punch");
   expect(evolvedFireMage.learned).toContain("mana-sphere");
   expect(evolvedFireMage.learned).toContain("fire-sphere");
+  expect(evolvedFireMage.equipment.main).toBeUndefined();
   expect(new Set(evolvedFireMage.learned).size).toBe(evolvedFireMage.learned.length);
 
   // Reload preserves history, equipment, and unlocked attacks
@@ -1259,7 +1280,7 @@ test("class evolution preserves parent attacks while direct advanced class creat
   const afterReload = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
   expect(afterReload.classHistory).toEqual(["mage", "fireMage"]);
   expect(afterReload.learned).toEqual(evolvedFireMage.learned);
-  expect(afterReload.equipment.main).toBe("ember-wand");
+  expect(afterReload.equipment.main).toBeUndefined();
 });
 
 test("legacy saves without classHistory remain compatible and preserve existing gear and attacks", async ({ page }) => {
