@@ -1,7 +1,7 @@
 import {
-  CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, ITEMS, ATTACKS, RANDOM_NAMES, ZONES, MASTERY_DOMAINS
+  CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, ITEMS, ATTACKS, RANDOM_NAMES, ZONES, MASTERY_DOMAINS, GAMBLER_BETS
 } from "./game-data.js";
-import { notify, statName, fmtBonuses, item } from "./game-helpers.js?v=3";
+import { notify, statName, fmtBonuses, item, gamblerBetAmount, countAlchemistIngredients, estimatedAlchemistHarvest } from "./game-helpers.js?v=3";
 import {
   save, persist, runState, qty, addItem, removeItem, setSaveRun, setCombat, newRun, combat
 } from "./state.js";
@@ -197,67 +197,7 @@ export function rest() {
   renderGame();
 }
 
-export const GAMBLER_BETS = {
-  prudent: {
-    label: "Pari prudent",
-    description: "Miser au moins 10 po ou 20% de votre or pour un gain sûr.",
-    betRatio: 0.20,
-    minBet: 10,
-    multiplier: 1.5,
-    baseChance: 0.62,
-    maxCap: 0.95
-  },
-  moderate: {
-    label: "Pari modéré",
-    description: "Miser au moins 25 po ou 35% de votre or pour doubler la mise.",
-    betRatio: 0.35,
-    minBet: 25,
-    multiplier: 2.0,
-    baseChance: 0.48,
-    maxCap: 0.92
-  },
-  bold: {
-    label: "Pari audacieux",
-    description: "Miser au moins 50 po ou 50% de votre or pour un gain substantiel.",
-    betRatio: 0.50,
-    minBet: 50,
-    multiplier: 2.6,
-    baseChance: 0.36,
-    maxCap: 0.88
-  },
-  risky: {
-    label: "Pari risqué",
-    description: "Miser au moins 100 po ou 75% de votre or à haute cote.",
-    betRatio: 0.75,
-    minBet: 100,
-    multiplier: 3.5,
-    baseChance: 0.24,
-    maxCap: 0.82
-  },
-  allin: {
-    label: "Tout ou rien",
-    description: "Miser l'intégralité de votre or (minimum 30 po) pour tenter le jackpot.",
-    betRatio: 1.0,
-    minBet: 30,
-    multiplier: 4.5,
-    baseChance: 0.16,
-    maxCap: 0.78
-  },
-  jackpot: {
-    label: "Coup de folie",
-    description: "Miser l'intégralité de votre fortune (minimum 150 po) sur un tirage extrême.",
-    betRatio: 1.0,
-    minBet: 150,
-    multiplier: 7.0,
-    baseChance: 0.08,
-    maxCap: 0.65
-  }
-};
 
-export function gamblerBetAmount(gold, betCfg) {
-  if (betCfg.betRatio >= 1.0) return Math.max(betCfg.minBet, gold);
-  return Math.max(betCfg.minBet, Math.floor(gold * betCfg.betRatio));
-}
 
 export function doAction(id) {
   if (combat) return notify("Impossible d'effectuer une action pendant un combat.");
@@ -438,7 +378,7 @@ export function doAction(id) {
     if (r.jobId !== "alchemist") return notify("Cette activité est réservée aux alchimistes.");
     const pool = ITEMS.filter(i => i.kind === "ingredient");
     if (!pool.length) return notify("Aucun ingrédient défini dans le catalogue.");
-    const foundCount = estimatedAlchemistHarvest();
+    const foundCount = estimatedAlchemistHarvest(totals());
     const counts = {};
     for (let k = 0; k < foundCount; k++) {
       const picked = pool[Math.floor(Math.random() * pool.length)];
@@ -763,15 +703,8 @@ export function startLife(e) {
   renderCreate();
 }
 
-
 export function alchemistIngredientIds() {
   return ITEMS.filter(i => i.kind === "ingredient" && qty(i.id) > 0).map(i => i.id);
-}
-
-export function countAlchemistIngredients() {
-  return ITEMS
-    .filter(i => i.kind === "ingredient")
-    .reduce((sum, i) => sum + qty(i.id), 0);
 }
 
 export function consumeAlchemistIngredients(count) {
@@ -787,9 +720,4 @@ export function consumeAlchemistIngredients(count) {
     }
   }
   return consumed;
-}
-
-export function estimatedAlchemistHarvest() {
-  const s = totals();
-  return Math.max(1, 1 + Math.floor(((s.luck || 0) + (s.knowledge || 0)) / 4));
 }

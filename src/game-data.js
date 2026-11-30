@@ -95,8 +95,6 @@ export const ITEMS = [
   { id: "moon-dew", name: "Rosée lunaire", kind: "ingredient", rarity: "Inhabituel", price: 24, sell: 12, craft_only: true, description: "Une goutte brillante recueillie à l'aube, riche en mana." },
   { id: "slime-gel", name: "Gelée d'alchimie", kind: "ingredient", rarity: "Commun", price: 18, sell: 9, craft_only: true, description: "Un extrait visqueux servant de base aux préparations." },
   { id: "mystic-root", name: "Racine mystique", kind: "ingredient", rarity: "Rare", price: 36, sell: 18, craft_only: true, description: "Une racine ancienne recherchée pour les potions avancées." },
-];
-ITEMS.push(
   { id: "warrior-blade", name: "Lame du rempart", kind: "equipment", rarity: "Rare", slot: "main", weapon: "sword", classWeapon: "warrior", price: 150, sell: 82, bonus: { strength: 2, defense: 4, accuracy: 2 }, req: { strength: 5 }, description: "Une épée équilibrée pour le Guerrier." },
   { id: "mage-focus", name: "Focaliseur astral", kind: "equipment", rarity: "Rare", slot: "main", weapon: "catalyst", classWeapon: "mage", price: 165, sell: 90, bonus: { magic: 2, maxMana: 18, magicPower: 5 }, req: { magic: 6 }, description: "Un catalyseur conçu pour le Mage." },
   { id: "flame-scepter", name: "Sceptre incandescent", kind: "equipment", rarity: "Rare", slot: "main", weapon: "catalyst", classWeapon: "fireMage", price: 180, sell: 98, bonus: { magic: 2, magicPower: 6, fireRes: 4 }, req: { magic: 7 }, description: "Le foyer du Mage de feu." },
@@ -130,7 +128,7 @@ ITEMS.push(
   { id: "wind-wand", name: "Baguette des brises", kind: "equipment", rarity: "Commun", slot: "main", weapon: "catalyst", price: 58, sell: 31, bonus: { magic: 1, magicPower: 2, windRes: 2 }, req: {}, description: "Un catalyseur léger guidant les courants d'air." },
   { id: "earth-wand", name: "Baguette de pierre", kind: "equipment", rarity: "Commun", slot: "main", weapon: "catalyst", price: 58, sell: 31, bonus: { magic: 1, magicPower: 2, earthRes: 2 }, req: {}, description: "Un catalyseur minéral dense et stable." },
   { id: "lucky-coin", name: "Pièce porte-bonheur", kind: "equipment", rarity: "Commun", slot: "accessory2", price: 30, sell: 15, bonus: { luck: 1 }, req: {}, description: "Une pièce usée qui semble attirer la fortune." }
-);
+];
 export const CLASS_STARTING_EQUIPMENT = {
   none: null,
   warrior: null,
@@ -215,3 +213,17 @@ export const STATUS = { burn: "Brûlure", slow: "Ralentissement", stun: "Étourd
 
 export const emptyMastery = keys => Object.fromEntries(keys.map(id => [id, { xp: 0 }]));
 
+export const CLASS_WEAPON_TRAINING = {
+  warrior: ["sword", "axe", "hammer", "spear"],
+  ranger: ["bow", "dagger"],
+  mage: ["catalyst"]
+};
+
+export const GAMBLER_BETS = {
+  prudent: { label: "Pari prudent", description: "Miser au moins 10 po ou 20% de votre or pour un gain sûr.", betRatio: 0.20, minBet: 10, multiplier: 1.5, baseChance: 0.62, maxCap: 0.95 },
+  moderate: { label: "Pari modéré", description: "Miser au moins 25 po ou 35% de votre or pour doubler la mise.", betRatio: 0.35, minBet: 25, multiplier: 2.0, baseChance: 0.48, maxCap: 0.92 },
+  bold: { label: "Pari audacieux", description: "Miser au moins 50 po ou 50% de votre or pour un gain substantiel.", betRatio: 0.50, minBet: 50, multiplier: 2.6, baseChance: 0.36, maxCap: 0.88 },
+  risky: { label: "Pari risqué", description: "Miser au moins 100 po ou 75% de votre or à haute cote.", betRatio: 0.75, minBet: 100, multiplier: 3.5, baseChance: 0.24, maxCap: 0.82 },
+  allin: { label: "Tout ou rien", description: "Miser l'intégralité de votre or (minimum 30 po) pour tenter le jackpot.", betRatio: 1.0, minBet: 30, multiplier: 4.5, baseChance: 0.16, maxCap: 0.78 },
+  jackpot: { label: "Coup de folie", description: "Miser l'intégralité de votre fortune (minimum 150 po) sur un tirage extrême.", betRatio: 1.0, minBet: 150, multiplier: 7.0, baseChance: 0.08, maxCap: 0.65 }
+};
