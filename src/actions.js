@@ -197,7 +197,35 @@ export function rest() {
   renderGame();
 }
 
+function requireJob(jobId, label) {
+  if (save.run.jobId !== jobId) {
+    notify(`Cette activité est réservée aux ${label}.`);
+    return false;
+  }
+  return true;
+}
 
+function finishJobWork(text, gains = {}, xpMultiplier = 1, shouldAdvance = true) {
+  save.run.workActions++;
+  const jobXp = gainJobXp(BASE_JOB_XP * xpMultiplier);
+  const xpSuffix = jobXp ? ` · +${jobXp} XP de métier` : "";
+  return completeAction(`${text}${xpSuffix}.`, gains, shouldAdvance);
+}
+
+function handleAlchemistPotion(ingredientCost, potionId, potionLabel, effectText) {
+  if (!requireJob("alchemist", "alchimistes")) return;
+  const used = consumeAlchemistIngredients(ingredientCost);
+  if (!used.length) {
+    return notify(`Ingrédients insuffisants (${ingredientCost} ingrédients requis).`);
+  }
+  addItem(potionId);
+  return finishJobWork(
+    `Alchimie : ${potionLabel} préparée instantanément (-${ingredientCost} ingrédients · ${effectText})`,
+    { knowledge: 0.2 },
+    1,
+    false
+  );
+}
 
 export function doAction(id) {
   if (combat) return notify("Impossible d'effectuer une action pendant un combat.");
