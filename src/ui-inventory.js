@@ -1,0 +1,61 @@
+import { CLASSES, SLOTS } from "./game-data.js";
+import { fmtBonuses, item, statName } from "./game-helpers.js?v=3";
+import { save, qty } from "./state.js";
+import { totals } from "./formulas.js";
+import { canUseClassItem } from "./activities.js";
+
+export function marketMarkup() {
+  const r = save.run;
+  return `<div class="panel"><h2>Commerce</h2><p class="muted">Stock actuel · renouvellement à ${r.age % 5 === 0 ? "présent" : `${5 - r.age % 5} an(s)`}. Les quantités sont cumulables.</p><div class="item-grid">${r.shopStock.map(id => marketCard(item(id))).join("")}</div></div>`;
+}
+
+export function marketCard(i) {
+  if (!i) return "";
+  const owned = qty(i.id);
+  const isEquip = i.kind === "equipment";
+  const slotName = isEquip ? (SLOTS[i.slot] || i.slot) : "";
+  const kindDesc = isEquip ? `Équipement · ${slotName}` : i.kind === "consumable" ? i.description : (i.description || "Objet spécial");
+  const statsBonus = isEquip && i.bonus ? `<p class="item-stats"><b>${fmtBonuses(i.bonus)}</b></p>` : "";
+  const equipDetails = isEquip ? `<small class="muted">Emplacement : ${slotName}</small>` : "";
+  const descInfo = isEquip && i.description ? `<p class="muted">${i.description}</p>` : "";
+  return `<article class="item-card"><header><strong>${i.name}</strong><span class="price">${i.price} or</span></header><small class="muted">${i.rarity} · ${kindDesc}</small>${equipDetails}${statsBonus}${descInfo}<small class="muted">Possédé : ${owned} · Revente : ${i.sell} or</small><button class="mini-button" data-buy="${i.id}" ${save.run.gold < i.price ? "disabled" : ""}>Acheter</button></article>`;
+}
+
+export function inventoryMarkup() {
+  const ids = Object.keys(save.run.inventory);
+  return `<div class="panel"><h2>Inventaire</h2><p class="muted">Équipements et objets de valeur peuvent être possédés en plusieurs exemplaires. Les consommables sont utilisés selon leur quantité.</p><div class="item-grid">${ids.length ? ids.map(id => inventoryCard(item(id), qty(id))).join("") : '<p class="empty">Inventaire vide.</p>'}</div></div>`;
+}
+
+export function inventoryCard(i, count) {
+  if (!i) return "";
+  const equipped = Object.values(save.run.equipment).includes(i.id);
+  const req = Object.entries(i.req || {}).filter(([k, v]) => totals()[k] < v).map(([k, v]) => `${statName(k)} ${v}`);
+  const isEquip = i.kind === "equipment";
+  const slotName = isEquip ? (SLOTS[i.slot] || i.slot) : "";
+  const classAction = i.classWeapon && canUseClassItem(i) ? `<button class="mini-button" data-use="${i.id}">Évoluer vers ${CLASSES[i.classWeapon]?.name || "la classe associée"}</button>` : "";
+  const kindNames = {
+    consumable: "Consommable",
+    material: "Matériau",
+    ingredient: "Ingrédient",
+    valuable: "Objet de valeur",
+    special: "Spécial"
+  };
+  const kindLabel = isEquip ? `Équipement (${slotName})` : (kindNames[i.kind] || i.kind);
+  const statsBonus = i.bonus ? `<p class="item-stats"><b>${fmtBonuses(i.bonus)}</b></p>` : "";
+  const desc = i.description ? `<p class="muted">${i.description}</p>` : "";
+  const equipDetails = isEquip ? `<small class="muted">Emplacement : ${slotName} · Prérequis : ${req.join(", ") || "aucun"}</small>` : "";
+
+  return `<article class="item-card"><header><strong>${i.name}</strong><span class="tag">x${count}</span></header><small class="muted">${i.rarity} · ${kindLabel} · ${i.sell} or à la vente</small>${statsBonus}${desc}${equipDetails}${isEquip ? `<button class="mini-button" data-equip="${i.id}" ${req.length ? "disabled" : ""}>${equipped ? "Déséquiper" : "Équiper"}</button>${classAction}` : i.kind === "consumable" || i.classUnlock ? `<button class="mini-button" data-use="${i.id}">Utiliser</button>` : ""}<button class="secondary-button" data-sell="${i.id}">Vendre (${i.sell} or)</button></article>`;
+}
+
+export function equipmentMarkup() {
+  return `<div class="panel"><h2>Équipement · 9 emplacements</h2><p class="muted">Les prérequis sont exclusivement statistiques. Les bonus sont recalculés immédiatement.</p><div class="item-grid">${Object.entries(SLOTS).map(([slot, name]) => {
+    const id = save.run.equipment[slot];
+    const i = item(id);
+    return `<article class="item-card"><header><strong>${name}</strong>${i ? '<span class="tag">Équipé</span>' : ""}</header><small class="muted">Emplacement : ${name}</small><p>${i ? `<b>${i.name}</b><br>${fmtBonuses(i.bonus)}` : "Aucun objet équipé"}</p>${i ? `<button class="mini-button" data-equip="${i.id}">Retirer</button>` : ""}</article>`;
+  }).join("")}</div></div>`;
+}
+
+export function equipmentInventoryMarkup() {
+  return `${equipmentMarkup()}${inventoryMarkup()}`;
+}

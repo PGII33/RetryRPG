@@ -51,7 +51,6 @@ export function newRun() {
     discoveredZones: [],
     clearedZones: [],
     goldSpent: 0,
-    discoveredZones: [],
     classXP: 0,
     classXPById: {},
     jobXP: 0,
@@ -68,23 +67,68 @@ export function newRun() {
   };
 }
 
+export function normalizeRun(r) {
+  if (!r) return null;
+  r.stats ||= Object.fromEntries(STATS.map(([id]) => [id, 3]));
+  r.maxStats ||= { ...r.stats };
+  r.inventory ||= {};
+  r.equipment ||= {};
+  r.weaponMastery ||= emptyMastery(Object.keys(WEAPONS));
+  r.elementMastery ||= emptyMastery(Object.keys(ELEMENTS));
+  Object.keys(WEAPONS).forEach(id => r.weaponMastery[id] ||= { xp: 0 });
+  Object.keys(ELEMENTS).forEach(id => r.elementMastery[id] ||= { xp: 0 });
+
+  r.techniqueMastery ||= {};
+  if (typeof r.techniqueMastery.concentration === "number") {
+    r.techniqueMastery.concentration = { xp: r.techniqueMastery.concentration * 5 };
+  } else if (!r.techniqueMastery.concentration) {
+    r.techniqueMastery.concentration = { xp: 0 };
+  }
+  r.techniqueMastery.manaExpansion ||= { xp: 0 };
+
+  r.equipmentRefinement ||= 0;
+  r.discoveredZones ||= [];
+  r.clearedZones ||= [];
+  r.goldSpent ||= 0;
+  r.log ||= [];
+  r.statuses ||= [];
+  r.classXPById ||= {};
+
+  if (r.classId && r.classId !== "none" && r.classXP && r.classXPById[r.classId] === undefined) {
+    r.classXPById[r.classId] = r.classXP;
+  }
+  if (!Array.isArray(r.classHistory)) {
+    const inferred = new Set(Object.keys(r.classXPById).filter(id => id && id !== "none" && CLASSES[id]));
+    (r.learned || []).forEach(attackId => {
+      const atk = ATTACKS.find(a => a.id === attackId);
+      if (atk?.classId && CLASSES[atk.classId]) inferred.add(atk.classId);
+    });
+    if (r.classId && r.classId !== "none" && CLASSES[r.classId]) inferred.add(r.classId);
+    r.classHistory = [...inferred];
+  }
+
+  r.learned ||= ["punch"];
+  if (!r.learned.includes("punch") && r.learned.includes("slash")) {
+    r.learned = r.learned.map(id => id === "slash" ? "punch" : id);
+    if (Array.isArray(r.equippedAttacks)) {
+      r.equippedAttacks = r.equippedAttacks.map(id => id === "slash" ? "punch" : id);
+    }
+  }
+  r.learned = [...new Set(r.learned)];
+  if (!r.learned.includes("punch")) r.learned.unshift("punch");
+  r.equippedAttacks ||= ["punch", null, null, null];
+  r.shopStock ||= ["iron-sword", "leather-hood", "health-potion", "old-gem"];
+
+  r.masteryLevels ||= {};
+  Object.keys(MASTERY_DOMAINS).forEach(id => {
+    r.masteryLevels[id] = heritageProgress(id, r).level;
+  });
+  ensureClassAttack(r);
+  return r;
+}
 export function normalizeLoadedSave(raw) {
   if (raw.schema !== 3) raw.schema = 3;
-  if (raw.run) {
-    raw.run.discoveredZones ||= [];
-    raw.run.clearedZones ||= [];
-    raw.run.goldSpent ||= 0;
-    raw.run.techniqueMastery ||= {};
-    if (typeof raw.run.techniqueMastery.concentration === "number") {
-      raw.run.techniqueMastery.concentration = { xp: raw.run.techniqueMastery.concentration * 5 };
-    } else if (!raw.run.techniqueMastery.concentration) {
-      raw.run.techniqueMastery.concentration = { xp: 0 };
-    }
-    raw.run.techniqueMastery.manaExpansion ||= { xp: 0 };
-    raw.run.equipmentRefinement ||= 0;
-    raw.run.weaponMastery ||= emptyMastery(Object.keys(WEAPONS));
-    raw.run.elementMastery ||= emptyMastery(Object.keys(ELEMENTS));
-  }
+  if (raw.run) normalizeRun(raw.run);
   return raw;
 }
 
@@ -121,20 +165,7 @@ export function persist() {
 }
 
 export function runState() {
-  const r = save.run;
-  if (!r) return null;
-  r.discoveredZones ||= [];
-  r.techniqueMastery ||= {};
-  if (typeof r.techniqueMastery.concentration === "number") {
-    r.techniqueMastery.concentration = { xp: r.techniqueMastery.concentration * 5 };
-  } else if (!r.techniqueMastery.concentration) {
-    r.techniqueMastery.concentration = { xp: 0 };
-  }
-  r.techniqueMastery.manaExpansion ||= { xp: 0 };
-  r.equipmentRefinement ||= 0;
-  r.weaponMastery ||= emptyMastery(Object.keys(WEAPONS));
-  r.elementMastery ||= emptyMastery(Object.keys(ELEMENTS));
-  return r;
+  return normalizeRun(save.run);
 }
 
 export function normalizeHeritage() {
@@ -196,58 +227,7 @@ export function ensureSaveShape() {
   save.legacy.unlockedClasses ||= ["none"];
   save.legacy.unlockedJobs ||= ["none"];
   normalizeHeritage();
-  if (!save.run) return;
-  const r = save.run;
-  r.stats ||= Object.fromEntries(STATS.map(([id]) => [id, 3]));
-  r.maxStats ||= { ...r.stats };
-  r.inventory ||= {};
-  r.equipment ||= {};
-  r.weaponMastery ||= emptyMastery(Object.keys(WEAPONS));
-  r.elementMastery ||= emptyMastery(Object.keys(ELEMENTS));
-  Object.keys(WEAPONS).forEach(id => r.weaponMastery[id] ||= { xp: 0 });
-  Object.keys(ELEMENTS).forEach(id => r.elementMastery[id] ||= { xp: 0 });
-  r.techniqueMastery ||= {};
-  if (typeof r.techniqueMastery.concentration === "number") {
-    r.techniqueMastery.concentration = { xp: r.techniqueMastery.concentration * 5 };
-  } else if (!r.techniqueMastery.concentration) {
-    r.techniqueMastery.concentration = { xp: 0 };
-  }
-  r.techniqueMastery.manaExpansion ||= { xp: 0 };
-  r.equipmentRefinement ||= 0;
-  r.discoveredZones ||= [];
-  r.clearedZones ||= [];
-  r.goldSpent ||= 0;
-  r.log ||= [];
-  r.learned ||= ["punch"];
-  r.statuses ||= [];
-  r.classXPById ||= {};
-  if (r.classId && r.classId !== "none" && r.classXP && r.classXPById[r.classId] === undefined) {
-    r.classXPById[r.classId] = r.classXP;
-  }
-  if (!Array.isArray(r.classHistory)) {
-    const inferred = new Set(Object.keys(r.classXPById).filter(id => id && id !== "none" && CLASSES[id]));
-    r.learned.forEach(attackId => {
-      const atk = ATTACKS.find(a => a.id === attackId);
-      if (atk?.classId && CLASSES[atk.classId]) inferred.add(atk.classId);
-    });
-    if (r.classId && r.classId !== "none" && CLASSES[r.classId]) inferred.add(r.classId);
-    r.classHistory = [...inferred];
-  }
-  if (!r.learned.includes("punch") && r.learned.includes("slash")) {
-    r.learned = r.learned.map(id => id === "slash" ? "punch" : id);
-    if (Array.isArray(r.equippedAttacks)) {
-      r.equippedAttacks = r.equippedAttacks.map(id => id === "slash" ? "punch" : id);
-    }
-  }
-  r.learned = [...new Set(r.learned)];
-  if (!r.learned.includes("punch")) r.learned.unshift("punch");
-  r.equippedAttacks ||= ["punch", null, null, null];
-  r.shopStock ||= ["iron-sword", "leather-hood", "health-potion", "old-gem"];
-  r.masteryLevels ||= {};
-  Object.keys(MASTERY_DOMAINS).forEach(id => {
-    r.masteryLevels[id] = heritageProgress(id, r).level;
-  });
-  ensureClassAttack(r);
+  if (save.run) normalizeRun(save.run);
 }
 
 export function qty(id) {
