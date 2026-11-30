@@ -31,10 +31,10 @@ Une classe de base choisie peut évoluer pendant la run vers une classe cachée 
 
 | Classe | Branche | Condition de découverte |
 | :--- | :--- | :--- |
-| **Chevalier** | Guerrier | Guerrier + **8 XP d'épées** |
-| **Lancier** | Guerrier | Guerrier + **8 XP de lances** |
-| **Marteleur** | Guerrier | Guerrier + **8 XP de masses et marteaux** |
-| **Hacheur** | Guerrier | Guerrier + **8 XP de haches** |
+| **Chevalier** | Guerrier | **8 XP d'épées** |
+| **Lancier** | Guerrier | **8 XP de lances** |
+| **Marteleur** | Guerrier | **8 XP de masses et marteaux** |
+| **Hacheur** | Guerrier | **8 XP de haches** |
 | **Mage de feu** | Mage | **8 XP d'affinité du feu** |
 | **Mage de glace** | Mage | **8 XP d'affinité de la glace** |
 | **Mage de vent** | Mage | **8 XP d'affinité du vent** |
