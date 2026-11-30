@@ -2,7 +2,7 @@ import {
   STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, ATTACKS, CLASSES, emptyMastery
 } from "./game-data.js";
 import { loadSave, saveGame } from "./storage.js";
-import { item } from "./game-helpers.js?v=3";
+import { item } from "./game-helpers.js";
 import { heritageProgress, ensureClassAttack } from "./progression.js";
 
 export function newLegacy() {

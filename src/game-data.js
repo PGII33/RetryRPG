@@ -199,7 +199,7 @@ export const ZONES = [
   { id: "crypt", name: "Crypte maudite", difficulty: 3, description: "Les morts y refusent le repos.", enemy: ["Squelette maudit", "Prêtre spectral"], reward: ["mana-potion", "old-gem"], req: { stat: "constitution", value: 6 } },
   { id: "catacombs", name: "Catacombes oubliées", difficulty: 3, description: "Des passages cachés regorgent de trésors piégés.", enemy: ["Pillard fantôme", "Mimique"], reward: ["luck-charm", "old-gem", "iron-dagger"], req: { stat: "luck", value: 6 } },
   { id: "mines", name: "Mines profondes", difficulty: 4, description: "La roche tremble sous les marteaux.", enemy: ["Golem de fer", "Reine des kobolds"], reward: ["ore", "war-hammer"], req: { stat: "strength", value: 7 } },
-  { id: "cavern", name: "Caverne tellurique", difficulty: 4, description: "Les cristaux souterrains résonnent d'une énergie lourde.", enemy: ["Élémentaire de terre", "Ver des roches"], reward: ["ore", "oak-wand", "iron-greaves"], req: { element: "earth", value: 1 } },
+  { id: "cavern", name: "Caverne tellurique", difficulty: 4, description: "Les cristaux souterrains résonnent d'une énergie lourde.", enemy: ["Élémentaire de terre", "Ver des roches"], reward: ["ore", "oak-staff", "iron-greaves"], req: { element: "earth", value: 1 } },
   { id: "swamp", name: "Marais toxique", difficulty: 5, description: "Chaque brume peut être un poison.", enemy: ["Slime toxique", "Hydre des marais"], reward: ["tonic-constitution", "ember", "slime-gel"], req: { stat: "constitution", value: 8 } },
   { id: "peaks", name: "Cimes des tempêtes", difficulty: 5, description: "La foudre et les bourrasques frappent sans relâche.", enemy: ["Griffon des tempêtes", "Élémentaire de vent"], reward: ["wind-feather", "traveler-boots", "moon-dew"], req: { element: "wind", value: 1 } },
   { id: "sanctuary", name: "Sanctuaire gelé", difficulty: 6, description: "La glace conserve une magie ancienne.", enemy: ["Élémentaire de glace", "Gardienne hivernale"], reward: ["mana-potion", "wisdom-ring", "moon-dew"], req: { element: "ice", value: 1 } },
@@ -225,10 +225,5 @@ export const GAMBLER_BETS = {
   allin: { label: "Tout ou rien", description: "Miser l'intégralité de votre or (minimum 30 po) pour tenter le jackpot.", betRatio: 1.0, minBet: 30, multiplier: 4.5, baseChance: 0.16, maxCap: 0.78 },
   jackpot: { label: "Coup de folie", description: "Miser l'intégralité de votre fortune (minimum 150 po) sur un tirage extrême.", betRatio: 1.0, minBet: 150, multiplier: 7.0, baseChance: 0.08, maxCap: 0.65 }
 };
-
-export function gamblerBetAmount(gold, betCfg) {
-  if (betCfg.betRatio >= 1.0) return Math.max(betCfg.minBet, gold);
-  return Math.max(betCfg.minBet, Math.floor(gold * betCfg.betRatio));
-}
 
 export const CLASS_WEAPON_TRAINING = { warrior: ["sword", "axe", "hammer", "spear"], ranger: ["bow", "dagger"], mage: ["catalyst"] };

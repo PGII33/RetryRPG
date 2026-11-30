@@ -1,5 +1,5 @@
 import { CLASSES, SLOTS } from "./game-data.js";
-import { fmtBonuses, item, statName } from "./game-helpers.js?v=3";
+import { fmtBonuses, item, statName } from "./game-helpers.js";
 import { save, qty } from "./state.js";
 import { totals } from "./formulas.js";
 import { canUseClassItem } from "./activities.js";
@@ -44,8 +44,11 @@ export function inventoryCard(i, count) {
   const statsBonus = i.bonus ? `<p class="item-stats"><b>${fmtBonuses(i.bonus)}</b></p>` : "";
   const desc = i.description ? `<p class="muted">${i.description}</p>` : "";
   const equipDetails = isEquip ? `<small class="muted">Emplacement : ${slotName} · Prérequis : ${req.join(", ") || "aucun"}</small>` : "";
+  const actionButtons = isEquip
+    ? `<button class="mini-button" data-equip="${i.id}" ${req.length ? "disabled" : ""}>${equipped ? "Déséquiper" : "Équiper"}</button>${classAction}`
+    : classAction || (i.kind === "consumable" || i.classUnlock ? `<button class="mini-button" data-use="${i.id}">Utiliser</button>` : "");
 
-  return `<article class="item-card"><header><strong>${i.name}</strong><span class="tag">x${count}</span></header><small class="muted">${i.rarity} · ${kindLabel} · ${i.sell} or à la vente</small>${statsBonus}${desc}${equipDetails}${isEquip ? `<button class="mini-button" data-equip="${i.id}" ${req.length ? "disabled" : ""}>${equipped ? "Déséquiper" : "Équiper"}</button>${classAction}` : i.kind === "consumable" || i.classUnlock ? `<button class="mini-button" data-use="${i.id}">Utiliser</button>` : ""}<button class="secondary-button" data-sell="${i.id}">Vendre (${i.sell} or)</button></article>`;
+  return `<article class="item-card"><header><strong>${i.name}</strong><span class="tag">x${count}</span></header><small class="muted">${i.rarity} · ${kindLabel} · ${i.sell} or à la vente</small>${statsBonus}${desc}${equipDetails}${actionButtons}<button class="secondary-button" data-sell="${i.id}">Vendre (${i.sell} or)</button></article>`;
 }
 
 export function equipmentMarkup() {

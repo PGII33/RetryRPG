@@ -1,7 +1,7 @@
 import {
   CLASSES, JOBS, STATS, STAT_LABELS, PASSIVE_LABELS, WEAPONS, ELEMENTS, MASTERY_DOMAINS
 } from "./game-data.js";
-import { fmtNumber, statName } from "./game-helpers.js?v=3";
+import { fmtNumber, statName } from "./game-helpers.js";
 import { save, equippedBonuses } from "./state.js";
 import {
   level, heritageProgress, heritageAcquired

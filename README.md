@@ -31,18 +31,18 @@ Une classe de base choisie peut évoluer pendant la run vers une classe cachée 
 
 | Classe | Branche | Condition de découverte |
 | :--- | :--- | :--- |
-| **Chevalier** | Guerrier | **8 XP d'épées** |
-| **Lancier** | Guerrier | **8 XP de lances** |
-| **Marteleur** | Guerrier | **8 XP de masses et marteaux** |
-| **Hacheur** | Guerrier | **8 XP de haches** |
-| **Mage de feu** | Mage | **8 XP d'affinité du feu** |
-| **Mage de glace** | Mage | **8 XP d'affinité de la glace** |
-| **Mage de vent** | Mage | **8 XP d'affinité du vent** |
-| **Mage de terre** | Mage | **8 XP d'affinité de la terre** |
-| **Évocateur** | Mage | **8 XP de catalyseurs** |
+| **Chevalier** | Guerrier | **20 XP d'épées** |
+| **Lancier** | Guerrier | **20 XP de lances** |
+| **Marteleur** | Guerrier | **20 XP de masses et marteaux** |
+| **Hacheur** | Guerrier | **20 XP de haches** |
+| **Mage de feu** | Mage | **20 XP d'affinité du feu** |
+| **Mage de glace** | Mage | **20 XP d'affinité de la glace** |
+| **Mage de vent** | Mage | **20 XP d'affinité du vent** |
+| **Mage de terre** | Mage | **20 XP d'affinité de la terre** |
+| **Évocateur** | Mage | **20 XP de catalyseurs** |
 | **Arcaniste primordial** | Mage | Obtenir un **Cœur primordial** |
-| **Archer** | Rôdeur | Rôdeur + **8 XP d'arcs et arbalètes** |
-| **Voleur** | Rôdeur | Rôdeur + **8 XP de dagues** |
+| **Archer** | Rôdeur | Rôdeur + **20 XP d'arcs et arbalètes** |
+| **Voleur** | Rôdeur | Rôdeur + **20 XP de dagues** |
 | **Chasseur de reliques** | Rôdeur | Rôdeur + **5 zones découvertes** et **8 objets trouvés** |
 | **Plein aux as** | Fortuneur | Fortuneur + **500 po dépensées ou perdues** en une vie |
 | **Prodige du destin** | Fortuneur | Fortuneur + vaincre un ennemi dans les **Catacombes oubliées** |

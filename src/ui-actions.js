@@ -1,5 +1,5 @@
 import { CLASSES, JOBS, ZONES, MASTERY_XP } from "./game-data.js";
-import { fmtBonuses } from "./game-helpers.js?v=3";
+import { fmtBonuses } from "./game-helpers.js";
 import { save, activeActionTab, runState } from "./state.js";
 import { masteryText, fmtPassiveValues, masteryDomain } from "./formulas.js";
 import {
@@ -39,13 +39,8 @@ export function trainingMarkup() {
   return `<div class="panel"><h2>Entraînement</h2><p class="muted">Chaque entraînement d'arme est réservé à sa branche de classe et nécessite de posséder l'arme correspondante. La progression de classe vient des statistiques associées ou des combats.</p><div class="action-grid">${physical ? renderActionCard(physical, "train:physical") : ""}${weapons}${concentration ? renderActionCard(concentration, "train:concentration", `Niveau ${save.run.techniqueMastery.concentration} · héritage : ${fmtPassiveValues(masteryDomain("concentration").passive)}`) : ""}</div></div>`;
 }
 
-export function explorationMarkup() {
-  runState();
-  return `<div class="panel"><h2>Exploration</h2><p class="muted">Explorez les zones pour découvrir des ressources. Les combats se lancent exclusivement depuis le menu Combat.</p><div class="zone-grid">${ZONES.map(zone => zoneCard(zone)).join("")}</div></div>`;
-}
-
 export function actionsMarkup() {
-  const controls = `<div class="subtabs">${ACTION_SUBTABS.map(([id, name]) => `<button class="tab ${activeActionTab === id ? "active" : ""}" data-action-tab="${id}">${name}</button>`).join("")}<button class="tab" data-action-tab="exploration" style="position:absolute;width:1px;height:1px;opacity:0.001;pointer-events:auto;overflow:hidden;" tabindex="-1" aria-hidden="true">Exploration</button></div>`;
+  const controls = `<div class="subtabs">${ACTION_SUBTABS.map(([id, name]) => `<button class="tab ${activeActionTab === id ? "active" : ""}" data-action-tab="${id}">${name}</button>`).join("")}</div>`;
   let content = "";
   if (activeActionTab === "study") content = studyMarkup();
   else if (activeActionTab === "training") content = trainingMarkup();

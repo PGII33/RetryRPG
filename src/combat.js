@@ -2,7 +2,7 @@ import {
   WEAPONS, CLASSES, ATTACKS, STATUS, ZONES, ITEMS
 } from "./game-data.js";
 import { ENEMY_STATUS_EFFECTS, PLAYER_STATUS_EFFECTS } from "./status-config.js";
-import { notify, item, esc, fmtNumber, statName } from "./game-helpers.js?v=3";
+import { notify, item, esc, fmtNumber, statName } from "./game-helpers.js";
 import { save, combat, setCombat, persist, runState, addItem } from "./state.js";
 import { totals, inheritedBonuses, inheritedDomainBonuses } from "./formulas.js";
 import { classLineage } from "./activities.js";
@@ -360,7 +360,7 @@ export function resolveRound(a) {
   const weaponLegacy = inheritedDomainBonuses(a.weapon);
   const elementLegacy = inheritedDomainBonuses(a.element);
   const tot = totals();
-const stats = attackMasteryStats(r, a);
+  const stats = attackMasteryStats(r, a);
   const levelTag = (a.weapon || a.element) ? ` (${stats.levelLabel})` : "";
   let line = `Tour ${combat.turn} : ${a.name}${levelTag}.`;
   const cost = Math.max(0, Math.ceil(stats.mana * (1 - (inherited.manaEfficiency || 0) / 100)));
@@ -384,18 +384,18 @@ const stats = attackMasteryStats(r, a);
     const guardMsgs = applyPlayerStatuses(r, ["guard"]);
     line += ` ${guardMsgs.length ? guardMsgs.join(", ") : "Protection active"}.`;
   } else {
-  if (Math.random() * 100 > stats.accuracy + (tot.accuracy - 80) + (weaponLegacy.accuracy || 0)) {
+    if (Math.random() * 100 > stats.accuracy + (tot.accuracy - 80) + (weaponLegacy.accuracy || 0)) {
       line += " L'attaque échoue.";
     } else {
-    const relicBonus = a.relicScaling ? countPlayerRelics(r) * a.relicScaling : 0;
-    const goldBonus = a.goldScaling ? Math.min(40, (r.gold || 0) * a.goldScaling) : 0;
-    let damage = stats.power +
-     (a.type === "magic" ? tot.magicPower + (elementLegacy.magicPower || 0) : tot.strength * 0.7) +
-     (a.luckScaling ? tot.luck * a.luckScaling : 0) +
-     relicBonus +
-     goldBonus +
-     (weaponLegacy.damage || 0) +
-     (inherited.damage || 0);
+      const relicBonus = a.relicScaling ? countPlayerRelics(r) * a.relicScaling : 0;
+      const goldBonus = a.goldScaling ? Math.min(40, (r.gold || 0) * a.goldScaling) : 0;
+      let damage = stats.power +
+        (a.type === "magic" ? tot.magicPower + (elementLegacy.magicPower || 0) : tot.strength * 0.7) +
+        (a.luckScaling ? tot.luck * a.luckScaling : 0) +
+        relicBonus +
+        goldBonus +
+        (weaponLegacy.damage || 0) +
+        (inherited.damage || 0);
       if (r.hp < r.maxHp * 0.3) {
         damage *= 1.15;
         line += " Berserker augmente les dégâts.";
@@ -414,8 +414,17 @@ const stats = attackMasteryStats(r, a);
       const critical = Math.random() * 100 < critChance;
       if (critical) damage *= tot.critDamage / 100;
       damage = Math.max(1, Math.round(damage));
-      e.hp = Math.max(0, e.hp - damage);
-      line += ` ${damage} dégâts${critical ? " critiques" : ""} (${resist}% résistance appliquée).`;
+
+      const effectiveEnemySpeed = hasEnemyStatus(e, "slow")
+        ? e.speed * ENEMY_STATUS_EFFECTS.slow.speedMultiplier
+        : e.speed;
+      const doubleHitChance = Math.max(0, Math.min(0.45, (tot.attackSpeed - effectiveEnemySpeed) * 0.025));
+      const doubleHit = Math.random() < doubleHitChance;
+      const bonusHitDamage = doubleHit ? Math.max(1, Math.round(damage * 0.5)) : 0;
+      const totalDamage = damage + bonusHitDamage;
+
+      e.hp = Math.max(0, e.hp - totalDamage);
+      line += ` ${damage} dégâts${critical ? " critiques" : ""}${doubleHit ? ` + ${bonusHitDamage} (double frappe)` : ""} (${resist}% résistance appliquée).`;
       if (a.weapon) {
         const masteryGain = gainMastery("weaponMastery", a.weapon, 1);
         log(`Attaque avec ${WEAPONS[a.weapon]} : +${masteryGain} XP de compétence.`);
@@ -445,21 +454,27 @@ const stats = attackMasteryStats(r, a);
     combat.log.unshift(`${e.name} est étourdi et ne peut pas agir ce tour.`);
   } else {
     const isSlowed = hasEnemyStatus(e, "slow");
-    let enemyDamage = Math.max(1, Math.round(5 + combat.zone.difficulty * 2 - tot.defense * 0.18));
-    if (isSlowed) {
-      enemyDamage = Math.max(1, Math.round(enemyDamage * ENEMY_STATUS_EFFECTS.slow.damageMultiplier));
+    const effectiveEnemySpeed = isSlowed ? e.speed * ENEMY_STATUS_EFFECTS.slow.speedMultiplier : e.speed;
+    const dodgeChance = Math.max(0.02, Math.min(0.65, (tot.evasion - effectiveEnemySpeed * 0.5) / 100));
+    if (Math.random() < dodgeChance) {
+      combat.log.unshift(`${r.name} esquive l'attaque de ${e.name} !`);
+    } else {
+      let enemyDamage = Math.max(1, Math.round(5 + combat.zone.difficulty * 2 - tot.defense * 0.18));
+      if (isSlowed) {
+        enemyDamage = Math.max(1, Math.round(enemyDamage * ENEMY_STATUS_EFFECTS.slow.damageMultiplier));
+      }
+      const isGuarded = hasPlayerStatus(r, "guard");
+      const damageTaken = isGuarded
+        ? Math.max(1, Math.round(enemyDamage * PLAYER_STATUS_EFFECTS.guard.damageMultiplier))
+        : enemyDamage;
+      r.hp -= damageTaken;
+      combat.log.unshift(`${e.name} inflige ${damageTaken} dégâts${isSlowed ? " (ralenti)" : ""}${isGuarded ? " (Garde)" : ""}.`);
+      if (r.hp <= 0 && Math.random() < 0.12) {
+        r.hp = 1;
+        combat.log.unshift("Dernier souffle : vous survivez à l'attaque mortelle.");
+      }
+      if (r.hp <= 0) return finishCombat(false);
     }
-    const isGuarded = hasPlayerStatus(r, "guard");
-    const damageTaken = isGuarded
-      ? Math.max(1, Math.round(enemyDamage * PLAYER_STATUS_EFFECTS.guard.damageMultiplier))
-      : enemyDamage;
-    r.hp -= damageTaken;
-    combat.log.unshift(`${e.name} inflige ${damageTaken} dégâts${isSlowed ? " (ralenti)" : ""}${isGuarded ? " (Garde)" : ""}.`);
-    if (r.hp <= 0 && Math.random() < 0.12) {
-      r.hp = 1;
-      combat.log.unshift("Dernier souffle : vous survivez à l'attaque mortelle.");
-    }
-    if (r.hp <= 0) return finishCombat(false);
   }
 
   tickEnemyStatuses(e);

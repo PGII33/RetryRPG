@@ -1,7 +1,7 @@
 import {
   CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, ITEMS, ATTACKS, RANDOM_NAMES, ZONES, MASTERY_DOMAINS, GAMBLER_BETS
 } from "./game-data.js";
-import { notify, statName, fmtBonuses, item, gamblerBetAmount, countAlchemistIngredients, estimatedAlchemistHarvest } from "./game-helpers.js?v=3";
+import { notify, statName, fmtBonuses, item, gamblerBetAmount, countAlchemistIngredients, estimatedAlchemistHarvest } from "./game-helpers.js";
 import {
   save, persist, runState, qty, addItem, removeItem, setSaveRun, setCombat, newRun, combat
 } from "./state.js";
@@ -228,15 +228,6 @@ function handleAlchemistPotion(ingredientCost, potionId, potionLabel, effectText
 }
 
 const ACTION_HANDLERS = {
-  explore(r) {
-    r.explorations++;
-    const found = Math.random() < 0.7 ? ["ore", "old-gem", "health-potion"][Math.floor(Math.random() * 3)] : null;
-    if (found) {
-      addItem(found);
-      r.itemsFound++;
-    }
-    return completeAction(found ? `Exploration : ${item(found).name} trouvé.` : "Exploration : rien trouvé.", { agility: 0.2, luck: 0.15 });
-  },
 
   rest() {
     return rest();

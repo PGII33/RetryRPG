@@ -1,7 +1,7 @@
 import {
   CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, MASTERY_LEVELS
 } from "./game-data.js";
-import { esc, fmtNumber } from "./game-helpers.js?v=3";
+import { esc, fmtNumber } from "./game-helpers.js";
 import { save, activeTab, combat, equippedBonuses, ensureSaveShape } from "./state.js";
 import { totals, lifeExpectancy, masteryText, fmtPassiveValues, heritageAcquired } from "./formulas.js";
 import { unlockChecks } from "./actions.js";

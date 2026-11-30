@@ -1,7 +1,7 @@
 import {
   CLASSES, WEAPONS, ELEMENTS, ZONES, STATUS
 } from "./game-data.js";
-import { esc, fmtBonuses, item, statName } from "./game-helpers.js?v=3";
+import { esc, fmtBonuses, item, statName } from "./game-helpers.js";
 import { save, runState } from "./state.js";
 import { totals, level, inheritedBonuses } from "./formulas.js";
 import { attackAvailability, attackMasteryStats } from "./progression.js";

@@ -1,7 +1,7 @@
 import {
   STATS, STAT_LABELS, WEAPONS, ELEMENTS, ZONES, ATTACKS, RES_KEYS, MASTERY_DOMAINS, STATUS
 } from "./game-data.js";
-import { esc, fmtNumber, statName } from "./game-helpers.js?v=3";
+import { esc, fmtNumber, statName } from "./game-helpers.js";
 import { save, combat, equippedBonuses } from "./state.js";
 import { totals, masteryText } from "./formulas.js";
 import { attackAvailability, classProgressionHistory, hasEquippedWeapon, attackMasteryStats } from "./progression.js";

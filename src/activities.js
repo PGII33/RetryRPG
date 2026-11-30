@@ -4,7 +4,7 @@ import {
 import { save, qty } from "./state.js";
 import { totals, estimatedWork } from "./formulas.js";
 import { masteryText } from "./progression.js";
-import { countAlchemistIngredients, estimatedAlchemistHarvest, gamblerBetAmount} from "./game-helpers.js?v=3";
+import { countAlchemistIngredients, estimatedAlchemistHarvest, gamblerBetAmount} from "./game-helpers.js";
 
 export function isClassOrSubclassOf(classId, parentClassId) {
   let currentId = classId;
