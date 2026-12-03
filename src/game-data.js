@@ -76,7 +76,7 @@ export const CLASSES = {
   archer: { name: "Archer", description: "Évolution du Rôdeur spécialisée dans les arcs.", stat: "agility", parent: "ranger", hidden: true, weapon: "bow", unlock: UNLOCK.weaponEvo("ranger", "bow") },
   rogue: { name: "Voleur", description: "Évolution du Rôdeur spécialisée dans la précision et les dagues.", stat: "agility", parent: "ranger", hidden: true, weapon: "dagger", unlock: UNLOCK.weaponEvo("ranger", "dagger") },
   relicHunter: { name: "Chasseur de reliques", description: "Évolution du Rôdeur dont la puissance croît avec les trésors et reliques qu'il transporte.", stat: "agility", parent: "ranger", hidden: true, unlock: s => s.run.classId === "ranger" && (s.run.discoveredZones?.length || 0) >= 5 && (s.run.itemsFound || 0) >= 8 },
-  luckyman: { name: "Fortuneur", description: "Chance élevée pour des tirages avantageux.", stat: "luck", unlock: UNLOCK.jobCount("explorations", GAME_CONFIG.EXPLORE_UNLOCK) },
+  luckyman: { name: "Fortuneur", description: "Chance élevée pour des tirages avantageux.", stat: "luck", unlock: UNLOCK.liveStat("luck") },
   richman: { name: "Plein aux as", description: "Évolution du Fortuneur qui convertit sa fortune brute en puissance de frappe.", stat: "luck", parent: "luckyman", hidden: true, unlock: s => s.run.classId === "luckyman" && (s.run.goldSpent || 0) >= GAME_CONFIG.GOLD_SPENT_UNLOCK },
   fateProdigy: { name: "Prodige du destin", description: "Continuité du Fortuneur capable de plier les probabilités à sa volonté.", stat: "luck", parent: "luckyman", hidden: true, unlock: s => s.run.classId === "luckyman" && (s.run.clearedZones || []).includes("catacombs") }
 };
@@ -85,7 +85,7 @@ export const JOBS = {
   none: { name: "Sans métier", description: "Travail simple, revenus faibles.", stat: null, unlock: UNLOCK.always, work: 12 },
   farmer: { name: "Fermier", description: "Agriculture : revenus stables et constitution.", stat: "constitution", unlock: UNLOCK.jobCount("workActions"), work: 28 },
   merchant: { name: "Marchand", description: "Commerce : meilleurs revenus et prix de vente.", stat: "luck", unlock: UNLOCK.legacyCount("goldEarned", 200), work: 38 },
-  gambler: { name: "Parieur", description: "Chance : tirages, jeux et opportunités.", stat: "luck", unlock: UNLOCK.liveStat("luck"), work: 10 },
+  gambler: { name: "Parieur", description: "Chance : tirages, jeux et opportunités.", stat: "luck", unlock: UNLOCK.jobCount("explorations", GAME_CONFIG.EXPLORE_UNLOCK), work: 10 },
   scholar: { name: "Érudit", description: "Recherche : savoir, mana et progression élémentaire.", stat: "knowledge", unlock: UNLOCK.jobCount("studyActions"), work: 18 },
   blacksmith: { name: "Forgeron", description: "Forge : matériaux, équipement et maîtrise des marteaux.", stat: "strength", unlock: UNLOCK.jobCount("materials", GAME_CONFIG.JOB_RESOURCE_UNLOCK), work: 32 },
   alchemist: { name: "Alchimiste", description: "Savoir, soins et consommables.", stat: "knowledge", unlock: UNLOCK.jobCount("ingredients", GAME_CONFIG.JOB_RESOURCE_UNLOCK), work: 22 }
