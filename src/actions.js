@@ -1,8 +1,8 @@
 import {
   CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, ITEMS, ATTACKS, RANDOM_NAMES, ZONES, MASTERY_DOMAINS,
-  BASE_JOB_XP, BASE_TRAIN_XP
+  BASE_JOB_XP, BASE_TRAIN_XP, GAMBLER_BETS
 } from "./game-data.js";
-import { notify, statName, fmtBonuses, item } from "./game-helpers.js?v=3";
+import { notify, statName, fmtBonuses, item, gamblerBetAmount, countAlchemistIngredients, estimatedAlchemistHarvest } from "./game-helpers.js";
 import {
   save, persist, runState, qty, addItem, removeItem, setSaveRun, setCombat, newRun, combat
 } from "./state.js";
@@ -197,71 +197,151 @@ export function rest() {
   renderGame();
 }
 
-export const GAMBLER_BETS = {
-  prudent: {
-    label: "Pari prudent",
-    description: "Miser au moins 10 po ou 20% de votre or pour un gain sûr.",
-    betRatio: 0.20,
-    minBet: 10,
-    multiplier: 1.5,
-    baseChance: 0.62,
-    maxCap: 0.95
+function requireJob(jobId, label) {
+  if (save.run.jobId !== jobId) {
+    notify(`Cette activité est réservée aux ${label}.`);
+    return false;
+  }
+  return true;
+}
+
+function finishJobWork(text, gains = {}, xpMultiplier = 1, shouldAdvance = true) {
+  save.run.workActions++;
+  const jobXp = gainJobXp(BASE_JOB_XP * xpMultiplier);
+  const xpSuffix = jobXp ? ` · +${jobXp} XP de métier` : "";
+  return completeAction(`${text}${xpSuffix}.`, gains, shouldAdvance);
+}
+
+function handleAlchemistPotion(ingredientCost, potionId, potionLabel, effectText) {
+  if (!requireJob("alchemist", "alchimistes")) return;
+  const used = consumeAlchemistIngredients(ingredientCost);
+  if (!used.length) {
+    return notify(`Ingrédients insuffisants (${ingredientCost} ingrédients requis).`);
+  }
+  addItem(potionId);
+  return finishJobWork(
+    `Alchimie : ${potionLabel} préparée instantanément (-${ingredientCost} ingrédients · ${effectText})`,
+    { knowledge: 0.2 },
+    1,
+    false
+  );
+}
+
+const ACTION_HANDLERS = {
+
+  rest() {
+    return rest();
   },
-  moderate: {
-    label: "Pari modéré",
-    description: "Miser au moins 25 po ou 35% de votre or pour doubler la mise.",
-    betRatio: 0.35,
-    minBet: 25,
-    multiplier: 2.0,
-    baseChance: 0.48,
-    maxCap: 0.92
+
+  work(r) {
+    const job = JOBS[r.jobId];
+    const earnings = estimatedWork();
+    r.gold += earnings;
+    save.legacy.goldEarned += earnings;
+    return finishJobWork(`Travail de ${job.name} : +${earnings} or`, job.stat ? { [job.stat]: 0.2 } : {});
   },
-  bold: {
-    label: "Pari audacieux",
-    description: "Miser au moins 50 po ou 50% de votre or pour un gain substantiel.",
-    betRatio: 0.50,
-    minBet: 50,
-    multiplier: 2.6,
-    baseChance: 0.36,
-    maxCap: 0.88
+
+  "work:bread"() {
+    if (!requireJob("farmer", "fermiers")) return;
+    addItem("bread");
+    return finishJobWork("Travail de Fermier : Pain produit et ajouté à l'inventaire", { constitution: 0.2 }, 2);
   },
-  risky: {
-    label: "Pari risqué",
-    description: "Miser au moins 100 po ou 75% de votre or à haute cote.",
-    betRatio: 0.75,
-    minBet: 100,
-    multiplier: 3.5,
-    baseChance: 0.24,
-    maxCap: 0.82
+
+  "work:merchant:items"(r) {
+    if (!requireJob("merchant", "marchands")) return;
+    const items = merchantTradeItems();
+    if (!items.length) {
+      return finishJobWork("Commerce de Marchand : aucune marchandise abordable trouvée", { luck: 0.2 });
+    }
+    items.forEach(it => {
+      addItem(it.id);
+      r.itemsFound++;
+      if (it.kind === "material") r.materials++;
+      if (it.kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
+    });
+    const names = items.map(it => it.name).join(", ");
+    const totalVal = items.reduce((sum, it) => sum + it.price, 0);
+    return finishJobWork(`Commerce de Marchand : ${names} obtenu(s) (valeur d'achat : ${totalVal} po)`, { luck: 0.2 });
   },
-  allin: {
-    label: "Tout ou rien",
-    description: "Miser l'intégralité de votre or (minimum 30 po) pour tenter le jackpot.",
-    betRatio: 1.0,
-    minBet: 30,
-    multiplier: 4.5,
-    baseChance: 0.16,
-    maxCap: 0.78
+
+  "work:scholar:read"(r) {
+    if (!requireJob("scholar", "érudits")) return;
+    if ((r.gold || 0) < 20) return notify("Vous n'avez pas assez d'or (20 po nécessaires).");
+    spendGold(20);
+    r.mana = Math.min(totals().maxMana, r.mana + 15);
+    const mg = gainMastery("techniqueMastery", "manaExpansion", 2);
+    return finishJobWork(`Lecture arcanique : -20 or · +${mg} XP en Expansion de mana`, { knowledge: 0.25, magic: 0.2 });
   },
-  jackpot: {
-    label: "Coup de folie",
-    description: "Miser l'intégralité de votre fortune (minimum 150 po) sur un tirage extrême.",
-    betRatio: 1.0,
-    minBet: 150,
-    multiplier: 7.0,
-    baseChance: 0.08,
-    maxCap: 0.65
+
+  "work:blacksmith:upgrade:gold"(r) {
+    if (!requireJob("blacksmith", "forgerons")) return;
+    if ((r.gold || 0) < 30) return notify("Vous n'avez pas assez d'or (30 po nécessaires).");
+    spendGold(30);
+    r.equipmentRefinement = (r.equipmentRefinement || 0) + 1;
+    return finishJobWork(`Forge (or) : Équipement renforcé au rang +${r.equipmentRefinement} (-30 or)`, { strength: 0.25 });
+  },
+
+  "work:blacksmith:upgrade:materials"(r) {
+    if (!requireJob("blacksmith", "forgerons")) return;
+    let usedMat = null;
+    if (qty("ore") > 0) { removeItem("ore"); usedMat = "Minerai de fer"; }
+    else if (qty("ember") > 0) { removeItem("ember"); usedMat = "Braise élémentaire"; }
+    else if ((r.materials || 0) > 0) { r.materials--; usedMat = "Matériau brut"; }
+    else return notify("Aucun matériau disponible dans l'inventaire.");
+
+    r.equipmentRefinement = (r.equipmentRefinement || 0) + 1;
+    return finishJobWork(`Forge (matériaux) : Équipement renforcé au rang +${r.equipmentRefinement} (-1 ${usedMat})`, { strength: 0.25 });
+  },
+
+  "work:alchemist:gather"(r) {
+    if (!requireJob("alchemist", "alchimistes")) return;
+    const pool = ITEMS.filter(i => i.kind === "ingredient");
+    if (!pool.length) return notify("Aucun ingrédient défini dans le catalogue.");
+    const foundCount = estimatedAlchemistHarvest(totals());
+    const counts = {};
+    for (let k = 0; k < foundCount; k++) {
+      const picked = pool[Math.floor(Math.random() * pool.length)];
+      addItem(picked.id);
+      counts[picked.name] = (counts[picked.name] || 0) + 1;
+    }
+    r.itemsFound += foundCount;
+    r.ingredients = (r.ingredients || 0) + foundCount;
+    const summary = Object.entries(counts).map(([name, n]) => `${name} x${n}`).join(", ");
+    return finishJobWork(`Recherche d'ingrédients : ${summary} récolté(s)`, { knowledge: 0.2, luck: 0.1 });
+  },
+
+  "work:alchemist:cure:gold"(r) {
+    if (!requireJob("alchemist", "alchimistes")) return;
+    if (!r.diseases.length) return notify("Vous ne souffrez d'aucune maladie à soigner.");
+    if ((r.gold || 0) < 25) return notify("Vous n'avez pas assez d'or (25 po nécessaires).");
+    spendGold(25);
+    advanceYear();
+    const cured = r.diseases.shift() || { name: "Maladie" };
+    return finishJobWork(`Remède alchimique (or) : ${cured.name} guérie à coup sûr (-25 or)`, { knowledge: 0.2 }, 1, false);
+  },
+
+  "work:alchemist:cure:ingredients"(r) {
+    if (!requireJob("alchemist", "alchimistes")) return;
+    if (!r.diseases.length) return notify("Vous ne souffrez d'aucune maladie à soigner.");
+    const used = consumeAlchemistIngredients(1);
+    if (!used.length) return notify("Aucun ingrédient disponible pour préparer le remède (1 requis).");
+    const cured = r.diseases.shift() || { name: "Maladie" };
+    return finishJobWork(`Remède alchimique (ingrédients) : ${cured.name} guérie instantanément (-1 ${used[0]})`, { knowledge: 0.2 }, 1, false);
+  },
+
+  "work:alchemist:potion:hp"() {
+    return handleAlchemistPotion(2, "greater-health-potion", "Potion de soin avancée", "+60 PV");
+  },
+
+  "work:alchemist:potion:mana"() {
+    return handleAlchemistPotion(3, "greater-mana-potion", "Potion de mana avancée", "+40 mana");
   }
 };
-
-export function gamblerBetAmount(gold, betCfg) {
-  if (betCfg.betRatio >= 1.0) return Math.max(betCfg.minBet, gold);
-  return Math.max(betCfg.minBet, Math.floor(gold * betCfg.betRatio));
-}
 
 export function doAction(id) {
   if (combat) return notify("Impossible d'effectuer une action pendant un combat.");
   const r = save.run;
+
   if (id.startsWith("study:")) {
     const type = id.slice(6);
     const study = STUDIES.find(activity => activity.id === type);
@@ -272,6 +352,7 @@ export function doAction(id) {
     r.studyActions++;
     return completeAction(`Étude accomplie${masteryGain ? ` : +${masteryGain} XP de compétence.` : "."}`, study.gains);
   }
+
   if (id.startsWith("train:")) {
     const type = id.slice(6);
     const activity = TRAINING.find(entry => entry.id === type);
@@ -285,222 +366,36 @@ export function doAction(id) {
     const gains = Object.fromEntries(Object.entries(activity.gains).filter(([key]) => key !== "concentration"));
     return completeAction(`Entraînement accompli${masteryGain ? ` : +${masteryGain} XP de compétence.` : "."}`, gains);
   }
-  if (id === "explore") {
-    r.explorations++;
-    const found = Math.random() < 0.7 ? ["ore", "old-gem", "health-potion"][Math.floor(Math.random() * 3)] : null;
-    if (found) {
-      addItem(found);
-      r.itemsFound++;
-    }
-    return completeAction(found ? `Exploration : ${item(found).name} trouvé.` : "Exploration : rien trouvé.", { agility: 0.2, luck: 0.15 });
-  }
-  if (id === "rest") {
-    return rest();
-  }
-  if (id === "work") {
-    const job = JOBS[r.jobId];
-    const earnings = estimatedWork();
-    const jobXp = gainJobXp(BASE_JOB_XP);
-    r.gold += earnings;
-    save.legacy.goldEarned += earnings;
-    r.workActions++;
-    return completeAction(
-      `Travail de ${job.name} : +${earnings} or${jobXp ? ` · +${jobXp} XP de métier` : ""}.`,
-      job.stat ? { [job.stat]: 0.2 } : {}
-    );
-  }
-  if (id === "work:bread") {
-    if (r.jobId !== "farmer") return notify("Cette activité est réservée aux fermiers.");
-    addItem("bread");
-    r.workActions++;
-    const jobXp = gainJobXp(BASE_JOB_XP*2);
-    return completeAction(
-      `Travail de Fermier : Pain produit et ajouté à l'inventaire${jobXp ? ` · +${jobXp} XP de métier` : ""}.`,
-      { constitution: 0.2 }
-    );
-  }
-  if (id === "work:merchant:items") {
-    if (r.jobId !== "merchant") return notify("Cette activité est réservée aux marchands.");
-    const items = merchantTradeItems();
-    r.workActions++;
-    const jobXp = gainJobXp(BASE_JOB_XP);
-    if (items.length) {
-      items.forEach(it => {
-        addItem(it.id);
-        r.itemsFound++;
-        if (it.kind === "material") r.materials++;
-        if (it.kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
-      });
-      const names = items.map(it => it.name).join(", ");
-      const totalVal = items.reduce((sum, it) => sum + it.price, 0);
-      return completeAction(
-        `Commerce de Marchand : ${names} obtenu(s) (valeur d'achat : ${totalVal} po)${jobXp ? ` · +${jobXp} XP de métier` : ""}.`,
-        { luck: 0.2 }
-      );
-    } else {
-      return completeAction(
-        `Commerce de Marchand : aucune marchandise abordable trouvée${jobXp ? ` · +${jobXp} XP de métier` : ""}.`,
-        { luck: 0.2 }
-      );
-    }
-  }
+
   if (id.startsWith("work:gambler:")) {
-      if (r.jobId !== "gambler") return notify("Cette activité est réservée aux parieurs.");
-      const betType = id.slice(13);
-      const cfg = GAMBLER_BETS[betType];
-      if (!cfg) return notify("Type de pari inconnu.");
+    if (!requireJob("gambler", "parieurs")) return;
+    const cfg = GAMBLER_BETS[id.slice(13)];
+    if (!cfg) return notify("Type de pari inconnu.");
 
-      const bet = gamblerBetAmount(r.gold || 0, cfg);
-      if (bet <= 0 || (r.gold || 0) < bet) {
-        return notify(`Vous n'avez pas assez d'or pour ce pari (${bet} po requis).`);
-      }
+    const bet = gamblerBetAmount(r.gold || 0, cfg);
+    if (bet <= 0 || (r.gold || 0) < bet) {
+      return notify(`Vous n'avez pas assez d'or pour ce pari (${bet} po requis).`);
+    }
 
-      const luck = totals().luck || 0;
-      const chance = Math.min(cfg.maxCap, Math.max(0.05, cfg.baseChance + luck * 0.02));
-      const won = Math.random() < chance;
+    const luck = totals().luck || 0;
+    const chance = Math.min(cfg.maxCap, Math.max(0.05, cfg.baseChance + luck * 0.02));
+    if (Math.random() < chance) {
+      const netGain = Math.round(bet * (cfg.multiplier - 1));
+      r.gold += netGain;
+      save.legacy.goldEarned += netGain;
+      return finishJobWork(
+        `${cfg.label} réussi ! Gain : +${netGain} or (${Math.round(bet * cfg.multiplier)} po au total)`,
+        { luck: 0.2 },
+        cfg.multiplier
+      );
+    }
+    spendGold(bet);
+    r.workActions++;
+    return completeAction(`${cfg.label} perdu... Vous perdez ${bet} or.`, { luck: 0.2 });
+  }
 
-      r.workActions++;
-
-      if (won) {
-        const netGain = Math.round(bet * (cfg.multiplier - 1));
-        const jobXp = gainJobXp(BASE_JOB_XP * cfg.multiplier);
-        r.gold += netGain;
-        save.legacy.goldEarned += netGain;
-        return completeAction(
-          `${cfg.label} réussi ! Gain : +${netGain} or (${Math.round(bet * cfg.multiplier)} po au total)${jobXp ? ` · +${jobXp} XP de métier` : ""}.`,
-          { luck: 0.2 }
-        );
-      } else {
-        r.gold -= bet;
-        return completeAction(
-          `${cfg.label} perdu... Vous perdez ${bet} or.`,
-          { luck: 0.2 }
-        );
-      }
-    }
-  if (id === "work:scholar:read") {
-    if (r.jobId !== "scholar") return notify("Cette activité est réservée aux érudits.");
-    if ((r.gold || 0) < 20) return notify("Vous n'avez pas assez d'or (20 po nécessaires).");
-    spendGold(20);
-    r.mana = Math.min(totals().maxMana, r.mana + 15);
-    const mg = gainMastery("techniqueMastery", "manaExpansion", BASE_TRAIN_XP);
-    r.workActions++;
-    const jobXp = gainJobXp(BASE_JOB_XP);
-    return completeAction(
-      `Lecture arcanique : -20 or · +${mg} XP en Expansion de mana${jobXp ? ` · +${jobXp} XP de métier` : ""}.`,
-      { knowledge: 0.25, magic: 0.2 }
-    );
-  }
-  if (id === "work:blacksmith:upgrade:gold") {
-    if (r.jobId !== "blacksmith") return notify("Cette activité est réservée aux forgerons.");
-    if ((r.gold || 0) < 30) return notify("Vous n'avez pas assez d'or (30 po nécessaires).");
-    spendGold(30);
-    r.equipmentRefinement = (r.equipmentRefinement || 0) + 1;
-    r.workActions++;
-    const jobXp = gainJobXp(BASE_JOB_XP);
-    return completeAction(
-      `Forge (or) : Équipement renforcé au rang +${r.equipmentRefinement} (-30 or)${jobXp ? ` · +${jobXp} XP de métier` : ""}.`,
-      { strength: 0.25 }
-    );
-  }
-  if (id === "work:blacksmith:upgrade:materials") {
-    if (r.jobId !== "blacksmith") return notify("Cette activité est réservée aux forgerons.");
-    let usedMat = null;
-    if (qty("ore") > 0) { removeItem("ore"); usedMat = "Minerai de fer"; }
-    else if (qty("ember") > 0) { removeItem("ember"); usedMat = "Braise élémentaire"; }
-    else if ((r.materials || 0) > 0) { r.materials--; usedMat = "Matériau brut"; }
-    else return notify("Aucun matériau disponible dans l'inventaire.");
-
-    r.equipmentRefinement = (r.equipmentRefinement || 0) + 1;
-    r.workActions++;
-    const jobXp = gainJobXp(BASE_JOB_XP);
-    return completeAction(
-      `Forge (matériaux) : Équipement renforcé au rang +${r.equipmentRefinement} (-1 ${usedMat})${jobXp ? ` · +${jobXp} XP de métier` : ""}.`,
-      { strength: 0.25 }
-    );
-  }
-  if (id === "work:alchemist:cure:gold") {
-    if (r.jobId !== "alchemist") return notify("Cette activité est réservée aux alchimistes.");
-    if (!r.diseases.length) return notify("Vous ne souffrez d'aucune maladie à soigner.");
-    if ((r.gold || 0) < 25) return notify("Vous n'avez pas assez d'or (25 po nécessaires).");
-    spendGold(25);
-    r.workActions++;
-    const jobXp = gainJobXp(BASE_JOB_XP);
-    advanceYear();
-    const cured = r.diseases.shift() || { name: "Maladie" };
-    return completeAction(
-      `Remède alchimique (or) : ${cured.name} guérie à coup sûr (-25 or)${jobXp ? ` · +${jobXp} XP de métier` : ""}.`,
-      { knowledge: 0.2 },
-      false
-    );
-  }
-  if (id === "work:alchemist:gather") {
-    if (r.jobId !== "alchemist") return notify("Cette activité est réservée aux alchimistes.");
-    const pool = ITEMS.filter(i => i.kind === "ingredient");
-    if (!pool.length) return notify("Aucun ingrédient défini dans le catalogue.");
-    const foundCount = estimatedAlchemistHarvest();
-    const counts = {};
-    for (let k = 0; k < foundCount; k++) {
-      const picked = pool[Math.floor(Math.random() * pool.length)];
-      addItem(picked.id);
-      counts[picked.name] = (counts[picked.name] || 0) + 1;
-    }
-    r.itemsFound += foundCount;
-    r.ingredients = (r.ingredients || 0) + foundCount;
-    r.workActions++;
-    const jobXp = gainJobXp(BASE_JOB_XP);
-    const summary = Object.entries(counts).map(([name, n]) => `${name} x${n}`).join(", ");
-    return completeAction(
-      `Recherche d'ingrédients : ${summary} récolté(s)${jobXp ? ` · +${jobXp} XP de métier` : ""}.`,
-      { knowledge: 0.2, luck: 0.1 }
-    );
-  }
-if (id === "work:alchemist:cure:ingredients") {
-    if (r.jobId !== "alchemist") return notify("Cette activité est réservée aux alchimistes.");
-    if (!r.diseases.length) return notify("Vous ne souffrez d'aucune maladie à soigner.");
-    const used = consumeAlchemistIngredients(1);
-    if (!used.length) {
-      return notify("Aucun ingrédient disponible pour préparer le remède (1 requis).");
-    }
-    r.workActions++;
-    const jobXp = gainJobXp(BASE_JOB_XP);
-    const cured = r.diseases.shift() || { name: "Maladie" };
-    return completeAction(
-      `Remède alchimique (ingrédients) : ${cured.name} guérie instantanément (-1 ${used[0]})${jobXp ? ` · +${jobXp} XP de métier` : ""}.`,
-      { knowledge: 0.2 },
-      false
-    );
-  }
-  if (id === "work:alchemist:potion:hp") {
-    if (r.jobId !== "alchemist") return notify("Cette activité est réservée aux alchimistes.");
-    const used = consumeAlchemistIngredients(2);
-    if (!used.length) {
-      return notify("Ingrédients insuffisants (2 ingrédients requis).");
-    }
-    addItem("greater-health-potion");
-    r.workActions++;
-    const jobXp = gainJobXp(BASE_JOB_XP);
-    return completeAction(
-      `Alchimie : Potion de soin avancée préparée instantanément (-2 ingrédients · +60 PV)${jobXp ? ` · +${jobXp} XP de métier` : ""}.`,
-      { knowledge: 0.2 },
-      false
-    );
-  }
-  if (id === "work:alchemist:potion:mana") {
-    if (r.jobId !== "alchemist") return notify("Cette activité est réservée aux alchimistes.");
-    const used = consumeAlchemistIngredients(3);
-    if (!used.length) {
-      return notify("Ingrédients insuffisants (3 ingrédients requis).");
-    }
-    addItem("greater-mana-potion");
-    r.workActions++;
-    const jobXp = gainJobXp(BASE_JOB_XP);
-    return completeAction(
-      `Alchimie : Potion de mana avancée préparée instantanément (-3 ingrédients · +40 mana)${jobXp ? ` · +${jobXp} XP de métier` : ""}.`,
-      { knowledge: 0.2 },
-      false
-    );
-  }
+  const handler = ACTION_HANDLERS[id];
+  if (handler) return handler(r);
 }
 
 export function exploreZone(zoneId) {
@@ -763,15 +658,8 @@ export function startLife(e) {
   renderCreate();
 }
 
-
 export function alchemistIngredientIds() {
   return ITEMS.filter(i => i.kind === "ingredient" && qty(i.id) > 0).map(i => i.id);
-}
-
-export function countAlchemistIngredients() {
-  return ITEMS
-    .filter(i => i.kind === "ingredient")
-    .reduce((sum, i) => sum + qty(i.id), 0);
 }
 
 export function consumeAlchemistIngredients(count) {
@@ -787,9 +675,4 @@ export function consumeAlchemistIngredients(count) {
     }
   }
   return consumed;
-}
-
-export function estimatedAlchemistHarvest() {
-  const s = totals();
-  return Math.max(1, 1 + Math.floor(((s.luck || 0) + (s.knowledge || 0)) / 4));
 }

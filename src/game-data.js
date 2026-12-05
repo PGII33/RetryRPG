@@ -1,7 +1,39 @@
+export const GAME_CONFIG = {
+  START_AGE: 16,
+  BASE_LIFE_EXPECTANCY: 30,
+  SHOP_REFRESH_YEARS: 5,
+  BASE_SHOP_SLOTS: 4,
+  MAX_LOG_ENTRIES: 100,
+  STAT_UNLOCK: 6,
+  EXP_UNLOCK: 20,
+  JOB_ACTION_UNLOCK: 10,
+  JOB_RESOURCE_UNLOCK: 15,
+  EXPLORE_UNLOCK: 20,
+  GOLD_SPENT_UNLOCK: 500
+};
+
+export const STAT_UNLOCK = GAME_CONFIG.STAT_UNLOCK;
+export const EXP_UNLOCK = GAME_CONFIG.EXP_UNLOCK;
+
+export const UNLOCK = {
+  always: () => true,
+  stat: (stat, val = GAME_CONFIG.STAT_UNLOCK) => s => (s.run.maxStats[stat] || 0) >= val,
+  liveStat: (stat, val = GAME_CONFIG.STAT_UNLOCK) => s => (s.run.stats[stat] || 0) >= val,
+  weaponEvo: (parent, weapon, xp = GAME_CONFIG.EXP_UNLOCK) => s => s.run.classId === parent && (s.run.weaponMastery[weapon]?.xp || 0) >= xp,
+  elementEvo: (parent, element, xp = GAME_CONFIG.EXP_UNLOCK) => s => s.run.classId === parent && (s.run.elementMastery[element]?.xp || 0) >= xp,
+  jobCount: (prop, val = GAME_CONFIG.JOB_ACTION_UNLOCK) => s => (s.run[prop] || 0) >= val,
+  legacyCount: (prop, val) => s => (s.legacy[prop] || 0) >= val
+};
+
 export const STATS = [
-  ["strength", "Force"], ["magic", "Magie"], ["agility", "Agilité"],
-  ["constitution", "Constitution"], ["knowledge", "Savoir"], ["luck", "Chance"]
+  ["strength", "Force"],
+  ["magic", "Magie"],
+  ["agility", "Agilité"],
+  ["constitution", "Constitution"],
+  ["knowledge", "Savoir"],
+  ["luck", "Chance"]
 ];
+
 export const RANDOM_NAMES = ["Ari", "Arthur", "Jade", "Oscar", "Ambre", "Emma", "Alice", "Bob", "Charlie", "Mira", "Nora", "Iris", "Léo", "Sacha", "Noé", "Alix", "Micky", "Vincent", "Ethan", "Lucien", "Aloyse", "Anna", "Léa", "Thiméo", "Sandy", "Alyson", "Clément", "Nicolas", "Ruben", "Déborah", "Antoine", "Gabriel", "Louise", "Thomas", "Paul", "Marie", "Sophie", "Julien", "Camille", "Lucas", "Chloe", "Maxime", "Manon", "Raphaël", "Aura"];
 export const ELEMENTS = { fire: "Feu", ice: "Glace", wind: "Vent", earth: "Terre" };
 export const WEAPONS = { sword: "Épées", axe: "Haches", hammer: "Masses et marteaux", spear: "Lances", bow: "Arcs et arbalètes", dagger: "Dagues", unarmed: "Mains nues", catalyst: "Catalyseurs" };
@@ -14,70 +46,64 @@ export const BASE_TRAIN_XP = BASE_XP;
 export const BASE_WEAPON_XP = BASE_XP;
 export const BASE_WIN_XP = BASE_XP;
 export const BASE_DIFFICULTY_BONUS_XP = BASE_XP/2;
-export const STAT_UNLOCK = 6
-export const EXP_UNLOCK = 8
+
 export const MASTERY_DOMAINS = {
-  ...Object.fromEntries(Object.entries(WEAPONS).map(([id, name]) => [id, {
-    label: name, source: "Armes", passive: id === "hammer" ? { bluntRes: 1.2, damage: 1.5 } : id === "bow" ? { accuracy: 1.5, attackSpeed: 1 } : id === "dagger" ? { accuracy: 1, evasion: 1.2 } : id === "catalyst" ? { magicPower: 1.5, manaRegen: .3 } : id === "unarmed" ? { defense: 1, damage: 1 } : { damage: 1.2, accuracy: .5 }
-  }])),
-  ...Object.fromEntries(Object.entries(ELEMENTS).map(([id, name]) => [id, {
-    label: name, source: "Éléments", passive: { magicPower: 1.5, [`${id}Res`]: 1.5 }
-  }])),
+  ...Object.fromEntries(Object.entries(WEAPONS).map(([id, name]) => [id, { label: name, source: "Armes", passive: id === "hammer" ? { bluntRes: 1.2, damage: 1.5 } : id === "bow" ? { accuracy: 1.5, attackSpeed: 1 } : id === "dagger" ? { accuracy: 1, evasion: 1.2 } : id === "catalyst" ? { magicPower: 1.5, manaRegen: .3 } : id === "unarmed" ? { defense: 1, damage: 1 } : { damage: 1.2, accuracy: .5 } }])),
+  ...Object.fromEntries(Object.entries(ELEMENTS).map(([id, name]) => [id, { label: name, source: "Éléments", passive: { magicPower: 1.5, [`${id}Res`]: 1.5 } }])),
   farmer: { label: "Fermier", source: "Métiers", passive: { workGold: 1, lifeRegen: .4 } },
   merchant: { label: "Marchand", source: "Métiers", passive: { workGold: 1, sellBonus: 2 } },
   scholar: { label: "Érudit", source: "Métiers", passive: { workGold: 1, studyYield: .8, magicPower: 1 } },
   blacksmith: { label: "Forgeron", source: "Métiers", passive: { workGold: 1, equipmentPower: 1 } },
   alchemist: { label: "Alchimiste", source: "Métiers", passive: { workGold: 1, lifeRegen: 1, magicPower: .5 } },
-  gambler : { label: "Parieur", source: "Métiers", passive: { workGold: 1, luck: 0.5 } },
+  gambler: { label: "Parieur", source: "Métiers", passive: { workGold: 1, luck: 0.5 } },
   concentration: { label: "Concentration du mana", source: "Techniques", passive: { manaRegen: .8, manaEfficiency: 1.5 } },
   manaExpansion: { label: "Expansion de mana", source: "Techniques", passive: { maxMana: 10 } }
 };
-export const STAT_LABELS = {
-  accuracy: "Précision", evasion: "Esquive", crit: "Coup critique", critDamage: "Dégâts critiques",
-  attackSpeed: "Vitesse d'attaque", defense: "Défense physique", lifeRegen: "Régénération de vie",
-  maxMana: "Mana maximal", manaRegen: "Régénération de mana", magicPower: "Puissance magique", magicResistance: "Résistance magique",
-  slashRes: "Résistance tranchante", pierceRes: "Résistance perforante", bluntRes: "Résistance contondante",
-  fireRes: "Résistance au feu", iceRes: "Résistance à la glace", windRes: "Résistance au vent", earthRes: "Résistance à la terre"
-};
+
+export const STAT_LABELS = { accuracy: "Précision", evasion: "Esquive", crit: "Coup critique", critDamage: "Dégâts critiques", attackSpeed: "Vitesse d'attaque", defense: "Défense physique", lifeRegen: "Régénération de vie", maxMana: "Mana maximal", manaRegen: "Régénération de mana", magicPower: "Puissance magique", magicResistance: "Résistance magique", slashRes: "Résistance tranchante", pierceRes: "Résistance perforante", bluntRes: "Résistance contondante", fireRes: "Résistance au feu", iceRes: "Résistance à la glace", windRes: "Résistance au vent", earthRes: "Résistance à la terre" };
 export const PASSIVE_LABELS = { damage: "Dégâts", lifeExpectancy: "ans d'espérance de vie", workGold: "or par travail", sellBonus: "Bonus de vente", studyYield: "Rendement d'étude", equipmentPower: "Efficacité d'équipement", manaEfficiency: "Efficacité de récupération du mana" };
 export const RES_KEYS = { slash: "slashRes", pierce: "pierceRes", blunt: "bluntRes", fire: "fireRes", ice: "iceRes", wind: "windRes", earth: "earthRes", magic: "magicResistance" };
+
 export const CLASSES = {
-  none: { name: "Sans classe", description: "Une voie libre, sans bonus de spécialisation.", stat: null, unlock: () => true },
-  warrior: { name: "Guerrier", description: "Force, défense physique et maîtrise des armes.", stat: "strength", unlock: s => s.run.maxStats.strength >= STAT_UNLOCK },
-  knight: { name: "Chevalier", description: "Évolution du Guerrier spécialisée dans les épées.", stat: "strength", parent: "warrior", hidden: true, weapon: "sword", unlock: s => s.run.classId === "warrior" && s.run.weaponMastery.sword.xp >= EXP_UNLOCK },
-  lancer: { name: "Lancier", description: "Évolution du Guerrier spécialisée dans les lances.", stat: "strength", parent: "warrior", hidden: true, weapon: "spear", unlock: s => s.run.classId === "warrior" && s.run.weaponMastery.spear.xp >= EXP_UNLOCK },  
-  hammerer : { name: "Marteleur", description: "Évolution du Guerrier spécialisée dans les marteaux.", stat: "strength", parent: "warrior", hidden: true, weapon: "hammer", unlock: s => s.run.classId === "warrior" && s.run.weaponMastery.hammer.xp >= EXP_UNLOCK },
-  reaver : { name: "Hacheur", description: "Évolution du Guerrier spécialisée dans les haches.", stat: "strength", parent: "warrior", hidden: true, weapon: "axe", unlock: s => s.run.classId === "warrior" && s.run.weaponMastery.axe.xp >= EXP_UNLOCK },
-  mage: { name: "Mage", description: "Mana, puissance magique et théorie arcanique.", stat: "magic", unlock: s => s.run.maxStats.magic >= STAT_UNLOCK },
-  fireMage: { name: "Mage de feu", description: "Spécialiste des sorts ardents et des dégâts prolongés.", stat: "magic", element: "fire", parent: "mage", hidden: true, unlock: s => s.run.elementMastery.fire.xp >= EXP_UNLOCK },
-  iceMage: { name: "Mage de glace", description: "Spécialiste du contrôle et du ralentissement.", stat: "magic", element: "ice", parent: "mage", hidden: true, unlock: s => s.run.elementMastery.ice.xp >= EXP_UNLOCK },
-  windMage: { name: "Mage de vent", description: "Spécialiste des sorts rapides et de l'esquive.", stat: "magic", element: "wind", parent: "mage", hidden: true, unlock: s => s.run.elementMastery.wind.xp >= EXP_UNLOCK },
-  earthMage: { name: "Mage de terre", description: "Spécialiste des sorts lourds et de la résistance.", stat: "magic", element: "earth", parent: "mage", hidden: true, unlock: s => s.run.elementMastery.earth.xp >= EXP_UNLOCK },
-  evoker: { name: "Évocateur", description: "Spécialiste des catalyseurs, de la canalisation du mana et de l'amplification des sorts.", stat: "magic", parent: "mage", hidden: true, unlock: s => s.run.weaponMastery.catalyst.xp >= EXP_UNLOCK},
-  primordial: { name: "Arcaniste primordial", description: "Affinité rare avec les quatre éléments.", stat: "magic", parent: "mage", hidden: true, unlock: s => s.legacy.primalHeart === true },
-  ranger: { name: "Rôdeur", description: "Exploration et survie.", stat: "agility", unlock: s => s.run.maxStats.agility >= STAT_UNLOCK },
-  archer: { name: "Archer", description: "Évolution du Rôdeur spécialisée dans les arcs.", stat: "agility", parent: "ranger", hidden: true, weapon: "bow", unlock: s => s.run.classId === "ranger" && s.run.weaponMastery.bow.xp >= EXP_UNLOCK },
-  rogue: { name: "Voleur", description: "Évolution du Rôdeur spécialisée dans la précision et les dagues.", stat: "agility", parent: "ranger", hidden: true, weapon: "dagger", unlock: s => s.run.classId === "ranger" && s.run.weaponMastery.dagger.xp >= EXP_UNLOCK },
+  none: { name: "Sans classe", description: "Une voie libre, sans bonus de spécialisation.", stat: null, unlock: UNLOCK.always },
+  warrior: { name: "Guerrier", description: "Force, défense physique et maîtrise des armes.", stat: "strength", unlock: UNLOCK.stat("strength") },
+  knight: { name: "Chevalier", description: "Évolution du Guerrier spécialisée dans les épées.", stat: "strength", parent: "warrior", hidden: true, weapon: "sword", unlock: UNLOCK.weaponEvo("warrior", "sword") },
+  lancer: { name: "Lancier", description: "Évolution du Guerrier spécialisée dans les lances.", stat: "strength", parent: "warrior", hidden: true, weapon: "spear", unlock: UNLOCK.weaponEvo("warrior", "spear") },
+  hammerer: { name: "Marteleur", description: "Évolution du Guerrier spécialisée dans les marteaux.", stat: "strength", parent: "warrior", hidden: true, weapon: "hammer", unlock: UNLOCK.weaponEvo("warrior", "hammer") },
+  reaver: { name: "Hacheur", description: "Évolution du Guerrier spécialisée dans les haches.", stat: "strength", parent: "warrior", hidden: true, weapon: "axe", unlock: UNLOCK.weaponEvo("warrior", "axe") },
+  mage: { name: "Mage", description: "Mana, puissance magique et théorie arcanique.", stat: "magic", unlock: UNLOCK.stat("magic") },
+  fireMage: { name: "Mage de feu", description: "Spécialiste des sorts ardents et des dégâts prolongés.", stat: "magic", element: "fire", parent: "mage", hidden: true, unlock: UNLOCK.elementEvo("mage", "fire") },
+  iceMage: { name: "Mage de glace", description: "Spécialiste du contrôle et du ralentissement.", stat: "magic", element: "ice", parent: "mage", hidden: true, unlock: UNLOCK.elementEvo("mage", "ice") },
+  windMage: { name: "Mage de vent", description: "Spécialiste des sorts rapides et de l'esquive.", stat: "magic", element: "wind", parent: "mage", hidden: true, unlock: UNLOCK.elementEvo("mage", "wind") },
+  earthMage: { name: "Mage de terre", description: "Spécialiste des sorts lourds et de la résistance.", stat: "magic", element: "earth", parent: "mage", hidden: true, unlock: UNLOCK.elementEvo("mage", "earth") },
+  evoker: { name: "Évocateur", description: "Spécialiste des catalyseurs, de la canalisation du mana et de l'amplification des sorts.", stat: "magic", parent: "mage", hidden: true, unlock: UNLOCK.weaponEvo("mage", "catalyst") },
+  primordial: { name: "Arcaniste primordial", description: "Affinité rare avec les quatre éléments.", stat: "magic", parent: "mage", hidden: true, unlock: s => s.run.classId === "mage" && s.legacy.primalHeart === true },
+  ranger: { name: "Rôdeur", description: "Exploration et survie.", stat: "agility", unlock: UNLOCK.stat("agility") },
+  archer: { name: "Archer", description: "Évolution du Rôdeur spécialisée dans les arcs.", stat: "agility", parent: "ranger", hidden: true, weapon: "bow", unlock: UNLOCK.weaponEvo("ranger", "bow") },
+  rogue: { name: "Voleur", description: "Évolution du Rôdeur spécialisée dans la précision et les dagues.", stat: "agility", parent: "ranger", hidden: true, weapon: "dagger", unlock: UNLOCK.weaponEvo("ranger", "dagger") },
   relicHunter: { name: "Chasseur de reliques", description: "Évolution du Rôdeur dont la puissance croît avec les trésors et reliques qu'il transporte.", stat: "agility", parent: "ranger", hidden: true, unlock: s => s.run.classId === "ranger" && (s.run.discoveredZones?.length || 0) >= 5 && (s.run.itemsFound || 0) >= 8 },
-  luckyman: { name: "Fortuneur", description: "Chance élevée pour des tirages avantageux.", stat: "luck", unlock: s => s.run.explorations >= 20 },
-  richman: { name: "Plein aux as", description: "Évolution du Fortuneur qui convertit sa fortune brute en puissance de frappe.", stat: "luck", parent: "luckyman", hidden: true, unlock: s => s.run.classId === "luckyman" && (s.run.goldSpent || 0) >= 500 },
-  fateProdigy: { name: "Prodige du destin", description: "Continuité du Fortuneur capable de plier les probabilités à sa volonté.", stat: "luck", parent: "luckyman", hidden: true, unlock: s => s.run.classId === "luckyman" && (s.run.clearedZones || []).includes("catacombs") },
+  luckyman: { name: "Fortuneur", description: "Chance élevée pour des tirages avantageux.", stat: "luck", unlock: UNLOCK.liveStat("luck") },
+  richman: { name: "Plein aux as", description: "Évolution du Fortuneur qui convertit sa fortune brute en puissance de frappe.", stat: "luck", parent: "luckyman", hidden: true, unlock: s => s.run.classId === "luckyman" && (s.run.goldSpent || 0) >= GAME_CONFIG.GOLD_SPENT_UNLOCK },
+  fateProdigy: { name: "Prodige du destin", description: "Continuité du Fortuneur capable de plier les probabilités à sa volonté.", stat: "luck", parent: "luckyman", hidden: true, unlock: s => s.run.classId === "luckyman" && (s.run.clearedZones || []).includes("catacombs") }
 };
+
 export const JOBS = {
-  none: { name: "Sans métier", description: "Travail simple, revenus faibles.", stat: null, unlock: () => true, work: 12 },
-  farmer: { name: "Fermier", description: "Agriculture : revenus stables et constitution.", stat: "constitution", unlock: s => s.run.workActions >= 10, work: 28 },
-  merchant: { name: "Marchand", description: "Commerce : meilleurs revenus et prix de vente.", stat: "luck", unlock: s => s.legacy.goldEarned >= 200, work: 38 },
-  gambler: { name: "Parieur", description: "Chance : tirages, jeux et opportunités.", stat: "luck", unlock: s => s.run.stats.luck >= STAT_UNLOCK, work: 10 },
-  scholar: { name: "Érudit", description: "Recherche : savoir, mana et progression élémentaire.", stat: "knowledge", unlock: s => s.run.studyActions >= 10, work: 18 },
-  blacksmith: { name: "Forgeron", description: "Forge : matériaux, équipement et maîtrise des marteaux.", stat: "strength", unlock: s => s.run.materials >= 15, work: 32 },
-  alchemist: { name: "Alchimiste", description: "Savoir, soins et consommables.", stat: "knowledge", unlock: s => (s.run.ingredients || 0) >= 15, work: 22 }
+  none: { name: "Sans métier", description: "Travail simple, revenus faibles.", stat: null, unlock: UNLOCK.always, work: 12 },
+  farmer: { name: "Fermier", description: "Agriculture : revenus stables et constitution.", stat: "constitution", unlock: UNLOCK.jobCount("workActions"), work: 28 },
+  merchant: { name: "Marchand", description: "Commerce : meilleurs revenus et prix de vente.", stat: "luck", unlock: UNLOCK.legacyCount("goldEarned", 200), work: 38 },
+  gambler: { name: "Parieur", description: "Chance : tirages, jeux et opportunités.", stat: "luck", unlock: UNLOCK.jobCount("explorations", GAME_CONFIG.EXPLORE_UNLOCK), work: 10 },
+  scholar: { name: "Érudit", description: "Recherche : savoir, mana et progression élémentaire.", stat: "knowledge", unlock: UNLOCK.jobCount("studyActions"), work: 18 },
+  blacksmith: { name: "Forgeron", description: "Forge : matériaux, équipement et maîtrise des marteaux.", stat: "strength", unlock: UNLOCK.jobCount("materials", GAME_CONFIG.JOB_RESOURCE_UNLOCK), work: 32 },
+  alchemist: { name: "Alchimiste", description: "Savoir, soins et consommables.", stat: "knowledge", unlock: UNLOCK.jobCount("ingredients", GAME_CONFIG.JOB_RESOURCE_UNLOCK), work: 22 }
 };
+
 Object.entries(CLASSES).filter(([id]) => id !== "none").forEach(([id, data]) => {
   MASTERY_DOMAINS[id] = { label: data.name, source: "Classes", passive: { lifeExpectancy: .5 } };
 });
 Object.keys(JOBS).filter(id => id !== "none").forEach(id => {
   MASTERY_DOMAINS[id].passive.lifeExpectancy = .5;
 });
+
 export const ITEMS = [
   { id: "iron-sword", name: "Épée de fer", kind: "equipment", rarity: "Commun", slot: "main", weapon: "sword", price: 42, sell: 24, bonus: { strength: 1, accuracy: 2 }, req: { strength: 4 } },
   { id: "hunter-bow", name: "Arc du pisteur", kind: "equipment", rarity: "Inhabituel", slot: "main", weapon: "bow", price: 78, sell: 42, bonus: { agility: 2, accuracy: 4 }, req: { agility: 5 } },
@@ -101,8 +127,6 @@ export const ITEMS = [
   { id: "moon-dew", name: "Rosée lunaire", kind: "ingredient", rarity: "Inhabituel", price: 24, sell: 12, craft_only: true, description: "Une goutte brillante recueillie à l'aube, riche en mana." },
   { id: "slime-gel", name: "Gelée d'alchimie", kind: "ingredient", rarity: "Commun", price: 18, sell: 9, craft_only: true, description: "Un extrait visqueux servant de base aux préparations." },
   { id: "mystic-root", name: "Racine mystique", kind: "ingredient", rarity: "Rare", price: 36, sell: 18, craft_only: true, description: "Une racine ancienne recherchée pour les potions avancées." },
-];
-ITEMS.push(
   { id: "warrior-blade", name: "Lame du rempart", kind: "equipment", rarity: "Rare", slot: "main", weapon: "sword", classWeapon: "warrior", price: 150, sell: 82, bonus: { strength: 2, defense: 4, accuracy: 2 }, req: { strength: 5 }, description: "Une épée équilibrée pour le Guerrier." },
   { id: "mage-focus", name: "Focaliseur astral", kind: "equipment", rarity: "Rare", slot: "main", weapon: "catalyst", classWeapon: "mage", price: 165, sell: 90, bonus: { magic: 2, maxMana: 18, magicPower: 5 }, req: { magic: 6 }, description: "Un catalyseur conçu pour le Mage." },
   { id: "flame-scepter", name: "Sceptre incandescent", kind: "equipment", rarity: "Rare", slot: "main", weapon: "catalyst", classWeapon: "fireMage", price: 180, sell: 98, bonus: { magic: 2, magicPower: 6, fireRes: 4 }, req: { magic: 7 }, description: "Le foyer du Mage de feu." },
@@ -131,38 +155,16 @@ ITEMS.push(
   { id: "mallet-hammer", name: "Masse d'arme", kind: "equipment", rarity: "Commun", slot: "main", weapon: "hammer", price: 46, sell: 23, bonus: { strength: 1, bluntRes: 2 }, req: {}, description: "Une masse lourde conçue pour asséner des chocs violents." },
   { id: "short-bow", name: "Arc court", kind: "equipment", rarity: "Commun", slot: "main", weapon: "bow", price: 40, sell: 20, bonus: { agility: 1, accuracy: 2 }, req: {}, description: "Un arc maniable pour les tireurs débutants." },
   { id: "iron-dagger", name: "Poignard de fer", kind: "equipment", rarity: "Commun", slot: "main", weapon: "dagger", price: 38, sell: 19, bonus: { agility: 1, crit: 1 }, req: {}, description: "Une lame courte facile à dissimuler." },
-  { id: "ember-wand", name: "Baguette de braise", kind: "equipment", rarity: "Commun", slot: "main", weapon: "catalyst", price: 58, sell: 31, bonus: { magic: 1, magicPower: 2, fireRes: 2 }, req: {}, description: "Un catalyseur imprégné d'étincelles." },
-  { id: "frost-wand", name: "Baguette de givre", kind: "equipment", rarity: "Commun", slot: "main", weapon: "catalyst", price: 58, sell: 31, bonus: { magic: 1, magicPower: 2, iceRes: 2 }, req: {}, description: "Un catalyseur conservant un froid stable." },
-  { id: "wind-wand", name: "Baguette des brises", kind: "equipment", rarity: "Commun", slot: "main", weapon: "catalyst", price: 58, sell: 31, bonus: { magic: 1, magicPower: 2, windRes: 2 }, req: {}, description: "Un catalyseur léger guidant les courants d'air." },
-  { id: "earth-wand", name: "Baguette de pierre", kind: "equipment", rarity: "Commun", slot: "main", weapon: "catalyst", price: 58, sell: 31, bonus: { magic: 1, magicPower: 2, earthRes: 2 }, req: {}, description: "Un catalyseur minéral dense et stable." },
   { id: "lucky-coin", name: "Pièce porte-bonheur", kind: "equipment", rarity: "Commun", slot: "accessory2", price: 30, sell: 15, bonus: { luck: 1 }, req: {}, description: "Une pièce usée qui semble attirer la fortune." }
-);
+];
+
 export const CLASS_STARTING_EQUIPMENT = {
-  none: null,
-  warrior: null,
-  mage: null,
-  ranger: null,
-  luckyman: null,
-
-  fireMage: null,
-  iceMage: null,
-  windMage: null,
-  earthMage: null,
-  primordial: null,
-
-  richman: null,
-  fateProdigy: null,
-
-  relicHunter: null,
-
-  knight: "iron-sword",
-  lancer: "wooden-spear",
-  hammerer: "mallet-hammer",
-  reaver: "wood-axe",
-  evoker: "oak-staff",
-  archer: "short-bow",
-  rogue: "iron-dagger"
+  none: null, warrior: null, mage: null, ranger: null, luckyman: null, richman: null, fateProdigy: null,
+  relicHunter: null, fireMage: null, iceMage: null, windMage: null, earthMage: null, primordial: null,
+  knight: "iron-sword", lancer: "wooden-spear", hammerer: "mallet-hammer", reaver: "wood-axe",
+  evoker: "oak-staff", archer: "short-bow", rogue: "iron-dagger"
 };
+
 export const ATTACKS = [
   { id: "punch", name: "Coup de poing", type: "physical", damage: "blunt", power: 5, accuracy: 95, mana: 0, desc: "L'attaque de base accessible à tous." },
   { id: "slash", name: "Frappe tranchante", type: "physical", damage: "slash", power: 9, accuracy: 92, mana: 0, weapon: "sword", desc: "Une attaque fiable à l'épée." },
@@ -182,19 +184,20 @@ export const ATTACKS = [
   { id: "archer-shot", name: "Tir de précision", type: "physical", damage: "pierce", power: 16, accuracy: 98, mana: 3, weapon: "bow", classId: "archer", desc: "Un tir maîtrisé de l'Archer." },
   { id: "rogue-strike", name: "Frappe sournoise", type: "physical", damage: "pierce", power: 14, accuracy: 96, mana: 3, weapon: "dagger", classId: "rogue", status: ["poison"], desc: "Une attaque rapide et empoisonnée du Voleur." },
   { id: "ranger-strike", name: "Coup rapide", type: "physical", damage: "pierce", power: 12, accuracy: 95, mana: 0, classId: "ranger", desc: "Un tir précis du Rôdeur." },
+  { id: "relic-strike", name: "Frappe de relique", type: "physical", damage: "pierce", power: 14, accuracy: 96, mana: 5, relicScaling: 1.5, classId: "relicHunter", status: ["defenseDown"], statusChance: 0.5, desc: "Exploite l'énergie des reliques transportées (+1.5 puissance par objet rare, mythique ou de valeur)." },
   { id: "fire-sphere", name: "Sphère ardente", type: "magic", damage: "fire", element: "fire", power: 17, accuracy: 90, mana: 9, classId: "fireMage", status: ["burn"], desc: "Une sphère de flammes du Mage de feu." },
   { id: "ice-spear", name: "Lance de glace", type: "magic", damage: "ice", element: "ice", power: 17, accuracy: 93, mana: 9, classId: "iceMage", status: ["slow"], desc: "Un projectile glacé du Mage de glace." },
   { id: "wind-cyclone", name: "Cyclone tranchant", type: "magic", damage: "wind", element: "wind", power: 17, accuracy: 97, mana: 8, classId: "windMage", desc: "Un courant violent du Mage de vent." },
   { id: "earth-shard", name: "Éclat tellurique", type: "magic", damage: "earth", element: "earth", power: 19, accuracy: 86, mana: 10, classId: "earthMage", status: ["defenseDown"], desc: "Une masse de terre condensée qui fissure la défense." },
   { id: "origin-ray", name: "Rayon des origines", type: "magic", damage: "magic", power: 24, accuracy: 89, mana: 13, classId: "primordial", desc: "La puissance des quatre éléments réunis." },
   { id: "lucky-punch", name: "Lucky Punch", type: "physical", damage: "blunt", power: 6, accuracy: 88, mana: 0, classId: "luckyman", luckScaling: 0.6, luckCritBonus: 10, desc: "Un coup imprévisible dont la puissance et les chances de critique augmentent avec la Chance." },
-  { id: "hammerer-smash", name: "Impact dévastateur", type: "physical", damage: "blunt", power: 19, accuracy: 83, mana: 6, weapon: "hammer", classId: "hammerer", status: ["stun"], statusChance: 0.4, desc: "Un coup de marteau écrasant pouvant étourdir la cible." },
-  { id: "reaver-cleave", name: "Entaille sauvage", type: "physical", damage: "slash", power: 18, accuracy: 90, mana: 5, weapon: "axe", classId: "reaver", desc: "Un puissant coup de hache capable de fendre les défenses adverses." },
-  { id: "evoker-overload", name: "Surcharge arcanique", type: "magic", damage: "magic", power: 20, accuracy: 93, mana: 11, weapon: "catalyst", classId: "evoker", desc: "Le catalyseur concentre le mana pour libérer une décharge arcanique dévastatrice." },
   { id: "gold-rain", name: "Pluie d'or", type: "physical", damage: "blunt", power: 16, accuracy: 95, mana: 0, goldCost: 15, luckScaling: 0.7, goldScaling: 0.04, classId: "richman", desc: "Projette 15 pièces d'or à pleine puissance. Les dégâts augmentent avec votre Chance et votre or en poche." },
   { id: "fate-draw", name: "Tirage du destin", type: "magic", damage: "magic", power: 15, accuracy: 96, mana: 8, luckScaling: 0.9, luckCritBonus: 18, randomStatus: ["burn", "slow", "poison", "defenseDown"], classId: "fateProdigy", desc: "Manipule le destin pour frapper avec une chance critique décuplée et infliger une altération aléatoire." },
-  { id: "relic-strike", name: "Frappe de relique", type: "physical", damage: "pierce", power: 14, accuracy: 96, mana: 5, relicScaling: 1.5, classId: "relicHunter", status: ["defenseDown"], statusChance: 0.5, desc: "Exploite l'énergie des reliques transportées (+1.5 puissance par objet rare, mythique ou de valeur)." }
+  { id: "hammerer-smash", name: "Impact dévastateur", type: "physical", damage: "blunt", power: 19, accuracy: 83, mana: 6, weapon: "hammer", classId: "hammerer", status: ["stun"], statusChance: 0.4, desc: "Un coup de marteau écrasant pouvant étourdir la cible." },
+  { id: "reaver-cleave", name: "Entaille sauvage", type: "physical", damage: "slash", power: 18, accuracy: 90, mana: 5, weapon: "axe", classId: "reaver", desc: "Un puissant coup de hache capable de fendre les défenses adverses." },
+  { id: "evoker-overload", name: "Surcharge arcanique", type: "magic", damage: "magic", power: 20, accuracy: 93, mana: 11, weapon: "catalyst", classId: "evoker", desc: "Le catalyseur concentre le mana pour libérer une décharge arcanique dévastatrice." }
 ];
+
 export const ZONES = [
   { id: "forest", name: "Forêt ancienne", difficulty: 1, description: "Loups et gobelins entre les racines.", enemy: ["Loup ancien", "Gobelin rôdeur"], reward: ["ore", "health-potion", "medicinal-herb"] },
   { id: "ruins", name: "Ruines oubliées", difficulty: 2, description: "Des sentinelles gardent les pierres.", enemy: ["Sentinelle rouillée", "Chauve-souris"], reward: ["old-gem", "ore"], req: { stat: "knowledge", value: 5 } },
@@ -202,7 +205,7 @@ export const ZONES = [
   { id: "crypt", name: "Crypte maudite", difficulty: 3, description: "Les morts y refusent le repos.", enemy: ["Squelette maudit", "Prêtre spectral"], reward: ["mana-potion", "old-gem"], req: { stat: "constitution", value: 6 } },
   { id: "catacombs", name: "Catacombes oubliées", difficulty: 3, description: "Des passages cachés regorgent de trésors piégés.", enemy: ["Pillard fantôme", "Mimique"], reward: ["luck-charm", "old-gem", "iron-dagger"], req: { stat: "luck", value: 6 } },
   { id: "mines", name: "Mines profondes", difficulty: 4, description: "La roche tremble sous les marteaux.", enemy: ["Golem de fer", "Reine des kobolds"], reward: ["ore", "war-hammer"], req: { stat: "strength", value: 7 } },
-  { id: "cavern", name: "Caverne tellurique", difficulty: 4, description: "Les cristaux souterrains résonnent d'une énergie lourde.", enemy: ["Élémentaire de terre", "Ver des roches"], reward: ["ore", "earth-wand", "iron-greaves"], req: { element: "earth", value: 1 } },
+  { id: "cavern", name: "Caverne tellurique", difficulty: 4, description: "Les cristaux souterrains résonnent d'une énergie lourde.", enemy: ["Élémentaire de terre", "Ver des roches"], reward: ["ore", "oak-staff", "iron-greaves"], req: { element: "earth", value: 1 } },
   { id: "swamp", name: "Marais toxique", difficulty: 5, description: "Chaque brume peut être un poison.", enemy: ["Slime toxique", "Hydre des marais"], reward: ["tonic-constitution", "ember", "slime-gel"], req: { stat: "constitution", value: 8 } },
   { id: "peaks", name: "Cimes des tempêtes", difficulty: 5, description: "La foudre et les bourrasques frappent sans relâche.", enemy: ["Griffon des tempêtes", "Élémentaire de vent"], reward: ["wind-feather", "traveler-boots", "moon-dew"], req: { element: "wind", value: 1 } },
   { id: "sanctuary", name: "Sanctuaire gelé", difficulty: 6, description: "La glace conserve une magie ancienne.", enemy: ["Élémentaire de glace", "Gardienne hivernale"], reward: ["mana-potion", "wisdom-ring", "moon-dew"], req: { element: "ice", value: 1 } },
@@ -217,7 +220,16 @@ export const ZONES = [
   { id: "cataclysm", name: "Cratère du cataclysme", difficulty: 14, description: "La terre et le magma fusionnent sous une pression écrasante.", enemy: ["Béhémoth tellurique", "Dragon de cendre"], reward: ["primordial-core", "tonic-constitution", "ember"], req: { element: "earth", value: 4 } },
   { id: "pantheon", name: "Panthéon de l'éternité", difficulty: 15, description: "Le sanctuaire ultime où reposent les créateurs de la lignée.", enemy: ["Souverain éternel", "Architecte des âmes"], reward: ["primordial-core", "primal-heart", "tonic-constitution"], boss: true, req: { stat: "constitution", value: 18 } }
 ];
+
 export const STATUS = { burn: "Brûlure", slow: "Ralentissement", stun: "Étourdissement", poison: "Poison", defenseDown: "Défense réduite", guard: "Protection" };
-
 export const emptyMastery = keys => Object.fromEntries(keys.map(id => [id, { xp: 0 }]));
+export const GAMBLER_BETS = {
+  prudent: { label: "Pari prudent", description: "Miser au moins 10 po ou 20% de votre or pour un gain sûr.", betRatio: 0.20, minBet: 10, multiplier: 1.5, baseChance: 0.62, maxCap: 0.95 },
+  moderate: { label: "Pari modéré", description: "Miser au moins 25 po ou 35% de votre or pour doubler la mise.", betRatio: 0.35, minBet: 25, multiplier: 2.0, baseChance: 0.48, maxCap: 0.92 },
+  bold: { label: "Pari audacieux", description: "Miser au moins 50 po ou 50% de votre or pour un gain substantiel.", betRatio: 0.50, minBet: 50, multiplier: 2.6, baseChance: 0.36, maxCap: 0.88 },
+  risky: { label: "Pari risqué", description: "Miser au moins 100 po ou 75% de votre or à haute cote.", betRatio: 0.75, minBet: 100, multiplier: 3.5, baseChance: 0.24, maxCap: 0.82 },
+  allin: { label: "Tout ou rien", description: "Miser l'intégralité de votre or (minimum 30 po) pour tenter le jackpot.", betRatio: 1.0, minBet: 30, multiplier: 4.5, baseChance: 0.16, maxCap: 0.78 },
+  jackpot: { label: "Coup de folie", description: "Miser l'intégralité de votre fortune (minimum 150 po) sur un tirage extrême.", betRatio: 1.0, minBet: 150, multiplier: 7.0, baseChance: 0.08, maxCap: 0.65 }
+};
 
+export const CLASS_WEAPON_TRAINING = { warrior: ["sword", "axe", "hammer", "spear"], ranger: ["bow", "dagger"], mage: ["catalyst"] };

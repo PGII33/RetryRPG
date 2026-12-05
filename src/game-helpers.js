@@ -1,4 +1,5 @@
-import { ELEMENTS, ITEMS, STAT_LABELS, STATS, WEAPONS } from "./game-data.js";
+import { ELEMENTS, ITEMS, STAT_LABELS, STATS, WEAPONS, GAMBLER_BETS } from "./game-data.js";
+import { qty } from "./state.js";
 
 export function esc(value) {
   return String(value).replace(/[&<>"']/g, ch => ({
@@ -35,4 +36,21 @@ export function notify(text) {
   toast.textContent = text;
   toast.classList.add("show");
   setTimeout(() => toast.classList.remove("show"), 2600);
+}
+
+export function gamblerBetAmount(gold, betCfg) {
+  if (betCfg.betRatio >= 1.0) return Math.max(betCfg.minBet, gold);
+  return Math.max(betCfg.minBet, Math.floor(gold * betCfg.betRatio));
+}
+
+
+export function countAlchemistIngredients() {
+  return ITEMS
+    .filter(i => i.kind === "ingredient")
+    .reduce((sum, i) => sum + qty(i.id), 0);
+}
+
+
+export function estimatedAlchemistHarvest(stats) {
+  return Math.max(1, 1 + Math.floor(((stats.luck || 0) + (stats.knowledge || 0)) / 4));
 }

@@ -1,16 +1,10 @@
 import {
-  CLASSES, JOBS, ELEMENTS, WEAPONS, ITEMS, BASE_TRAIN_XP
+  CLASSES, JOBS, ELEMENTS, WEAPONS, ITEMS, BASE_TRAIN_XP, CLASS_WEAPON_TRAINING, GAMBLER_BETS
 } from "./game-data.js";
 import { save, qty } from "./state.js";
 import { totals, estimatedWork } from "./formulas.js";
 import { masteryText } from "./progression.js";
-import { countAlchemistIngredients, estimatedAlchemistHarvest, GAMBLER_BETS, gamblerBetAmount} from "./actions.js";
-
-export const CLASS_WEAPON_TRAINING = {
-  warrior: ["sword", "axe", "hammer", "spear"],
-  ranger: ["bow", "dagger"],
-  mage: ["catalyst"]
-};
+import { countAlchemistIngredients, estimatedAlchemistHarvest, gamblerBetAmount} from "./game-helpers.js";
 
 export function isClassOrSubclassOf(classId, parentClassId) {
   let currentId = classId;
@@ -280,7 +274,7 @@ if (jobId === "gambler") {
     const gold = r.gold || 0;
     const hasDisease = Boolean(r.diseases?.length);
     const totalIngredients = countAlchemistIngredients();
-    const harvestCount = estimatedAlchemistHarvest();
+    const harvestCount = estimatedAlchemistHarvest(totals());
 
     list.push({
       name: "Rechercher des ingrédients",

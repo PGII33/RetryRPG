@@ -1,7 +1,7 @@
 import {
   MASTERY_LEVELS, MASTERY_XP, MASTERY_DOMAINS, WEAPONS, ELEMENTS, CLASSES, ATTACKS, CLASS_STARTING_EQUIPMENT
 } from "./game-data.js";
-import { fmtNumber, item } from "./game-helpers.js?v=3";
+import { fmtNumber, item } from "./game-helpers.js";
 
 export const DEFAULT_RANK_CURVE = [1, 2, 3, 4, 5, 6, 7];
 
