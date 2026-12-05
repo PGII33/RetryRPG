@@ -224,12 +224,14 @@ test("initializes mana at maximum and allows stats above twenty", async ({ page 
     localStorage.setItem(key, JSON.stringify(save));
   });
   await page.reload();
+  await page.evaluate(() => {
+    Math.random = () => 0.99;
+  });
   await page.getByRole("button", { name: "Actions" }).click();
   await page.getByRole("button", { name: "Entraînement" }).click();
   await page.locator('[data-action="train:physical"]').click();
   const after = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
   expect(after.stats.strength).toBeGreaterThan(20);
-});
 
 test("shows the life journal in summary instead of inherited passives", async ({ page }) => {
   await page.getByRole("button", { name: "Commencer à 16 ans" }).click();
