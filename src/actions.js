@@ -78,8 +78,8 @@ export function advanceYear() {
   r.hp = Math.min(r.maxHp, r.hp + s.lifeRegen);
   r.mana = Math.min(s.maxMana, r.mana + s.manaRegen);
   if (r.age % 5 === 0) refreshShop();
-  if (Math.random() < Math.max(0.03, 0.14 - s.constitution * 0.006)) contractDisease();
   progressDisease();
+  if (Math.random() < Math.max(0.03, 0.14 - s.constitution * 0.006)) contractDisease();
   const maxAge = lifeExpectancy();
   if (r.age >= maxAge - 3 && Math.random() < 0.08 + (r.age - (maxAge - 3)) * 0.1) {
     die("Le vieillissement probabiliste vous emporte.");
