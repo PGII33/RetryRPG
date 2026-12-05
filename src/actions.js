@@ -1,5 +1,6 @@
 import {
-  CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, ITEMS, ATTACKS, RANDOM_NAMES, ZONES, MASTERY_DOMAINS
+  CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, ITEMS, ATTACKS, RANDOM_NAMES, ZONES, MASTERY_DOMAINS,
+  BASE_JOB_XP, BASE_TRAIN_XP
 } from "./game-data.js";
 import { notify, statName, fmtBonuses, item } from "./game-helpers.js?v=3";
 import {
@@ -15,7 +16,6 @@ import {
 import { learnAttack, ensureClassAttack, grantStartingEquipment, startingEquipmentForClass } from "./progression.js";
 import { renderGame, renderCreate } from "./ui.js";
 
-export const BASE_JOB_XP = 0.5;
 
 export function log(text) {
   save.run.log.unshift(`${save.run.age} ans : ${text}`);
@@ -278,9 +278,9 @@ export function doAction(id) {
     if (!activity || !availableTraining().includes(activity)) return notify("Cet entraînement n'est pas accessible.");
     let masteryGain = 0;
     if (type.startsWith("weapon-")) {
-      masteryGain = gainMastery("weaponMastery", type.slice(7), 2);
+      masteryGain = gainMastery("weaponMastery", type.slice(7), BASE_TRAIN_XP);
     } else if (type === "concentration") {
-      masteryGain = gainMastery("techniqueMastery", "concentration", 2);
+      masteryGain = gainMastery("techniqueMastery", "concentration", BASE_TRAIN_XP);
     }
     const gains = Object.fromEntries(Object.entries(activity.gains).filter(([key]) => key !== "concentration"));
     return completeAction(`Entraînement accompli${masteryGain ? ` : +${masteryGain} XP de compétence.` : "."}`, gains);
@@ -383,7 +383,7 @@ export function doAction(id) {
     if ((r.gold || 0) < 20) return notify("Vous n'avez pas assez d'or (20 po nécessaires).");
     spendGold(20);
     r.mana = Math.min(totals().maxMana, r.mana + 15);
-    const mg = gainMastery("techniqueMastery", "manaExpansion", 2);
+    const mg = gainMastery("techniqueMastery", "manaExpansion", BASE_TRAIN_XP);
     r.workActions++;
     const jobXp = gainJobXp(BASE_JOB_XP);
     return completeAction(

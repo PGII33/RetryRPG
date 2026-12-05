@@ -1,5 +1,5 @@
 import {
-  WEAPONS, CLASSES, ATTACKS, STATUS, ZONES, ITEMS
+  WEAPONS, CLASSES, ATTACKS, STATUS, ZONES, ITEMS, BASE_WEAPON_XP, BASE_WIN_XP, BASE_DIFFICULTY_BONUS_XP
 } from "./game-data.js";
 import { ENEMY_STATUS_EFFECTS, PLAYER_STATUS_EFFECTS } from "./status-config.js";
 import { notify, item, esc, fmtNumber, statName } from "./game-helpers.js?v=3";
@@ -417,7 +417,7 @@ const stats = attackMasteryStats(r, a);
       e.hp = Math.max(0, e.hp - damage);
       line += ` ${damage} dégâts${critical ? " critiques" : ""} (${resist}% résistance appliquée).`;
       if (a.weapon) {
-        const masteryGain = gainMastery("weaponMastery", a.weapon, 1);
+        const masteryGain = gainMastery("weaponMastery", a.weapon, BASE_WEAPON_XP);
         log(`Attaque avec ${WEAPONS[a.weapon]} : +${masteryGain} XP de compétence.`);
       }
       if (e.hp > 0 && a.status?.length) {
@@ -494,7 +494,8 @@ export function finishCombat(win) {
   if (item(reward).kind === "material") r.materials++;
   if (item(reward).kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
   gained.push(`${item(reward).name} x1`);
-  const classXp = gainClassXp(2);
+  const baseClassXp = +(BASE_WIN_XP + z.difficulty * BASE_DIFFICULTY_BONUS_XP).toFixed(2);
+  const classXp = gainClassXp(baseClassXp);
   combat.log.unshift(`Victoire dans ${z.name} contre ${e.name}.`);
   combat.log.unshift(`Récompenses réellement obtenues : ${gained.join(", ")}${classXp ? ` · +${classXp} XP de classe` : ""}.`);
   log(`Combat remporté dans ${z.name} contre ${e.name} : ${gained.join(", ")}${classXp ? ` ; +${classXp} XP de classe` : ""}.`);

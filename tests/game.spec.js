@@ -390,7 +390,7 @@ test("lets specialized mages study every element with a linked affinity bonus", 
 
   await page.getByRole("button", { name: /Étude élémentaire : Feu/ }).click();
   const savedRun = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
-  expect(savedRun.elementMastery.fire.xp).toBe(5);
+  expect(savedRun.elementMastery.fire.xp).toBe(1);
 });
 
 test("shows unlocked jobs as selectable options during a run", async ({ page }) => {
@@ -1307,6 +1307,28 @@ test("legacy saves without classHistory remain compatible and preserve existing 
   expect(migrated.inventory["warrior-blade"]).toBe(1);
 });
 
+test("scales victory class XP with zone difficulty", async ({ page }) => {
+  await page.getByRole("button", { name: "Commencer à 16 ans" }).click();
+  await page.evaluate(() => {
+    const key = "retry-rpg-save-v2";
+    const save = JSON.parse(localStorage.getItem(key));
+    save.run.classId = "warrior";
+    save.run.classXP = 0;
+    localStorage.setItem(key, JSON.stringify(save));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Combat", exact: true }).click();
+  await page.locator('[data-combat-zone="forest"]').click();
 
+  await page.evaluate(async () => {
+    const state = await import("/src/state.js");
+    const combatMod = await import("/src/combat.js");
+    state.combat.enemy.hp = 1;
+    combatMod.resolveRound({ id: "punch", name: "Coup de poing", type: "physical", damage: "blunt", power: 10, accuracy: 100, mana: 0 });
+  });
+
+  const savedRun = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
+  expect(savedRun.classXP).toBe(0.75);
+});
 
 

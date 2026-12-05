@@ -1,5 +1,5 @@
 import {
-  CLASSES, JOBS, ELEMENTS, WEAPONS, ITEMS
+  CLASSES, JOBS, ELEMENTS, WEAPONS, ITEMS, BASE_TRAIN_XP
 } from "./game-data.js";
 import { save, qty } from "./state.js";
 import { totals, estimatedWork } from "./formulas.js";
@@ -112,7 +112,7 @@ export function hasWeaponInInventory(weapon) {
 }
 
 export function elementalStudyGain(classId, element) {
-  return 3 + (CLASSES[classId]?.element === element ? 2 : 0);
+  return BASE_TRAIN_XP + (CLASSES[classId]?.element === element ? BASE_TRAIN_XP : 0);
 }
 
 export function availableStudies() {
