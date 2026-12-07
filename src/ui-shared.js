@@ -78,7 +78,7 @@ export function formatAttackDetails(a) {
   }
 
   const stats = attackMasteryStats(save.run, a);
-  if (a.weapon || a.element) details.push(`Niveau : ${stats.levelLabel}`);
+  if (!a.classId && (a.weapon || a.element)) details.push(`Niveau : ${stats.levelLabel}`);
   if (typeof a.power === "number") details.push(`Puissance : ${stats.power}`);
   if (typeof a.accuracy === "number") details.push(`Précision : ${stats.accuracy}%`);
   details.push(a.goldCost ? `Coût : ${a.goldCost} or` : `Coût : ${effectiveAttackCost(a)} mana`);

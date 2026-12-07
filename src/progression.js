@@ -204,7 +204,7 @@ export function grantStartingEquipment(run) {
 }
 
 export function attackMasteryStats(run, attack) {
-  if (!attack) return { masteryLevel: 0, power: 0, accuracy: 0, mana: 0 };
+  if (!attack) return { masteryLevel: 0, levelLabel: MASTERY_LEVELS[0], power: 0, accuracy: 0, mana: 0 };
 
   const hasSkillMastery = !attack.classId && Boolean(attack.weapon || attack.element);
   const xp = hasSkillMastery
@@ -215,7 +215,7 @@ export function attackMasteryStats(run, attack) {
 
   const masteryLevel = hasSkillMastery ? level(xp) : 0;
 
-  // Progression calée sur les niveaux de maîtrise (0 à 7) uniquement pour les techniques (non liées à une classe)
+  // Progression calée sur les niveaux de maîtrise (0 à 7) uniquement pour les techniques (sans classId)
   const power = Math.round((attack.power || 0) * (1 + masteryLevel * 0.25));
   const accuracy = Math.min(100, (attack.accuracy || 0) + masteryLevel);
   const mana = (hasSkillMastery && attack.element)

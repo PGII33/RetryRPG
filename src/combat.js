@@ -361,7 +361,7 @@ export function resolveRound(a) {
   const elementLegacy = inheritedDomainBonuses(a.element);
   const tot = totals();
   const stats = attackMasteryStats(r, a);
-  const levelTag = (a.weapon || a.element) ? ` (${stats.levelLabel})` : "";
+  const levelTag = (!a.classId && (a.weapon || a.element)) ? ` (${stats.levelLabel})` : "";
   let line = `Tour ${combat.turn} : ${a.name}${levelTag}.`;
   const cost = Math.max(0, Math.ceil(stats.mana * (1 - (inherited.manaEfficiency || 0) / 100)));
   const check = attackAvailability(r, a, cost);

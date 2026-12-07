@@ -36,7 +36,7 @@ export function attackCard(a) {
   if (!a) return '<article class="attack-card locked"><strong>Emplacement vide</strong><p>Aucune technique équipée.</p></article>';
   const cost = effectiveAttackCost(a);
   const stats = attackMasteryStats(save.run, a);
-  const levelBadge = (a.weapon || a.element) ? ` · ${stats.levelLabel}` : "";
+  const levelBadge = (!a.classId && (a.weapon || a.element)) ? ` · ${stats.levelLabel}` : "";
   const check = attackAvailability(save.run, a, cost);
   const lockNote = !check.available ? `<small class="danger">${esc(check.reasons.join(" · "))}</small>` : "";
   return `<article class="attack-card${check.available ? "" : " locked"}" data-attack-card="${a.id}"><strong>${esc(a.name)}${levelBadge}</strong><small>${a.damage || a.type} · puissance ${stats.power} · Précision : ${stats.accuracy}% · ${a.goldCost ? `${a.goldCost} or` : `${cost} mana`}</small>${attackTagsMarkup(a)}<p>${esc(a.desc)}</p>${lockNote}<button class="mini-button" data-attack="${a.id}" ${check.available ? "" : "disabled"}>Utiliser</button></article>`;
