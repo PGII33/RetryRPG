@@ -2,7 +2,7 @@ import {
   WEAPONS, CLASSES, ATTACKS, STATUS, ZONES, ITEMS, BASE_WEAPON_XP, BASE_WIN_XP, BASE_DIFFICULTY_BONUS_XP
 } from "./game-data.js";
 import { ENEMY_STATUS_EFFECTS, PLAYER_STATUS_EFFECTS } from "./status-config.js";
-import { notify, item, itemName, esc, fmtNumber, statName } from "./game-helpers.js";
+import { notify, item, itemName, esc, fmtNumber, statName, countPlayerRelics } from "./game-helpers.js";
 import { save, combat, setCombat, persist, runState, addItem } from "./state.js";
 import { totals, inheritedBonuses, inheritedDomainBonuses } from "./formulas.js";
 import { classLineage } from "./activities.js";
@@ -330,24 +330,6 @@ export function autoTurn() {
     })[0]
     || usable[0];
   resolveRound(a || ATTACKS[0]);
-}
-
-export function countPlayerRelics(run) {
-  if (!run) return 0;
-  let count = 0;
-  Object.entries(run.inventory || {}).forEach(([id, amount]) => {
-    const it = item(id);
-    if (it && (it.rarity === "Rare" || it.rarity === "Mythique" || it.kind === "valuable")) {
-      count += amount;
-    }
-  });
-  Object.values(run.equipment || {}).forEach(id => {
-    const it = item(id);
-    if (it && (it.rarity === "Rare" || it.rarity === "Mythique" || it.kind === "valuable")) {
-      count += 1;
-    }
-  });
-  return count;
 }
 
 export function resolveRound(a) {

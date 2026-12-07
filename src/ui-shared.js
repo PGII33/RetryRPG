@@ -4,7 +4,7 @@ import {
 import { esc, fmtBonuses, itemName, statName } from "./game-helpers.js";
 import { save, runState } from "./state.js";
 import { totals, level, inheritedBonuses } from "./formulas.js";
-import { attackAvailability, attackMasteryStats } from "./progression.js";
+import { attackAvailability, attackMasteryStats, effectiveAttackPower } from "./progression.js";
 
 export function renderActionCard(activity, action, extra = "") {
   const hasAccessibleName = Boolean(activity.element || action.startsWith("train:"));
@@ -78,8 +78,9 @@ export function formatAttackDetails(a) {
   }
 
   const stats = attackMasteryStats(save.run, a);
+  const power = effectiveAttackPower(save.run, a, totals());
   if (!a.classId && (a.weapon || a.element)) details.push(`Niveau : ${stats.levelLabel}`);
-  if (typeof a.power === "number") details.push(`Puissance : ${stats.power}`);
+  if (typeof a.power === "number") details.push(`Puissance : ${power}`);
   if (typeof a.accuracy === "number") details.push(`Précision : ${stats.accuracy}%`);
   details.push(a.goldCost ? `Coût : ${a.goldCost} or` : `Coût : ${effectiveAttackCost(a)} mana`);
   if (a.weapon) details.push(`Arme : ${WEAPONS[a.weapon] || a.weapon}`);

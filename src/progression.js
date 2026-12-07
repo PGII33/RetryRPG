@@ -1,7 +1,7 @@
 import {
   MASTERY_LEVELS, MASTERY_XP, MASTERY_DOMAINS, WEAPONS, ELEMENTS, CLASSES, ATTACKS, CLASS_STARTING_EQUIPMENT
 } from "./game-data.js";
-import { fmtNumber, item } from "./game-helpers.js";
+import { fmtNumber, item, countPlayerRelics } from "./game-helpers.js";
 
 export const DEFAULT_RANK_CURVE = [1, 2, 3, 4, 5, 6, 7];
 
@@ -229,4 +229,14 @@ export function attackMasteryStats(run, attack) {
     accuracy,
     mana
   };
+}
+
+export function effectiveAttackPower(run, attack, statsTotals = null) {
+  const base = attackMasteryStats(run, attack).power;
+  if (!run || !attack) return base;
+  const luck = statsTotals?.luck ?? (run.stats?.luck || 0);
+  const luckBonus = attack.luckScaling ? luck * attack.luckScaling : 0;
+  const relicBonus = attack.relicScaling ? countPlayerRelics(run) * attack.relicScaling : 0;
+  const goldBonus = attack.goldScaling ? Math.min(40, (run.gold || 0) * attack.goldScaling) : 0;
+  return +(base + luckBonus + relicBonus + goldBonus).toFixed(2);
 }

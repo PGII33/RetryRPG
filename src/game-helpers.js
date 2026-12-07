@@ -83,3 +83,21 @@ export function countAlchemistIngredients() {
 export function estimatedAlchemistHarvest(stats) {
   return Math.max(1, 1 + Math.floor(((stats.luck || 0) + (stats.knowledge || 0)) / 4));
 }
+
+export function countPlayerRelics(run) {
+  if (!run) return 0;
+  let count = 0;
+  Object.entries(run.inventory || {}).forEach(([id, amount]) => {
+    const it = item(id);
+    if (it && (it.rarity === "Rare" || it.rarity === "Mythique" || it.kind === "valuable")) {
+      count += amount;
+    }
+  });
+  Object.values(run.equipment || {}).forEach(id => {
+    const it = item(id);
+    if (it && (it.rarity === "Rare" || it.rarity === "Mythique" || it.kind === "valuable")) {
+      count += 1;
+    }
+  });
+  return count;
+}
