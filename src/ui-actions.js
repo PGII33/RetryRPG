@@ -1,5 +1,5 @@
 import { CLASSES, JOBS, ZONES, MASTERY_XP } from "./game-data.js";
-import { fmtBonuses } from "./game-helpers.js";
+import { fmtBonuses, fmtNumber } from "./game-helpers.js";
 import { save, activeActionTab, runState } from "./state.js";
 import { masteryText, fmtPassiveValues, masteryDomain } from "./formulas.js";
 import {
@@ -46,7 +46,7 @@ export function actionsMarkup() {
   else if (activeActionTab === "training") content = trainingMarkup();
   else if (activeActionTab === "work") {
     const activities = availableWorkActivities();
-    content = `<div class="panel"><h2>Travailler</h2><p class="muted">Les revenus et les activités progressent avec la maîtrise du métier.</p><div class="action-grid">${activities.map(activity => renderActionCard(activity, activity.action, activity.extra)).join("")}</div></div>`;
+    content = `<div class="panel"><h2>Travailler</h2><p class="muted">Or en poche : <b>${fmtNumber(save.run.gold || 0)} po</b> · Les revenus et les activités progressent avec la maîtrise du métier.</p><div class="action-grid">${activities.map(activity => renderActionCard(activity, activity.action, activity.extra)).join("")}</div></div>`;
   } else if (activeActionTab === "rest") {
     content = `<div class="panel"><h2>Se reposer</h2><p class="muted">Récupère les PV et le mana et peut guérir une maladie.</p><div class="action-grid">${renderActionCard({ name: "Repos réparateur", description: "Récupération avec une chance de guérison.", gains: {} }, "rest", "PV +18 · mana +12 · 1 an")}</div></div>`;
   } else {

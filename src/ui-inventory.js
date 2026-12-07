@@ -1,12 +1,12 @@
 import { CLASSES, SLOTS } from "./game-data.js";
-import { fmtBonuses, item, itemName, itemBonuses, statName } from "./game-helpers.js";
+import { fmtBonuses, fmtNumber, item, itemName, itemBonuses, statName } from "./game-helpers.js";
 import { save, qty } from "./state.js";
 import { totals } from "./formulas.js";
 import { canUseClassItem } from "./activities.js";
 
 export function marketMarkup() {
   const r = save.run;
-  return `<div class="panel"><h2>Commerce</h2><p class="muted">Stock actuel · renouvellement à ${r.age % 5 === 0 ? "présent" : `${5 - r.age % 5} an(s)`}. Les quantités sont cumulables.</p><div class="item-grid">${r.shopStock.map(id => marketCard(item(id))).join("")}</div></div>`;
+  return `<div class="panel"><h2>Commerce</h2><p class="muted">Or en poche : <b>${fmtNumber(r.gold || 0)} po</b> · Stock actuel · renouvellement à ${r.age % 5 === 0 ? "présent" : `${5 - r.age % 5} an(s)`}. Les quantités sont cumulables.</p><div class="item-grid">${r.shopStock.map(id => marketCard(item(id))).join("")}</div></div>`;
 }
 
 export function marketCard(i) {
@@ -23,7 +23,7 @@ export function marketCard(i) {
 
 export function inventoryMarkup() {
   const ids = Object.keys(save.run.inventory);
-  return `<div class="panel"><h2>Inventaire</h2><p class="muted">Équipements et objets de valeur peuvent être possédés en plusieurs exemplaires. Les consommables sont utilisés selon leur quantité.</p><div class="item-grid">${ids.length ? ids.map(id => inventoryCard(item(id), qty(id))).join("") : '<p class="empty">Inventaire vide.</p>'}</div></div>`;
+  return `<div class="panel"><h2>Inventaire</h2><p class="muted">Or en poche : <b>${fmtNumber(save.run.gold || 0)} po</b> · Équipements et objets de valeur peuvent être possédés en plusieurs exemplaires. Les consommables sont utilisés selon leur quantité.</p><div class="item-grid">${ids.length ? ids.map(id => inventoryCard(item(id), qty(id))).join("") : '<p class="empty">Inventaire vide.</p>'}</div></div>`;
 }
 
 export function inventoryCard(i, count) {
