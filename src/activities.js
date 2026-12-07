@@ -4,7 +4,10 @@ import {
 import { save, qty } from "./state.js";
 import { totals, estimatedWork } from "./formulas.js";
 import { masteryText } from "./progression.js";
-import { countAlchemistIngredients, estimatedAlchemistHarvest, gamblerBetAmount} from "./game-helpers.js";
+import {
+  countAlchemistIngredients, estimatedAlchemistHarvest, gamblerBetAmount,
+  item, itemName, itemBonuses, itemUpgradeLevel, fmtBonuses
+} from "./game-helpers.js";
 
 export function isClassOrSubclassOf(classId, parentClassId) {
   let currentId = classId;
@@ -246,27 +249,46 @@ if (jobId === "gambler") {
     });
   }
 
-  // Forgeron : Améliorer son équipement (or ou matériaux)
+  // Forgeron : Améliorer un équipement de façon permanente (matériaux + or)
   if (jobId === "blacksmith") {
     const gold = r.gold || 0;
-    const hasMat = qty("ore") > 0 || qty("ember") > 0 || (r.materials || 0) > 0;
-    const ref = r.equipmentRefinement || 0;
+    const totalMat = qty("ore") + qty("ember") + (r.materials || 0);
+    const equipmentIds = [...new Set([
+      ...Object.values(r.equipment || {}),
+      ...Object.keys(r.inventory || {}).filter(id => qty(id) > 0)
+    ])].filter(id => item(id)?.kind === "equipment");
 
-    list.push({
-      name: "Renforcer l'équipement (or)",
-      description: "Forger des renforts durables pour son équipement (+20% aux bonus d'équipement, +2 défense et +2 dégâts par rang).",
-      action: "work:blacksmith:upgrade:gold",
-      extra: gold >= 30 ? `Coût : 30 or · Rang actuel : +${ref}` : "Coût : 30 or · Or insuffisant",
-      disabled: gold < 30
-    });
+    if (!equipmentIds.length) {
+      list.push({
+        name: "Forger un équipement",
+        description: "Aucun équipement équipé ou dans l'inventaire à améliorer.",
+        action: "work:blacksmith:upgrade:none",
+        extra: "Équipez ou obtenez un équipement pour le renforcer",
+        disabled: true
+      });
+    } else {
+      equipmentIds.forEach(id => {
+        const lvl = itemUpgradeLevel(id);
+        const matCost = 1 + lvl;
+        const goldCost = 10 * (lvl + 1);
+        const canAfford = totalMat >= matCost && gold >= goldCost;
+        const currentBonus = fmtBonuses(itemBonuses(id, lvl));
+        const nextBonus = fmtBonuses(itemBonuses(id, lvl + 1));
+        const missing = [];
+        if (totalMat < matCost) missing.push(`matériaux insuffisants (${totalMat}/${matCost})`);
+        if (gold < goldCost) missing.push(`or insuffisant (${gold}/${goldCost})`);
 
-    list.push({
-      name: "Renforcer l'équipement (matériaux)",
-      description: "Utiliser 1 minerai ou braise pour améliorer sa forge sans dépenser d'or.",
-      action: "work:blacksmith:upgrade:materials",
-      extra: hasMat ? `Coût : 1 matériau · Rang actuel : +${ref}` : "Coût : 1 matériau · Aucun matériau",
-      disabled: !hasMat
-    });
+        list.push({
+          name: `Améliorer : ${itemName(id)}`,
+          description: `Bonus actuels : ${currentBonus} → Rang +${lvl + 1} : ${nextBonus}`,
+          action: `work:blacksmith:upgrade:${id}`,
+          extra: canAfford
+            ? `Coût : ${matCost} matériau(x), ${goldCost} or · Rang actuel : +${lvl}`
+            : `Coût : ${matCost} matériau(x), ${goldCost} or · ${missing.join(", ")}`,
+          disabled: !canAfford
+        });
+      });
+    }
   }
 
   // Alchimiste : Recherche d'ingrédients, guérison et création de potions

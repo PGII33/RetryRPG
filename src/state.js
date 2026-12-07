@@ -1,8 +1,7 @@
 import {
-  STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, ATTACKS, CLASSES, emptyMastery
+  STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, ATTACKS, CLASSES, ITEMS, emptyMastery
 } from "./game-data.js";
 import { loadSave, saveGame } from "./storage.js";
-import { item } from "./game-helpers.js";
 import { heritageProgress, ensureClassAttack } from "./progression.js";
 
 export function newLegacy() {
@@ -19,7 +18,8 @@ export function newLegacy() {
     history: {},
     characters: [],
     discoveries: [],
-    primalHeart: false
+    primalHeart: false,
+    itemUpgrades: {}
   };
 }
 
@@ -47,7 +47,6 @@ export function newRun() {
     weaponMastery: emptyMastery(Object.keys(WEAPONS)),
     elementMastery: emptyMastery(Object.keys(ELEMENTS)),
     techniqueMastery: { concentration: { xp: 0 }, manaExpansion: { xp: 0 } },
-    equipmentRefinement: 0,
     discoveredZones: [],
     clearedZones: [],
     goldSpent: 0,
@@ -86,7 +85,6 @@ export function normalizeRun(r) {
   }
   r.techniqueMastery.manaExpansion ||= { xp: 0 };
 
-  r.equipmentRefinement ||= 0;
   r.discoveredZones ||= [];
   r.clearedZones ||= [];
   r.goldSpent ||= 0;
@@ -128,6 +126,7 @@ export function normalizeRun(r) {
 }
 export function normalizeLoadedSave(raw) {
   if (raw.schema !== 3) raw.schema = 3;
+  if (raw.legacy) raw.legacy.itemUpgrades ||= {};
   if (raw.run) normalizeRun(raw.run);
   return raw;
 }
@@ -226,6 +225,7 @@ export function ensureSaveShape() {
   save.legacy.classStatBonuses ||= {};
   save.legacy.unlockedClasses ||= ["none"];
   save.legacy.unlockedJobs ||= ["none"];
+  save.legacy.itemUpgrades ||= {};
   normalizeHeritage();
   if (save.run) normalizeRun(save.run);
 }
@@ -248,16 +248,13 @@ export function removeItem(id, amount = 1) {
 export function equippedBonuses() {
   const out = {};
   if (!save.run?.equipment) return out;
-  const refinement = save.run.equipmentRefinement || 0;
   Object.values(save.run.equipment).forEach(id => {
-    Object.entries(item(id)?.bonus || {}).forEach(([k, v]) => {
-      const val = refinement > 0 ? Math.round(v * (1 + refinement * 0.2) * 10) / 10 : v;
-      out[k] = (out[k] || 0) + val;
+    const lvl = save.legacy?.itemUpgrades?.[id] || 0;
+    const it = ITEMS.find(entry => entry.id === id);
+    Object.entries(it?.bonus || {}).forEach(([k, val]) => {
+      const upgraded = lvl > 0 ? +(val * (1 + lvl * 0.1)).toFixed(2) : val;
+      out[k] = +((out[k] || 0) + upgraded).toFixed(2);
     });
   });
-  if (refinement > 0) {
-    out.defense = (out.defense || 0) + refinement * 2;
-    out.damage = (out.damage || 0) + refinement * 2;
-  }
   return out;
 }

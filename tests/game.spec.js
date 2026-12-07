@@ -1334,4 +1334,132 @@ test("scales victory class XP with zone difficulty", async ({ page }) => {
   expect(savedRun.classXP).toBe(0.75);
 });
 
+test("blacksmith permanently upgrades equipment by itemId across lives without level cap", async ({ page }) => {
+  await page.locator("#name-input").fill("ForgeronTest");
+  await page.getByRole("button", { name: "Commencer à 16 ans" }).click();
+
+  // Enable blacksmith job with no equipment first to check explicit empty message
+  await page.evaluate(() => {
+    const key = "retry-rpg-save-v2";
+    const save = JSON.parse(localStorage.getItem(key));
+    save.legacy.unlockedJobs.push("blacksmith");
+    save.run.jobId = "blacksmith";
+    localStorage.setItem(key, JSON.stringify(save));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Actions" }).click();
+  await page.getByRole("button", { name: "Travailler" }).click();
+  await expect(page.locator("#tab-content")).toContainText("Aucun équipement équipé ou dans l'inventaire à améliorer.");
+  await expect(page.locator('[data-action="work:blacksmith:upgrade:none"]')).toBeDisabled();
+
+  // Give iron-sword, materials (ore, ember, raw materials) and gold
+  await page.evaluate(() => {
+    const key = "retry-rpg-save-v2";
+    const save = JSON.parse(localStorage.getItem(key));
+    save.run.stats.strength = 5;
+    save.run.gold = 100;
+    save.run.goldSpent = 0;
+    save.run.inventory["iron-sword"] = 1;
+    save.run.inventory.ore = 2;
+    save.run.inventory.ember = 2;
+    save.run.materials = 2;
+    localStorage.setItem(key, JSON.stringify(save));
+  });
+  await page.reload();
+
+  await page.getByRole("button", { name: "Actions" }).click();
+  await page.getByRole("button", { name: "Travailler" }).click();
+  await expect(page.locator('[data-action="work:blacksmith:upgrade:iron-sword"]')).toBeEnabled();
+  await page.locator('[data-action="work:blacksmith:upgrade:iron-sword"]').click();
+
+  // Level 0 -> 1: consumes 1 ore and 10 gold, displays +1
+  let saved = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")));
+  expect(saved.legacy.itemUpgrades["iron-sword"]).toBe(1);
+  expect(saved.run.equipmentRefinement).toBeUndefined();
+  expect(saved.run.inventory.ore).toBe(1);
+  expect(saved.run.inventory.ember).toBe(2);
+  expect(saved.run.materials).toBe(2);
+  expect(saved.run.gold).toBe(90);
+  expect(saved.run.goldSpent).toBe(10);
+  await expect(page.locator("#event-log")).toContainText("Épée de fer +1");
+  await expect(page.locator("#tab-content")).toContainText("Améliorer : Épée de fer +1");
+
+  // Level 1 -> 2: consumes 2 materials (1 remaining ore + 1 ember) and 20 gold
+  await page.locator('[data-action="work:blacksmith:upgrade:iron-sword"]').click();
+  saved = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")));
+  expect(saved.legacy.itemUpgrades["iron-sword"]).toBe(2);
+  expect(saved.run.inventory.ore).toBeUndefined();
+  expect(saved.run.inventory.ember).toBe(1);
+  expect(saved.run.materials).toBe(2);
+  expect(saved.run.gold).toBe(70);
+  expect(saved.run.goldSpent).toBe(30);
+
+  // Check inventory, equipment, and market show +2 and scaled bonuses (+1.2 Force, +2.4 Précision)
+  await page.getByRole("button", { name: "Commerce" }).click();
+  await expect(page.locator("#tab-content")).toContainText("Épée de fer +2");
+  await expect(page.locator("#tab-content")).toContainText("+1.2 Force, +2.4 Précision");
+
+  await page.getByRole("button", { name: "Équipement & Inventaire" }).click();
+  await page.locator('[data-equip="iron-sword"]').click();
+  await expect(page.locator("#tab-content")).toContainText("Épée de fer +2");
+  await expect(page.locator("#tab-content")).toContainText("+1.2 Force, +2.4 Précision");
+  await expect(page.locator("#event-log")).toContainText("Équipement : Épée de fer +2.");
+
+  // Die via voluntary death and start a new life: upgrade +2 and bonuses must persist
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "Terminer sa vie" }).click();
+  await page.locator("#name-input").fill("Heritier");
+  await page.locator('input[name="job"][value="blacksmith"]').check();
+  await page.getByRole("button", { name: "Commencer à 16 ans" }).click();
+
+  await page.evaluate(() => {
+    const key = "retry-rpg-save-v2";
+    const save = JSON.parse(localStorage.getItem(key));
+    save.run.stats.strength = 5;
+    save.run.inventory["iron-sword"] = 1;
+    save.run.equipment.main = "iron-sword";
+    localStorage.setItem(key, JSON.stringify(save));
+  });
+  await page.reload();
+
+  const inheritedBonuses = await page.evaluate(async () => {
+    const state = await import("/src/state.js");
+    return state.equippedBonuses();
+  });
+  expect(inheritedBonuses.strength).toBe(1.2);
+  expect(inheritedBonuses.accuracy).toBe(2.4);
+
+  await page.getByRole("button", { name: "Équipement & Inventaire" }).click();
+  await expect(page.locator("#tab-content")).toContainText("Épée de fer +2");
+  await expect(page.locator("#tab-content")).toContainText("+1.2 Force, +2.4 Précision");
+
+  // Verify no level cap (level 11 -> 12)
+  await page.evaluate(() => {
+    const key = "retry-rpg-save-v2";
+    const save = JSON.parse(localStorage.getItem(key));
+    save.legacy.itemUpgrades["iron-sword"] = 11;
+    save.run.inventory.ore = 12;
+    save.run.gold = 120;
+    localStorage.setItem(key, JSON.stringify(save));
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Actions" }).click();
+  await page.getByRole("button", { name: "Travailler" }).click();
+  await page.locator('[data-action="work:blacksmith:upgrade:iron-sword"]').click();
+
+  const afterUncapped = await page.evaluate(async () => {
+    const state = await import("/src/state.js");
+    return {
+      save: JSON.parse(localStorage.getItem("retry-rpg-save-v2")),
+      bonuses: state.equippedBonuses()
+    };
+  });
+  expect(afterUncapped.save.legacy.itemUpgrades["iron-sword"]).toBe(12);
+  expect(afterUncapped.save.run.inventory.ore).toBeUndefined();
+  expect(afterUncapped.save.run.gold).toBe(0);
+  expect(afterUncapped.bonuses.strength).toBe(2.2);
+  expect(afterUncapped.bonuses.accuracy).toBe(4.4);
+  await expect(page.locator("#event-log")).toContainText("Épée de fer +12");
+});
+
 

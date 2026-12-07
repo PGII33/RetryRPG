@@ -2,7 +2,7 @@ import {
   WEAPONS, CLASSES, ATTACKS, STATUS, ZONES, ITEMS, BASE_WEAPON_XP, BASE_WIN_XP, BASE_DIFFICULTY_BONUS_XP
 } from "./game-data.js";
 import { ENEMY_STATUS_EFFECTS, PLAYER_STATUS_EFFECTS } from "./status-config.js";
-import { notify, item, esc, fmtNumber, statName } from "./game-helpers.js";
+import { notify, item, itemName, esc, fmtNumber, statName } from "./game-helpers.js";
 import { save, combat, setCombat, persist, runState, addItem } from "./state.js";
 import { totals, inheritedBonuses, inheritedDomainBonuses } from "./formulas.js";
 import { classLineage } from "./activities.js";
@@ -285,7 +285,7 @@ export function startCombat(zoneId, force = false) {
       if (item(reward).kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
     }
     const result = reward
-      ? `Exploration de ${z.name} sans combat : ${item(reward).name} x1 trouvé.`
+      ? `Exploration de ${z.name} sans combat : ${itemName(reward)} x1 trouvé.`
       : `Exploration de ${z.name} sans combat : aucune ressource trouvée.`;
     return completeAction(result, { agility: 0.2, luck: 0.15 });
   }
@@ -508,7 +508,7 @@ export function finishCombat(win) {
   r.itemsFound++;
   if (item(reward).kind === "material") r.materials++;
   if (item(reward).kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
-  gained.push(`${item(reward).name} x1`);
+  gained.push(`${itemName(reward)} x1`);
   const baseClassXp = +(BASE_WIN_XP + z.difficulty * BASE_DIFFICULTY_BONUS_XP).toFixed(2);
   const classXp = gainClassXp(baseClassXp);
   combat.log.unshift(`Victoire dans ${z.name} contre ${e.name}.`);

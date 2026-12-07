@@ -2,7 +2,7 @@ import {
   CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, ITEMS, ATTACKS, RANDOM_NAMES, ZONES, MASTERY_DOMAINS,
   BASE_JOB_XP, BASE_TRAIN_XP, GAMBLER_BETS
 } from "./game-data.js";
-import { notify, statName, fmtBonuses, item, gamblerBetAmount, countAlchemistIngredients, estimatedAlchemistHarvest } from "./game-helpers.js";
+import { notify, statName, fmtBonuses, item, itemName, gamblerBetAmount, countAlchemistIngredients, estimatedAlchemistHarvest } from "./game-helpers.js";
 import {
   save, persist, runState, qty, addItem, removeItem, setSaveRun, setCombat, newRun, combat
 } from "./state.js";
@@ -259,7 +259,7 @@ const ACTION_HANDLERS = {
       if (it.kind === "material") r.materials++;
       if (it.kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
     });
-    const names = items.map(it => it.name).join(", ");
+    const names = items.map(it => itemName(it.id)).join(", ");
     const totalVal = items.reduce((sum, it) => sum + it.price, 0);
     return finishJobWork(`Commerce de Marchand : ${names} obtenu(s) (valeur d'achat : ${totalVal} po)`, { luck: 0.2 });
   },
@@ -271,26 +271,6 @@ const ACTION_HANDLERS = {
     r.mana = Math.min(totals().maxMana, r.mana + 15);
     const mg = gainMastery("techniqueMastery", "manaExpansion", 2);
     return finishJobWork(`Lecture arcanique : -20 or · +${mg} XP en Expansion de mana`, { knowledge: 0.25, magic: 0.2 });
-  },
-
-  "work:blacksmith:upgrade:gold"(r) {
-    if (!requireJob("blacksmith", "forgerons")) return;
-    if ((r.gold || 0) < 30) return notify("Vous n'avez pas assez d'or (30 po nécessaires).");
-    spendGold(30);
-    r.equipmentRefinement = (r.equipmentRefinement || 0) + 1;
-    return finishJobWork(`Forge (or) : Équipement renforcé au rang +${r.equipmentRefinement} (-30 or)`, { strength: 0.25 });
-  },
-
-  "work:blacksmith:upgrade:materials"(r) {
-    if (!requireJob("blacksmith", "forgerons")) return;
-    let usedMat = null;
-    if (qty("ore") > 0) { removeItem("ore"); usedMat = "Minerai de fer"; }
-    else if (qty("ember") > 0) { removeItem("ember"); usedMat = "Braise élémentaire"; }
-    else if ((r.materials || 0) > 0) { r.materials--; usedMat = "Matériau brut"; }
-    else return notify("Aucun matériau disponible dans l'inventaire.");
-
-    r.equipmentRefinement = (r.equipmentRefinement || 0) + 1;
-    return finishJobWork(`Forge (matériaux) : Équipement renforcé au rang +${r.equipmentRefinement} (-1 ${usedMat})`, { strength: 0.25 });
   },
 
   "work:alchemist:gather"(r) {
@@ -394,6 +374,54 @@ export function doAction(id) {
     return completeAction(`${cfg.label} perdu... Vous perdez ${bet} or.`, { luck: 0.2 });
   }
 
+  if (id.startsWith("work:blacksmith:upgrade:")) {
+    if (!requireJob("blacksmith", "forgerons")) return;
+    const itemId = id.slice("work:blacksmith:upgrade:".length);
+    const it = item(itemId);
+    const ownsItem = qty(itemId) > 0 || Object.values(r.equipment || {}).includes(itemId);
+    if (!it || it.kind !== "equipment" || !ownsItem) {
+      return notify("Équipement introuvable ou non possédé.");
+    }
+
+    save.legacy.itemUpgrades ||= {};
+    const lvl = save.legacy.itemUpgrades[itemId] || 0;
+    const matCost = 1 + lvl;
+    const goldCost = 10 * (lvl + 1);
+    const availableMaterials = qty("ore") + qty("ember") + (r.materials || 0);
+    if (availableMaterials < matCost) {
+      return notify(`Matériaux insuffisants (${matCost} requis).`);
+    }
+    if ((r.gold || 0) < goldCost) {
+      return notify(`Vous n'avez pas assez d'or (${goldCost} po nécessaires).`);
+    }
+
+    let remaining = matCost;
+    const consumed = {};
+    while (remaining > 0) {
+      if (qty("ore") > 0) {
+        removeItem("ore");
+        consumed["Minerai de fer"] = (consumed["Minerai de fer"] || 0) + 1;
+      } else if (qty("ember") > 0) {
+        removeItem("ember");
+        consumed["Braise élémentaire"] = (consumed["Braise élémentaire"] || 0) + 1;
+      } else if ((r.materials || 0) > 0) {
+        r.materials--;
+        consumed["Matériau brut"] = (consumed["Matériau brut"] || 0) + 1;
+      } else {
+        break;
+      }
+      remaining--;
+    }
+
+    spendGold(goldCost);
+    save.legacy.itemUpgrades[itemId] = lvl + 1;
+    const matSummary = Object.entries(consumed).map(([name, count]) => `${count} ${name}`).join(", ");
+    return finishJobWork(
+      `Forge : ${it.name} amélioré en ${itemName(itemId)} (-${goldCost} or, -${matSummary})`,
+      { strength: 0.25 }
+    );
+  }
+
   const handler = ACTION_HANDLERS[id];
   if (handler) return handler(r);
 }
@@ -425,7 +453,7 @@ export function exploreZone(zoneId) {
     if (item(reward).kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
   }
   completeAction(
-    reward ? `Exploration de ${z.name} : ${item(reward).name} trouvé.` : `Exploration de ${z.name} : aucune ressource trouvée.`,
+    reward ? `Exploration de ${z.name} : ${itemName(reward)} trouvé.` : `Exploration de ${z.name} : aucune ressource trouvée.`,
     { agility: 0.2, luck: 0.15 }
   );
 }
@@ -436,7 +464,7 @@ export function buy(id) {
   if (!i || save.run.gold < i.price) return;
   spendGold(i.price);
   addItem(id);
-  log(`Achat : ${i.name} x1.`);
+  log(`Achat : ${itemName(id)} x1.`);
   persist();
   renderGame();
 }
@@ -447,7 +475,7 @@ export function sell(id) {
   if (!i || !qty(id)) return;
   removeItem(id);
   save.run.gold += i.sell * (save.run.jobId === "merchant" ? 1.1 : 1);
-  log(`Vente : ${i.name} x1.`);
+  log(`Vente : ${itemName(id)} x1.`);
   persist();
   renderGame();
 }
@@ -474,9 +502,9 @@ export function useItem(id) {
   if (i.effect?.mana) r.mana = Math.min(totals().maxMana, r.mana + i.effect.mana);
   if (i.effect?.stat) {
     gainStat(i.effect.stat, i.effect.amount);
-    log(`Utilisation : ${i.name} · +${i.effect.amount} ${statName(i.effect.stat)}.`);
+    log(`Utilisation : ${itemName(id)} · +${i.effect.amount} ${statName(i.effect.stat)}.`);
   } else {
-    log(`Utilisation : ${i.name}.`);
+    log(`Utilisation : ${itemName(id)}.`);
   }
   if (i.id === "health-potion" && r.diseases.length && Math.random() < 0.2) r.diseases.shift();
   persist();
@@ -492,7 +520,7 @@ export function equip(id) {
   const old = save.run.equipment[i.slot];
   if (old === id) delete save.run.equipment[i.slot];
   else save.run.equipment[i.slot] = id;
-  log(`${old === id ? "Retrait" : "Équipement"} : ${i.name}.`);
+  log(`${old === id ? "Retrait" : "Équipement"} : ${itemName(id)}.`);
   persist();
   renderGame();
 }
@@ -555,7 +583,7 @@ export function chooseClass(id, fromItem = false) {
     if (starterId && !alreadyHasIt) {
       const starterItem = grantStartingEquipment(save.run);
       if (starterItem) {
-        log(`Équipement d'évolution obtenu : ${starterItem.name}.`);
+        log(`Équipement d'évolution obtenu : ${itemName(starterItem.id)}.`);
       }
     }
   }
@@ -651,7 +679,7 @@ export function startLife(e) {
   setSaveRun(r);
   log("Naissance. Les héritages accélèrent l'apprentissage de cette génération.");
   if (starterItem) {
-    log(`Équipement de départ obtenu : ${starterItem.name}.`);
+    log(`Équipement de départ obtenu : ${itemName(starterItem.id)}.`);
   }
   unlockChecks();
   persist();

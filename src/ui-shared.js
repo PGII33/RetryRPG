@@ -1,7 +1,7 @@
 import {
   CLASSES, WEAPONS, ELEMENTS, ZONES, STATUS
 } from "./game-data.js";
-import { esc, fmtBonuses, item, statName } from "./game-helpers.js";
+import { esc, fmtBonuses, itemName, statName } from "./game-helpers.js";
 import { save, runState } from "./state.js";
 import { totals, level, inheritedBonuses } from "./formulas.js";
 import { attackAvailability, attackMasteryStats } from "./progression.js";
@@ -31,7 +31,7 @@ export function zoneCard(z) {
   const req = z.req ? (z.req.stat ? `${statName(z.req.stat)} ${z.req.value}` : `${ELEMENTS[z.req.element]} niveau ${z.req.value}`) : "aucun";
   const locked = z.req && (z.req.stat ? s[z.req.stat] < z.req.value : level(r.elementMastery[z.req.element]?.xp || 0) < z.req.value);
   const discovered = r.discoveredZones.includes(z.id);
-  const rewards = z.reward.map(id => item(id)?.name || id).join(", ");
+  const rewards = z.reward.map(id => itemName(id) || id).join(", ");
   const details = `Difficulté ${z.difficulty} · Ressources : ${rewards} · Prérequis : ${req}`;
   const exploreLabel = discovered ? "Explorer" : "Explorer la zone";
   return `<article class="zone-card ${locked ? "locked" : ""}">

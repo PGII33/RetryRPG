@@ -1,5 +1,5 @@
 import { CLASSES, SLOTS } from "./game-data.js";
-import { fmtBonuses, item, statName } from "./game-helpers.js";
+import { fmtBonuses, item, itemName, itemBonuses, statName } from "./game-helpers.js";
 import { save, qty } from "./state.js";
 import { totals } from "./formulas.js";
 import { canUseClassItem } from "./activities.js";
@@ -15,10 +15,10 @@ export function marketCard(i) {
   const isEquip = i.kind === "equipment";
   const slotName = isEquip ? (SLOTS[i.slot] || i.slot) : "";
   const kindDesc = isEquip ? `Équipement · ${slotName}` : i.kind === "consumable" ? i.description : (i.description || "Objet spécial");
-  const statsBonus = isEquip && i.bonus ? `<p class="item-stats"><b>${fmtBonuses(i.bonus)}</b></p>` : "";
+  const statsBonus = isEquip && i.bonus ? `<p class="item-stats"><b>${fmtBonuses(itemBonuses(i))}</b></p>` : "";
   const equipDetails = isEquip ? `<small class="muted">Emplacement : ${slotName}</small>` : "";
   const descInfo = isEquip && i.description ? `<p class="muted">${i.description}</p>` : "";
-  return `<article class="item-card"><header><strong>${i.name}</strong><span class="price">${i.price} or</span></header><small class="muted">${i.rarity} · ${kindDesc}</small>${equipDetails}${statsBonus}${descInfo}<small class="muted">Possédé : ${owned} · Revente : ${i.sell} or</small><button class="mini-button" data-buy="${i.id}" ${save.run.gold < i.price ? "disabled" : ""}>Acheter</button></article>`;
+  return `<article class="item-card"><header><strong>${itemName(i.id)}</strong><span class="price">${i.price} or</span></header><small class="muted">${i.rarity} · ${kindDesc}</small>${equipDetails}${statsBonus}${descInfo}<small class="muted">Possédé : ${owned} · Revente : ${i.sell} or</small><button class="mini-button" data-buy="${i.id}" ${save.run.gold < i.price ? "disabled" : ""}>Acheter</button></article>`;
 }
 
 export function inventoryMarkup() {
@@ -41,21 +41,21 @@ export function inventoryCard(i, count) {
     special: "Spécial"
   };
   const kindLabel = isEquip ? `Équipement (${slotName})` : (kindNames[i.kind] || i.kind);
-  const statsBonus = i.bonus ? `<p class="item-stats"><b>${fmtBonuses(i.bonus)}</b></p>` : "";
+  const statsBonus = i.bonus ? `<p class="item-stats"><b>${fmtBonuses(itemBonuses(i))}</b></p>` : "";
   const desc = i.description ? `<p class="muted">${i.description}</p>` : "";
   const equipDetails = isEquip ? `<small class="muted">Emplacement : ${slotName} · Prérequis : ${req.join(", ") || "aucun"}</small>` : "";
   const actionButtons = isEquip
     ? `<button class="mini-button" data-equip="${i.id}" ${req.length ? "disabled" : ""}>${equipped ? "Déséquiper" : "Équiper"}</button>${classAction}`
     : classAction || (i.kind === "consumable" || i.classUnlock ? `<button class="mini-button" data-use="${i.id}">Utiliser</button>` : "");
 
-  return `<article class="item-card"><header><strong>${i.name}</strong><span class="tag">x${count}</span></header><small class="muted">${i.rarity} · ${kindLabel} · ${i.sell} or à la vente</small>${statsBonus}${desc}${equipDetails}${actionButtons}<button class="secondary-button" data-sell="${i.id}">Vendre (${i.sell} or)</button></article>`;
+  return `<article class="item-card"><header><strong>${itemName(i.id)}</strong><span class="tag">x${count}</span></header><small class="muted">${i.rarity} · ${kindLabel} · ${i.sell} or à la vente</small>${statsBonus}${desc}${equipDetails}${actionButtons}<button class="secondary-button" data-sell="${i.id}">Vendre (${i.sell} or)</button></article>`;
 }
 
 export function equipmentMarkup() {
   return `<div class="panel"><h2>Équipement · 9 emplacements</h2><p class="muted">Les prérequis sont exclusivement statistiques. Les bonus sont recalculés immédiatement.</p><div class="item-grid">${Object.entries(SLOTS).map(([slot, name]) => {
     const id = save.run.equipment[slot];
     const i = item(id);
-    return `<article class="item-card"><header><strong>${name}</strong>${i ? '<span class="tag">Équipé</span>' : ""}</header><small class="muted">Emplacement : ${name}</small><p>${i ? `<b>${i.name}</b><br>${fmtBonuses(i.bonus)}` : "Aucun objet équipé"}</p>${i ? `<button class="mini-button" data-equip="${i.id}">Retirer</button>` : ""}</article>`;
+    return `<article class="item-card"><header><strong>${name}</strong>${i ? '<span class="tag">Équipé</span>' : ""}</header><small class="muted">Emplacement : ${name}</small><p>${i ? `<b>${itemName(i.id)}</b><br>${fmtBonuses(itemBonuses(i))}` : "Aucun objet équipé"}</p>${i ? `<button class="mini-button" data-equip="${i.id}">Retirer</button>` : ""}</article>`;
   }).join("")}</div></div>`;
 }
 

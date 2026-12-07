@@ -60,7 +60,7 @@ Les métiers sont accessibles une fois débloqués et ne possèdent pas d'évolu
 | **Marchand** | Chance | Gagner **200 or** avec la lignée | Négoce de marchandises et bonus à la revente (+10 %) |
 | **Parieur** | Chance | Atteindre **6 Chance** | Paris risqués à gains et XP multipliés |
 | **Érudit** | Savoir | Effectuer **10 études** | Lecture d'archives arcaniques (*Expansion de mana*) |
-| **Forgeron** | Force | Trouver **15 matériaux** | Renforcement de l'équipement (or ou matériaux) |
+| **Forgeron** | Force | Trouver **15 matériaux** | Amélioration permanente par objet d'équipement (+10 % de bonus par niveau, héritée entre les vies, contre matériaux et or) |
 | **Alchimiste** | Savoir | Trouver **15 ingrédients** | Récolte d'ingrédients, remèdes et élixirs avancés |
 
 ---
