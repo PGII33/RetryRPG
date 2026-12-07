@@ -194,22 +194,61 @@ test("keeps wind and earth mages as mage evolutions", async ({ page }) => {
   await expect(page.locator('[data-select-class="earthMage"]')).toHaveCount(0);
 });
 
-test("allows a class evolution item to bypass normal class prerequisites", async ({ page }) => {
+test("allows a class evolution item to bypass normal class prerequisites and enforces evolution item rules", async ({ page }) => {
   await page.getByRole("button", { name: "Commencer à 16 ans" }).click();
+
   await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.run.classId = "knight";
-    save.run.inventory["primordial-core"] = 1;
-    save.legacy.unlockedClasses.push("knight");
-    localStorage.setItem(key, JSON.stringify(save));
+    const save = JSON.parse(localStorage.getItem("retry-rpg-save-v2"));
+    save.run = {
+      ...save.run,
+      classId: "none",
+      stats: { ...save.run.stats, magic: 10 },
+      inventory: {
+        "primal-heart": 1,
+        "flame-scepter": 1,
+        "frost-orb": 1
+      },
+      equipment: {}
+    };
+    localStorage.setItem("retry-rpg-save-v2", JSON.stringify(save));
   });
+
   await page.reload();
   await page.getByRole("button", { name: "Inventaire" }).click();
-  await page.getByRole("button", { name: "Évoluer vers Arcaniste primordial" }).click();
 
-  const savedRun = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
+  // 1. Le Cœur primordial permet d'évoluer vers Arcaniste primordial sans prérequis
+  await page.getByRole("button", { name: "Utiliser" }).click();
+  let savedRun = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
   expect(savedRun.classId).toBe("primordial");
+
+  // 2. Utiliser un équipement d'évolution alors qu'il est équipé le déséquipe et le consomme
+  await page.evaluate(() => {
+    const save = JSON.parse(localStorage.getItem("retry-rpg-save-v2"));
+    save.run.classId = "mage";
+    save.run.equipment = { main: "flame-scepter" };
+    save.run.inventory = {
+      "flame-scepter": 2,
+      "frost-orb": 1
+    };
+    localStorage.setItem("retry-rpg-save-v2", JSON.stringify(save));
+  });
+
+  await page.reload();
+  await page.getByRole("button", { name: "Inventaire" }).click();
+  await page.getByRole("button", { name: "Évoluer vers Mage de feu" }).click();
+
+  savedRun = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
+  expect(savedRun.classId).toBe("fireMage");
+  expect(savedRun.equipment.main).toBeUndefined();
+  expect(savedRun.inventory["flame-scepter"]).toBe(1);
+
+  // 3. Bouton grisé si on possède déjà la classe cible (Mage de feu)
+  const alreadyClassBtn = page.getByRole("button", { name: "Déjà Mage de feu (classe actuelle)" });
+  await expect(alreadyClassBtn).toBeVisible();
+  await expect(alreadyClassBtn).toBeDisabled();
+
+  // 4. Interdiction de changement latéral vers une autre évolution (Mage de feu -> Mage de glace)
+  await expect(page.getByRole("button", { name: "Évoluer vers Mage de glace" })).toHaveCount(0);
 });
 
 test("initializes mana at maximum and allows stats above twenty", async ({ page }) => {

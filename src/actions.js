@@ -511,9 +511,12 @@ export function useItem(id) {
   if (i.classWeapon) {
     const target = CLASSES[i.classWeapon];
     if (!canUseClassItem(i)) {
-      return notify(`Cette évolution nécessite la classe ${target?.parent ? CLASSES[target.parent].name : target?.name || "associée"}.`);
+      return notify(`Évolution impossible vers ${target?.name || "cette classe"}.`);
     }
     removeItem(id);
+    Object.entries(r.equipment || {}).forEach(([slot, eqId]) => {
+      if (eqId === id) delete r.equipment[slot];
+    });
     if (i.classWeapon === "primordial") save.legacy.primalHeart = true;
     if (!save.legacy.unlockedClasses.includes(i.classWeapon)) save.legacy.unlockedClasses.push(i.classWeapon);
     chooseClass(i.classWeapon, true);
@@ -525,9 +528,9 @@ export function useItem(id) {
   if (i.effect?.mana) r.mana = Math.min(totals().maxMana, r.mana + i.effect.mana);
   if (i.effect?.stat) {
     gainStat(i.effect.stat, i.effect.amount);
-    log(`Utilisation : ${itemName(id)} · +${i.effect.amount} ${statName(i.effect.stat)}.`);
+    log(`Utilisation : ${i.name} · +${i.effect.amount} ${statName(i.effect.stat)}.`);
   } else {
-    log(`Utilisation : ${itemName(id)}.`);
+    log(`Utilisation : ${i.name}.`);
   }
   if (i.id === "health-potion" && r.diseases.length && Math.random() < 0.2) r.diseases.shift();
   persist();

@@ -32,23 +32,22 @@ export function inventoryCard(i, count) {
   const req = Object.entries(i.req || {}).filter(([k, v]) => totals()[k] < v).map(([k, v]) => `${statName(k)} ${v}`);
   const isEquip = i.kind === "equipment";
   const slotName = isEquip ? (SLOTS[i.slot] || i.slot) : "";
-  const classAction = i.classWeapon && canUseClassItem(i) ? `<button class="mini-button" data-use="${i.id}">Évoluer vers ${CLASSES[i.classWeapon]?.name || "la classe associée"}</button>` : "";
-  const kindNames = {
-    consumable: "Consommable",
-    material: "Matériau",
-    ingredient: "Ingrédient",
-    valuable: "Objet de valeur",
-    special: "Spécial"
-  };
+  const targetClass = i.classWeapon ? CLASSES[i.classWeapon] : null;
+  const alreadyTargetClass = Boolean(targetClass && save.run.classId === i.classWeapon);
+  const classAction = targetClass
+    ? alreadyTargetClass
+      ? `<button class="mini-button" disabled title="Vous êtes déjà ${targetClass.name} actuellement.">Déjà ${targetClass.name} (classe actuelle)</button>`
+      : canUseClassItem(i)
+        ? `<button class="mini-button" data-use="${i.id}">Évoluer vers ${targetClass.name}</button>`
+        : ""
+    : "";
+  const kindNames = { consumable: "Consommable", material: "Matériau", ingredient: "Ingrédient", valuable: "Objet de valeur", special: "Spécial" };
   const kindLabel = isEquip ? `Équipement (${slotName})` : (kindNames[i.kind] || i.kind);
-  const statsBonus = i.bonus ? `<p class="item-stats"><b>${fmtBonuses(itemBonuses(i))}</b></p>` : "";
+  const statsBonus = i.bonus ? `<p class="item-stats"><b>${fmtBonuses(i.bonus)}</b></p>` : "";
   const desc = i.description ? `<p class="muted">${i.description}</p>` : "";
   const equipDetails = isEquip ? `<small class="muted">Emplacement : ${slotName} · Prérequis : ${req.join(", ") || "aucun"}</small>` : "";
-  const actionButtons = isEquip
-    ? `<button class="mini-button" data-equip="${i.id}" ${req.length ? "disabled" : ""}>${equipped ? "Déséquiper" : "Équiper"}</button>${classAction}`
-    : classAction || (i.kind === "consumable" || i.classUnlock ? `<button class="mini-button" data-use="${i.id}">Utiliser</button>` : "");
 
-  return `<article class="item-card"><header><strong>${itemName(i.id)}</strong><span class="tag">x${count}</span></header><small class="muted">${i.rarity} · ${kindLabel} · ${i.sell} or à la vente</small>${statsBonus}${desc}${equipDetails}${actionButtons}<button class="secondary-button" data-sell="${i.id}">Vendre (${i.sell} or)</button></article>`;
+  return `<article class="item-card"><header><strong>${itemName(i.id)}</strong><span class="tag">x${count}</span></header><small class="muted">${i.rarity} · ${kindLabel} · ${i.sell} or à la vente</small>${statsBonus}${desc}${equipDetails}${isEquip ? `<button class="mini-button" data-equip="${i.id}" ${req.length ? "disabled" : ""}>${equipped ? "Déséquiper" : "Équiper"}</button> ${classAction}` : i.kind === "consumable" || i.classUnlock ? `<button class="mini-button" data-use="${i.id}" ${alreadyTargetClass ? "disabled" : ""}>${alreadyTargetClass ? `Déjà ${targetClass.name}` : "Utiliser"}</button>` : ""}<button class="secondary-button" data-sell="${i.id}">Vendre (${i.sell} or)</button></article>`;
 }
 
 export function equipmentMarkup() {

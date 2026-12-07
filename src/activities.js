@@ -101,7 +101,8 @@ export function canUseClassItem(i) {
   const target = CLASSES[i?.classWeapon];
   if (!target || save.run.classId === i.classWeapon) return false;
   if (!target.hidden) return save.run.classId === "none" && save.legacy.unlockedClasses.includes(i.classWeapon);
-  return true;
+  if (i.classUnlock && save.run.classId === "none") return true;
+  return !target.parent || save.run.classId === target.parent;
 }
 
 export function hasWeaponInInventory(weapon) {
