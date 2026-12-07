@@ -438,6 +438,8 @@ export function exploreZone(zoneId) {
     if (r.classId === "relicHunter" && Math.random() < 0.25) {
     addItem("old-gem");
     r.itemsFound++;
+    if (item(found).kind === "material") r.materials = (r.materials || 0) + 1;
+    if (item(found).kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
     log("Instinct du Chasseur de reliques : Gemme ancienne supplémentaire déterrée !");
   }
     r.discoveredZones.push(z.id);
@@ -464,6 +466,8 @@ export function buy(id) {
   if (!i || save.run.gold < i.price) return;
   spendGold(i.price);
   addItem(id);
+  if (i.kind === "material") save.run.materials = (save.run.materials || 0) + 1;
+  if (i.kind === "ingredient") save.run.ingredients = (save.run.ingredients || 0) + 1;
   log(`Achat : ${itemName(id)} x1.`);
   persist();
   renderGame();
