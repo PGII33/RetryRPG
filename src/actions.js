@@ -264,6 +264,23 @@ const ACTION_HANDLERS = {
     return finishJobWork(`Commerce de Marchand : ${names} obtenu(s) (valeur d'achat : ${totalVal} po)`, { luck: 0.2 });
   },
 
+  "work:blacksmith:gather"(r) {
+    if (!requireJob("blacksmith", "forgerons")) return;
+    const count = Math.max(1, 1 + Math.floor(((totals().luck || 0) + (totals().strength || 0)) / 5));
+    const found = [];
+    for (let i = 0; i < count; i++) {
+      const matId = Math.random() < 0.25 ? "ember" : "ore";
+      addItem(matId);
+      r.itemsFound++;
+      r.materials = (r.materials || 0) + 1;
+      found.push(item(matId).name);
+    }
+    return finishJobWork(
+      `Prospection de Forgeron : ${found.join(", ")} obtenu(s)`,
+      { strength: 0.2 }
+    );
+  },
+
   "work:scholar:read"(r) {
     if (!requireJob("scholar", "érudits")) return;
     if ((r.gold || 0) < 20) return notify("Vous n'avez pas assez d'or (20 po nécessaires).");
@@ -417,9 +434,11 @@ export function doAction(id) {
     save.legacy.itemUpgrades[itemId] = lvl + 1;
     const matSummary = Object.entries(consumed).map(([name, count]) => `${count} ${name}`).join(", ");
     return finishJobWork(
-      `Forge : ${it.name} amélioré en ${itemName(itemId)} (-${goldCost} or, -${matSummary})`,
-      { strength: 0.25 }
-    );
+    `Forge : ${it.name} amélioré en ${itemName(itemId)} (-${goldCost} or, -${matSummary})`,
+    { strength: 0.25 },
+    1,
+    false
+  );
   }
 
   const handler = ACTION_HANDLERS[id];

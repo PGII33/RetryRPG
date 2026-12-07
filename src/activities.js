@@ -249,10 +249,19 @@ if (jobId === "gambler") {
     });
   }
 
-  // Forgeron : Améliorer un équipement de façon permanente (matériaux + or)
+// Forgeron : Recherche de matériaux + Améliorer un équipement instantanément
   if (jobId === "blacksmith") {
     const gold = r.gold || 0;
     const totalMat = qty("ore") + qty("ember") + (r.materials || 0);
+    const harvestCount = Math.max(1, 1 + Math.floor(((totals().luck || 0) + (totals().strength || 0)) / 5));
+
+    list.push({
+      name: "Rechercher des matériaux",
+      description: "Prospecter les filons et les forges abandonnées pour récupérer du minerai de fer ou de la braise.",
+      action: "work:blacksmith:gather",
+      extra: `Récolte estimée : +${harvestCount} matériau(x) · Stock : ${totalMat}`
+    });
+
     const equipmentIds = [...new Set([
       ...Object.values(r.equipment || {}),
       ...Object.keys(r.inventory || {}).filter(id => qty(id) > 0)
@@ -263,7 +272,8 @@ if (jobId === "gambler") {
         name: "Forger un équipement",
         description: "Aucun équipement équipé ou dans l'inventaire à améliorer.",
         action: "work:blacksmith:upgrade:none",
-        extra: "Équipez ou obtenez un équipement pour le renforcer",
+        extra: "Équipez ou obtenez un équipement pour le renforcer · Instantané",
+        instant: true,
         disabled: true
       });
     } else {
@@ -282,9 +292,10 @@ if (jobId === "gambler") {
           name: `Améliorer : ${itemName(id)}`,
           description: `Bonus actuels : ${currentBonus} → Rang +${lvl + 1} : ${nextBonus}`,
           action: `work:blacksmith:upgrade:${id}`,
+          instant: true,
           extra: canAfford
-            ? `Coût : ${matCost} matériau(x), ${goldCost} or · Rang actuel : +${lvl}`
-            : `Coût : ${matCost} matériau(x), ${goldCost} or · ${missing.join(", ")}`,
+            ? `Coût : ${matCost} matériau(x), ${goldCost} or · Rang actuel : +${lvl} · Instantané`
+            : `Coût : ${matCost} matériau(x), ${goldCost} or · ${missing.join(", ")} · Instantané`,
           disabled: !canAfford
         });
       });
