@@ -106,10 +106,19 @@ export function learnAttack(run, id) {
 }
 
 export function classProgressionHistory(run) {
-  if (!run) return [];
+if (!run) return [];
   const history = Array.isArray(run.classHistory) ? [...run.classHistory] : [];
-  if (run.classId && run.classId !== "none" && !history.includes(run.classId)) {
-    history.push(run.classId);
+  const seedClasses = [...history, ...(run.classId && run.classId !== "none" ? [run.classId] : [])];
+  for (const classId of seedClasses) {
+    const lineage = [];
+    let current = classId;
+    while (current && current !== "none" && CLASSES[current]) {
+      lineage.unshift(current);
+      current = CLASSES[current].parent;
+    }
+    lineage.forEach(id => {
+      if (!history.includes(id)) history.push(id);
+    });
   }
   return history;
 }
@@ -197,18 +206,19 @@ export function grantStartingEquipment(run) {
 export function attackMasteryStats(run, attack) {
   if (!attack) return { masteryLevel: 0, power: 0, accuracy: 0, mana: 0 };
 
-  const xp = attack.weapon
-    ? (run?.weaponMastery?.[attack.weapon]?.xp || 0)
-    : attack.element
-    ? (run?.elementMastery?.[attack.element]?.xp || 0)
+  const hasSkillMastery = !attack.classId && Boolean(attack.weapon || attack.element);
+  const xp = hasSkillMastery
+    ? (attack.weapon
+      ? (run?.weaponMastery?.[attack.weapon]?.xp || 0)
+      : (run?.elementMastery?.[attack.element]?.xp || 0))
     : 0;
 
-  const masteryLevel = (attack.weapon || attack.element) ? level(xp) : 0;
+  const masteryLevel = hasSkillMastery ? level(xp) : 0;
 
-  // Progression calée sur les niveaux de maîtrise (0 à 7)
+  // Progression calée sur les niveaux de maîtrise (0 à 7) uniquement pour les techniques (non liées à une classe)
   const power = Math.round((attack.power || 0) * (1 + masteryLevel * 0.25));
   const accuracy = Math.min(100, (attack.accuracy || 0) + masteryLevel);
-  const mana = attack.element
+  const mana = (hasSkillMastery && attack.element)
     ? Math.max(0, (attack.mana || 0) - Math.floor(masteryLevel / 2))
     : (attack.mana || 0);
 

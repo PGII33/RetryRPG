@@ -1231,7 +1231,7 @@ test("each created class receives and auto-equips its starting equipment without
   }
 });
 
-test("class evolution preserves parent attacks while direct advanced class creation does not inherit parent attacks", async ({ page }) => {
+test("class evolution preserves parent attacks and direct advanced class creation inherit parent attacks", async ({ page }) => {
   // Part A: Direct creation as Fire Mage does NOT grant Mage's mana-sphere
   await page.evaluate(() => {
     const key = "retry-rpg-save-v2";
@@ -1245,16 +1245,16 @@ test("class evolution preserves parent attacks while direct advanced class creat
 
   const directFireMage = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
   expect(directFireMage.classId).toBe("fireMage");
-  expect(directFireMage.classHistory).toEqual(["fireMage"]);
+  expect(directFireMage.classHistory).toEqual(["mage", "fireMage"]);
   expect(directFireMage.learned).toContain("punch");
   expect(directFireMage.learned).toContain("fire-sphere");
-  expect(directFireMage.learned).not.toContain("mana-sphere");
-  expect(directFireMage.equipment.main).toBeUndefined();
+  expect(directFireMage.learned).toContain("mana-sphere");
 
   // Combat UI shows mana-sphere as locked by class
   await page.getByRole("button", { name: "Combat", exact: true }).click();
   await page.locator("[data-combat-zone]").first().click();
-  await expect(page.locator('[data-locked-attack="mana-sphere"]')).toContainText("Classe requise : Mage");
+  await expect(page.locator('[data-attack="mana-sphere"]')).toBeVisible();
+  await expect(page.locator('[data-attack="fire-sphere"]')).toBeVisible();
 
   // Part B: Starting as Mage and evolving to Fire Mage retains mana-sphere AND unlocks fire-sphere without duplicates
   await page.evaluate(() => {

@@ -696,7 +696,7 @@ export function startLife(e) {
   if (job.stat) r.stats[job.stat]++;
   r.maxStats = { ...r.stats };
   r.mana = 25 + r.stats.magic * 4 + r.stats.knowledge * 2;
-  r.classHistory = r.classId && r.classId !== "none" ? [r.classId] : [];
+  r.classHistory = r.classId && r.classId !== "none" ? classLineage(r.classId) : [];
   ensureClassAttack(r);
   const starterItem = grantStartingEquipment(r);
   setSaveRun(r);

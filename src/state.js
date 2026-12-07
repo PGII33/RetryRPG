@@ -96,13 +96,26 @@ export function normalizeRun(r) {
     r.classXPById[r.classId] = r.classXP;
   }
   if (!Array.isArray(r.classHistory)) {
-    const inferred = new Set(Object.keys(r.classXPById).filter(id => id && id !== "none" && CLASSES[id]));
-    (r.learned || []).forEach(attackId => {
-      const atk = ATTACKS.find(a => a.id === attackId);
-      if (atk?.classId && CLASSES[atk.classId]) inferred.add(atk.classId);
-    });
-    if (r.classId && r.classId !== "none" && CLASSES[r.classId]) inferred.add(r.classId);
+  const inferred = new Set(Object.keys(r.classXPById).filter(id => id && id !== "none" && CLASSES[id]));
+  (r.learned || []).forEach(attackId => {
+    const atk = ATTACKS.find(a => a.id === attackId);
+    if (atk?.classId && CLASSES[atk.classId]) inferred.add(atk.classId);
+  });
+  if (r.classId && r.classId !== "none" && CLASSES[r.classId]) inferred.add(r.classId);
     r.classHistory = [...inferred];
+  }
+  if (Array.isArray(r.classHistory)) {
+    const withParents = [];
+    for (const id of [...r.classHistory, ...(r.classId && r.classId !== "none" ? [r.classId] : [])]) {
+      const chain = [];
+      let cur = id;
+      while (cur && cur !== "none" && CLASSES[cur]) {
+        chain.unshift(cur);
+        cur = CLASSES[cur].parent;
+      }
+      chain.forEach(c => { if (!withParents.includes(c)) withParents.push(c); });
+    }
+    r.classHistory = withParents;
   }
 
   r.learned ||= ["punch"];
