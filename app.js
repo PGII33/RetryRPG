@@ -7,12 +7,24 @@ import {
   removeAttackFromSlot, equipAttackToSlot, chooseClass, chooseJob,
   startLife, abandonLife
 } from "./src/actions.js";
-import { startCombat, chooseAttack, autoTurn } from "./src/combat.js";
+import {
+  startCombat, startCoopCombat, chooseAttack, autoTurn, selectTarget, toggleCompanion, toggleAllyAuto
+} from "./src/combat.js";
+import {
+  createHostSession, acceptGuestAnswer, joinHostSession, disconnectCoop
+} from "./src/coop.js";
+import { notify } from "./src/game-helpers.js";
 
 function handleGameClick(e) {
   if (combat) {
     const attackBtn = e.target.closest("[data-attack]");
     if (attackBtn) return chooseAttack(attackBtn.dataset.attack);
+
+    const targetBtn = e.target.closest("[data-select-target]");
+    if (targetBtn) return selectTarget(targetBtn.dataset.selectTarget);
+
+    const autoBtn = e.target.closest("[data-toggle-ally-auto]");
+    if (autoBtn) return toggleAllyAuto(autoBtn.dataset.toggleAllyAuto);
 
     if (e.target.closest("[data-auto-turn]")) return autoTurn();
 
@@ -54,6 +66,39 @@ function handleGameClick(e) {
 
   const combatZoneBtn = e.target.closest("[data-combat-zone]");
   if (combatZoneBtn) return startCombat(combatZoneBtn.dataset.combatZone, true);
+
+  const companionBtn = e.target.closest("[data-toggle-companion]");
+  if (companionBtn) return toggleCompanion(companionBtn.dataset.toggleCompanion);
+
+  const allyAutoBtn = e.target.closest("[data-toggle-ally-auto]");
+  if (allyAutoBtn) return toggleAllyAuto(allyAutoBtn.dataset.toggleAllyAuto);
+
+  if (e.target.closest("[data-coop-create]")) {
+    createHostSession();
+    return;
+  }
+  if (e.target.closest("[data-coop-copy]")) {
+    const code = document.querySelector("#coop-local-code")?.value || "";
+    if (code) {
+      navigator.clipboard?.writeText(code).catch(() => {});
+      notify("Code Coop copié.");
+    }
+    return;
+  }
+  if (e.target.closest("[data-coop-accept]")) {
+    const code = document.querySelector("#coop-answer-input")?.value || "";
+    acceptGuestAnswer(code).catch(err => notify(err?.message || "Code réponse invalide."));
+    return;
+  }
+  if (e.target.closest("[data-coop-join]")) {
+    const code = document.querySelector("#coop-offer-input")?.value || "";
+    joinHostSession(code).catch(err => notify(err?.message || "Code d'offre invalide."));
+    return;
+  }
+  if (e.target.closest("[data-coop-disconnect]")) return disconnectCoop();
+
+  const coopCombatBtn = e.target.closest("[data-coop-combat]");
+  if (coopCombatBtn) return startCoopCombat(coopCombatBtn.dataset.coopCombat);
 
   const attackBtn = e.target.closest("[data-attack]");
   if (attackBtn) return chooseAttack(attackBtn.dataset.attack);

@@ -62,6 +62,8 @@ export function newRun() {
     shopStock: ["iron-sword", "leather-hood", "health-potion", "old-gem"],
     learned: ["punch"],
     equippedAttacks: ["punch", null, null, null],
+    selectedCompanions: [],
+    allyAutoModes: { player: false },
     log: []
   };
 }
@@ -128,6 +130,9 @@ export function normalizeRun(r) {
   r.learned = [...new Set(r.learned)];
   if (!r.learned.includes("punch")) r.learned.unshift("punch");
   r.equippedAttacks ||= ["punch", null, null, null];
+  r.selectedCompanions = Array.isArray(r.selectedCompanions) ? [...new Set(r.selectedCompanions)].slice(0, 2) : [];
+  if (!r.allyAutoModes || typeof r.allyAutoModes !== "object") r.allyAutoModes = {};
+  if (typeof r.allyAutoModes.player !== "boolean") r.allyAutoModes.player = false;
   r.shopStock ||= ["iron-sword", "leather-hood", "health-potion", "old-gem"];
 
   r.masteryLevels ||= {};

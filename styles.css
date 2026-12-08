@@ -8,3 +8,18 @@
 .item-stats{color:var(--accent)!important;font-size:.84rem}
 #tab-content > .panel + .panel {margin-top: 18px;}
 .legacy-create-section {display: grid;gap: 18px;}
+.combat-status-bar {display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--line);}
+.combat-side {display:flex;flex-direction:column;gap:10px;}
+.combat-units {display:grid;gap:10px;}
+.combat-unit-card {background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:12px;display:flex;flex-direction:column;gap:6px;transition:border-color .15s ease,box-shadow .15s ease;}
+.combat-unit-card header {display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.combat-unit-card.is-selected {border-color:var(--gold);box-shadow:0 0 0 1px rgba(242,197,107,.35);}
+.combat-unit-card.unit-acting {border-color:var(--accent);box-shadow:0 0 0 2px rgba(115,213,178,.35);}
+.combat-unit-card.unit-targeted {border-color:var(--danger);box-shadow:0 0 0 2px rgba(241,125,134,.35);}
+.combat-unit-card.unit-active-turn {border-color:var(--accent);}
+.combat-unit-card.unit-down {opacity:.45;}
+.selected-card {border-color:var(--accent);}
+.coop-panel summary {cursor:pointer;list-style:none;}
+.coop-body {margin-top:12px;display:grid;gap:12px;}
+.coop-columns {display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;}
+.coop-flow,.coop-connected {display:grid;gap:12px;}

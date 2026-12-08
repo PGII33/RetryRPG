@@ -731,5 +731,260 @@ export function registerCombatStatusesTests() {
       const saved = await getSave(page);
       expect(saved.run.classXP).toBe(0.75);
     });
+
+    test("creature resistances and vulnerabilities apply to slash, pierce, blunt, and elemental damage", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.stats.strength = 10;
+        save.run.stats.magic = 10;
+        save.run.mana = 100;
+        save.run.learned = ["punch", "slash", "pierce", "fire", "ice", "wind", "earth", "mana-sphere"];
+        save.run.equippedAttacks = ["punch", "slash", "pierce", "fire"];
+      });
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator('[data-combat-zone="forest"]').click();
+
+      const res = await page.evaluate(async () => {
+        Math.random = () => 0.5;
+        const data = await import("/src/game-data.js");
+        const state = await import("/src/state.js");
+        const combatMod = await import("/src/combat.js");
+
+        // Verify all 8 resistance keys exist and vary across creatures
+        const resKeys = ["slash", "pierce", "blunt", "fire", "ice", "wind", "earth", "magic"];
+        const allHaveKeys = Object.values(data.CREATURES).every(c => resKeys.every(k => typeof c.res[k] === "number"));
+
+        // Fight cursed-skeleton: resistant to pierce (65) & ice (55), vulnerable to blunt (-40) & fire (-30)
+        const skel = combatMod.instantiateCreature("cursed-skeleton", 0);
+        skel.hp = 500;
+        skel.maxHp = 500;
+        state.combat.enemies = [skel];
+        state.combat.stepDelayMs = 0;
+        combatMod.buildTurnQueue(state.combat);
+
+        const hpBeforePierce = skel.hp;
+        combatMod.resolveRound({ id: "t-pierce", name: "Estoc", type: "physical", damage: "pierce", power: 20, accuracy: 100, mana: 0 });
+        const pierceDmg = hpBeforePierce - skel.hp;
+
+        const hpBeforeBlunt = skel.hp;
+        combatMod.resolveRound({ id: "t-blunt", name: "Marteau", type: "physical", damage: "blunt", power: 20, accuracy: 100, mana: 0 });
+        const bluntDmg = hpBeforeBlunt - skel.hp;
+
+        const hpBeforeIce = skel.hp;
+        combatMod.resolveRound({ id: "t-ice", name: "Glace", type: "magic", damage: "ice", power: 20, accuracy: 100, mana: 0 });
+        const iceDmg = hpBeforeIce - skel.hp;
+
+        const hpBeforeFire = skel.hp;
+        combatMod.resolveRound({ id: "t-fire", name: "Feu", type: "magic", damage: "fire", power: 20, accuracy: 100, mana: 0 });
+        const fireDmg = hpBeforeFire - skel.hp;
+
+        // Check iron-golem slash resistance vs magic vulnerability
+        const golem = combatMod.instantiateCreature("iron-golem", 0);
+        golem.hp = 500;
+        golem.maxHp = 500;
+        state.combat.enemies = [golem];
+        combatMod.buildTurnQueue(state.combat);
+
+        const hpBeforeSlash = golem.hp;
+        combatMod.resolveRound({ id: "t-slash", name: "Entaille", type: "physical", damage: "slash", power: 20, accuracy: 100, mana: 0 });
+        const slashDmg = hpBeforeSlash - golem.hp;
+
+        const hpBeforeMagic = golem.hp;
+        combatMod.resolveRound({ id: "t-magic", name: "Arcane", type: "magic", damage: "magic", power: 20, accuracy: 100, mana: 0 });
+        const magicDmg = hpBeforeMagic - golem.hp;
+
+        return { allHaveKeys, pierceDmg, bluntDmg, iceDmg, fireDmg, slashDmg, magicDmg };
+      });
+
+      expect(res.allHaveKeys).toBe(true);
+      expect(res.bluntDmg).toBeGreaterThan(res.pierceDmg);
+      expect(res.fireDmg).toBeGreaterThan(res.iceDmg);
+      expect(res.magicDmg).toBeGreaterThan(res.slashDmg);
+    });
+
+    test("speed-based turn order executes faster enemies sequentially before manual player and supports free multi-target selection", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.stats.agility = 5;
+        save.run.stats.knowledge = 6;
+        save.run.hp = 200;
+        save.run.maxHp = 200;
+        save.run.mana = 50;
+      });
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+
+      // Recruit 2 companions and verify max 2 cap
+      await page.locator('[data-toggle-companion="lyra"]').click();
+      await page.locator('[data-toggle-companion="kael"]').click();
+      await expect(page.locator('[data-toggle-companion="sylva"]')).toBeDisabled();
+
+      // Canyon has cliff-harpy (speed 19) & breeze-spirit (speed 18) which outspeed player (agility 5) & companions
+      await page.evaluate(() => {
+        Math.random = () => 0.1;
+      });
+      await page.locator('[data-combat-zone="canyon"]').click();
+
+      // Right after start, faster enemies are stepping sequentially before player
+      const initialStepState = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        return {
+          isStepping: state.combat.isStepping,
+          enemyCount: state.combat.enemies.length,
+          allyCount: state.combat.allies.length,
+          firstInQueueSide: state.combat.turnQueue[0]?.side
+        };
+      });
+      expect(initialStepState.enemyCount).toBe(2);
+      expect(initialStepState.allyCount).toBe(3);
+      expect(initialStepState.firstInQueueSide).toBe("enemy");
+      expect(initialStepState.isStepping).toBe(true);
+
+      // Wait for sequential AI steps to finish and pause on manual player
+      await expect(page.locator('[data-attack="punch"]')).toBeVisible({ timeout: 5000 });
+      await expect(page.locator(".battle-log")).toContainText("inflige");
+
+      // Freely target enemy index 1 and attack it
+      await page.locator('[data-select-target="1"]').click();
+      const targetBefore = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        state.combat.stepDelayMs = 0;
+        return {
+          selectedTarget: state.combat.selectedTarget,
+          e0Hp: state.combat.enemies[0].hp,
+          e1Hp: state.combat.enemies[1].hp
+        };
+      });
+      expect(targetBefore.selectedTarget).toBe(1);
+
+      await page.locator('[data-attack="punch"]').click();
+      const afterHit = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        return {
+          e1Hp: state.combat.enemies[1].hp,
+          lastLogHasTarget2: state.combat.log.some(l => l.includes(state.combat.enemies[1].name) && l.includes("subit"))
+        };
+      });
+      expect(afterHit.e1Hp).toBeLessThan(targetBefore.e1Hp);
+      expect(afterHit.lastLogHasTarget2).toBe(true);
+    });
+
+    test("individual ally auto mode toggles per ally and pauses only on manual allies", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.hp = 150;
+        save.run.maxHp = 150;
+        save.run.mana = 50;
+      });
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator('[data-toggle-companion="sylva"]').click();
+
+      // Toggle Sylva (speed 16, faster than player) to manual BEFORE combat
+      await page.locator('[data-toggle-ally-auto="sylva"]').click();
+      let saved = await getSave(page);
+      expect(saved.run.allyAutoModes.sylva).toBe(false);
+      expect(saved.run.allyAutoModes.player).toBe(false);
+
+      await page.locator('[data-combat-zone="forest"]').click();
+      // Sylva is faster than player and forest wolf, and is manual -> combat pauses on Sylva!
+      await expect(page.locator("#tab-content")).toContainText("Tour de Sylva");
+      await expect(page.locator('[data-attack="pierce"]')).toBeVisible();
+
+      // Toggle Sylva back to Auto ON during combat -> resolves Sylva's turn automatically and hands control to player
+      await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        state.combat.stepDelayMs = 0;
+      });
+      await page.locator('[data-toggle-ally-auto="sylva"]').click();
+      await expect(page.locator("#tab-content")).toContainText("Tour de");
+      await expect(page.locator('[data-attack="punch"]')).toBeVisible();
+      saved = await getSave(page);
+      expect(saved.run.allyAutoModes.sylva).toBe(true);
+      expect(saved.run.allyAutoModes.player).toBe(false);
+    });
+
+    test("serverless 2v2 coop synchronizes offer/answer, combat state, guest actions, and rewards between Host and Guest", async ({ browser }) => {
+      const ctx = await browser.newContext();
+      const hostPage = await ctx.newPage();
+      const guestPage = await ctx.newPage();
+
+      await hostPage.goto("/");
+      await guestPage.goto("/");
+      await startNewRun(hostPage);
+      await startNewRun(guestPage);
+
+      await patchSave(hostPage, save => {
+        save.run.name = "HoteAri";
+        save.run.hp = 250;
+        save.run.maxHp = 250;
+        save.run.stats.strength = 12;
+        save.run.stats.agility = 25;
+      });
+      await patchSave(guestPage, save => {
+        save.run.name = "InviteMia";
+        save.run.hp = 220;
+        save.run.maxHp = 220;
+        save.run.mana = 100;
+        save.run.stats.magic = 12;
+        save.run.stats.agility = 20;
+        save.run.learned = ["punch", "fire"];
+        save.run.equippedAttacks = ["punch", "fire", null, null];
+      });
+
+      await hostPage.getByRole("button", { name: "Combat", exact: true }).click();
+      await guestPage.getByRole("button", { name: "Combat", exact: true }).click();
+
+      // Open Coop panels
+      await hostPage.locator(".coop-panel summary").click();
+      await guestPage.locator(".coop-panel summary").click();
+
+      // Host creates offer
+      await hostPage.locator("[data-coop-create]").click();
+      await expect(hostPage.locator("#coop-local-code")).toHaveValue(/.+/, { timeout: 5000 });
+      const offerCode = await hostPage.locator("#coop-local-code").inputValue();
+
+      // Guest joins with offer and generates answer
+      await guestPage.locator("#coop-offer-input").fill(offerCode);
+      await guestPage.locator("[data-coop-join]").click();
+      await expect(guestPage.locator("#coop-local-code")).toHaveValue(/.+/, { timeout: 5000 });
+      const answerCode = await guestPage.locator("#coop-local-code").inputValue();
+
+      // Host accepts answer -> both pages connect via WebRTC DataChannel
+      await hostPage.locator("#coop-answer-input").fill(answerCode);
+      await hostPage.locator("[data-coop-accept]").click();
+
+      await expect(hostPage.locator(".coop-panel")).toContainText("InviteMia", { timeout: 7000 });
+      await expect(guestPage.locator(".coop-panel")).toContainText("HoteAri", { timeout: 7000 });
+
+      // Host launches a 2v2 encounter
+      await hostPage.locator('[data-coop-combat="frost-flame-lords"]').click();
+      await expect(hostPage.locator("#tab-content")).toContainText("Coop 2v2");
+      await expect(guestPage.locator("#tab-content")).toContainText("Coop 2v2", { timeout: 5000 });
+
+      // Speed up stepping on Host and lower enemy HP so both players finish combat cleanly
+      await hostPage.evaluate(async () => {
+        const state = await import("/src/state.js");
+        state.combat.stepDelayMs = 0;
+        state.combat.enemies[0].hp = 5;
+        state.combat.enemies[1].hp = 5;
+      });
+
+      // Host's manual turn (Host agility 25 > Guest agility 20 > bosses speed 15)
+      await expect(hostPage.locator('[data-attack="punch"]')).toBeVisible({ timeout: 5000 });
+      await hostPage.locator('[data-attack="punch"]').click();
+
+      // After Host kills enemy 0, Guest (allies[1]) receives STATE and gets manual turn
+      await expect(guestPage.locator('[data-attack="fire"]')).toBeVisible({ timeout: 5000 });
+      await guestPage.locator('[data-attack="fire"]').click();
+
+      // Both Host and Guest finish combat and return to Combat tab with rewards logged
+      await expect(hostPage.locator("[data-combat-zone]").first()).toBeVisible({ timeout: 5000 });
+      await expect(guestPage.locator("[data-combat-zone]").first()).toBeVisible({ timeout: 5000 });
+
+      const guestSave = await getSave(guestPage);
+      expect(guestSave.run.itemsFound).toBeGreaterThanOrEqual(1);
+      expect(guestSave.run.log.some(l => l.includes("Coop 2v2 remportée"))).toBe(true);
+
+      await ctx.close();
+    });
   });
 }

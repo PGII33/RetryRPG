@@ -1,36 +1,244 @@
 import {
-  STATS, STAT_LABELS, WEAPONS, ELEMENTS, ZONES, ATTACKS, RES_KEYS, MASTERY_DOMAINS, STATUS
+  STATS, STAT_LABELS, WEAPONS, ELEMENTS, ZONES, ATTACKS, COMPANIONS, COOP_ENCOUNTERS,
+  RES_KEYS, MASTERY_DOMAINS, STATUS
 } from "./game-data.js";
-import { esc, fmtNumber, statName } from "./game-helpers.js";
+import { esc, fmtNumber, statName, itemName } from "./game-helpers.js";
 import { save, combat, equippedBonuses } from "./state.js";
 import { totals, masteryText } from "./formulas.js";
 import { attackAvailability, classProgressionHistory, hasEquippedWeapon, attackMasteryStats, effectiveAttackPower } from "./progression.js";
+import { coopState, isCoopConnected } from "./coop.js";
 import { zoneCard, effectiveAttackCost, attackTagsMarkup, formatAttackDetails } from "./ui-shared.js";
+
+function companionSelectorMarkup() {
+  const r = save.run;
+  const selected = r.selectedCompanions || [];
+  return `<div class="panel">
+    <h2>Alliés disponibles (${selected.length}/2)</h2>
+    <p class="muted">Recrutez jusqu'à 2 compagnons pour combattre à vos côtés. Chaque allié possède son propre mode Auto/Manuel.</p>
+    <div class="zone-grid">${COMPANIONS.map(c => {
+      const isSelected = selected.includes(c.id);
+      const isAuto = typeof r.allyAutoModes?.[c.id] === "boolean" ? r.allyAutoModes[c.id] : c.auto;
+      return `<article class="zone-card${isSelected ? " selected-card" : ""}">
+        <header><strong>${esc(c.name)}</strong><span class="tag">${esc(c.role)} · Vit. ${c.speed}</span></header>
+        <p>${esc(c.description)}<br><small class="muted">PV ${c.maxHp} · Mana ${c.maxMana} · Déf. ${c.defense}</small></p>
+        <div class="inline-actions">
+          <button class="mini-button" data-toggle-companion="${c.id}" ${!isSelected && selected.length >= 2 ? "disabled" : ""}>${isSelected ? "Retirer" : "Recruter"}</button>
+          <button class="secondary-button mini-button" data-toggle-ally-auto="${c.id}">Auto : ${isAuto ? "ON" : "OFF"}</button>
+        </div>
+      </article>`;
+    }).join("")}</div>
+  </div>`;
+}
+
+function coopPanelMarkup() {
+  const cs = coopState;
+  const connected = isCoopConnected();
+  const statusLabels = {
+    idle: "Hors ligne",
+    creating: "Création du salon...",
+    "waiting-answer": "En attente du code réponse de Joueur 2",
+    joining: "Connexion au salon...",
+    "waiting-connect": "Code réponse prêt — envoyez-le à l'Hôte",
+    connected: `Connecté avec ${cs.remoteSnapshot?.name || "Joueur 2"}`,
+    error: cs.error || "Erreur de connexion"
+  };
+
+  let controls = "";
+  if (cs.role === null || cs.status === "error") {
+    controls = `<div class="coop-columns">
+      <div>
+        <h4>Héberger (Joueur 1)</h4>
+        <button class="primary-button" data-coop-create>Créer un salon</button>
+      </div>
+      <div>
+        <h4>Rejoindre (Joueur 2)</h4>
+        <div class="inline-actions">
+          <input id="coop-offer-input" type="text" placeholder="Coller le code d'offre ici">
+          <button class="secondary-button" data-coop-join>Rejoindre</button>
+        </div>
+      </div>
+    </div>`;
+  } else if (cs.role === "host" && !connected) {
+    controls = `<div class="coop-flow">
+      <label>1. Code d'offre à envoyer à Joueur 2
+        <div class="inline-actions">
+          <input id="coop-local-code" type="text" readonly value="${esc(cs.localCode)}">
+          <button class="mini-button" data-coop-copy>Copier</button>
+        </div>
+      </label>
+      <label>2. Coller le code réponse de Joueur 2
+        <div class="inline-actions">
+          <input id="coop-answer-input" type="text" placeholder="Coller le code réponse">
+          <button class="primary-button" data-coop-accept>Connecter</button>
+          <button class="danger-button" data-coop-disconnect>Annuler</button>
+        </div>
+      </label>
+    </div>`;
+  } else if (cs.role === "guest" && !connected) {
+    controls = `<div class="coop-flow">
+      <label>Envoyez ce code réponse à l'Hôte
+        <div class="inline-actions">
+          <input id="coop-local-code" type="text" readonly value="${esc(cs.localCode)}">
+          <button class="mini-button" data-coop-copy>Copier</button>
+          <button class="danger-button" data-coop-disconnect>Annuler</button>
+        </div>
+      </label>
+    </div>`;
+  } else if (connected) {
+    const partner = cs.remoteSnapshot;
+    const encountersMarkup = cs.role === "host"
+      ? `<div class="zone-grid">${COOP_ENCOUNTERS.map(enc => {
+        const rewards = enc.reward.map(id => itemName(id) || id).join(", ");
+        return `<article class="zone-card">
+          <header><strong>${esc(enc.name)}</strong><span class="tag">2v2 · Diff. ${enc.difficulty}</span></header>
+          <p>${esc(enc.description)}<br><small class="muted">Récompenses : ${esc(rewards)}</small></p>
+          <button class="primary-button" data-coop-combat="${enc.id}">Combattre 2v2</button>
+        </article>`;
+      }).join("")}</div>`
+      : `<p class="notice">Connecté en tant qu'Invité avec <b>${esc(partner.name)}</b>. En attente du lancement du combat par l'Hôte.</p>`;
+    controls = `<div class="coop-connected">
+      <div class="inline-actions">
+        <span class="tag">Partenaire : ${esc(partner.name)} (PV ${fmtNumber(partner.hp)}/${fmtNumber(partner.maxHp)} · Mana ${fmtNumber(partner.mana)}/${fmtNumber(partner.maxMana)})</span>
+        <button class="danger-button" data-coop-disconnect>Déconnecter</button>
+      </div>
+      ${encountersMarkup}
+    </div>`;
+  }
+
+  return `<details class="panel coop-panel" ${cs.role ? "open" : ""}>
+    <summary><strong>Coop 2v2 (Sans serveur)</strong> · <span class="muted">${esc(statusLabels[cs.status] || cs.status)}</span></summary>
+    <div class="coop-body">${controls}</div>
+  </details>`;
+}
 
 export function combatMarkup() {
   if (combat) return combatMarkupActive();
-  return `<div class="panel"><h2>Combat et Exploration</h2><p class="muted">Choisissez une zone pour lancer immédiatement un combat ou partir en exploration.</p><div class="inline-actions"><label>Mode de combat<select id="combat-mode"><option value="manual">Manuel</option><option value="auto" ${localStorage.getItem("retry-combat-mode") === "auto" ? "selected" : ""}>Automatique</option></select></label></div><div class="zone-grid">${ZONES.map(zone => zoneCard(zone)).join("")}</div></div>`;
+  return `${coopPanelMarkup()}${companionSelectorMarkup()}<div class="panel"><h2>Combat et Exploration</h2><p class="muted">Choisissez une zone pour lancer immédiatement un combat ou partir en exploration.</p><div class="zone-grid">${ZONES.map(zone => zoneCard(zone)).join("")}</div></div>`;
+}
+
+function formatStatuses(list) {
+  return (list || [])
+    .map(s => typeof s === "string" ? (STATUS[s] || s) : `${STATUS[s.id] || s.id} (${s.duration} t.)`)
+    .join(", ");
+}
+
+function allyCardMarkup(ally, idx, c) {
+  const isActing = c.actingId === ally.uid;
+  const isTargeted = c.lastTargetId === ally.uid;
+  const isDown = ally.hp <= 0;
+  const isActiveTurn = c.waitingForAllyIndex === idx && !c.isStepping;
+  const statusStr = formatStatuses(ally.statuses);
+  const statusClass = ally.isPlayer ? "player-statuses muted" : "ally-statuses muted";
+  const canToggleAuto = !(c.isCoop && ((coopState.role === "host" && ally.isGuest) || (coopState.role === "guest" && !ally.isGuest)));
+
+  return `<article class="combat-unit-card${isActing ? " unit-acting" : ""}${isTargeted ? " unit-targeted" : ""}${isActiveTurn ? " unit-active-turn" : ""}${isDown ? " unit-down" : ""}" data-unit-uid="${ally.uid}">
+    <header>
+      <strong>${esc(ally.name)}</strong>
+      <button class="mini-button" data-toggle-ally-auto="${esc(ally.id)}" ${canToggleAuto ? "" : "disabled"}>Auto : ${ally.auto ? "ON" : "OFF"}</button>
+    </header>
+    <p class="hp">PV ${fmtNumber(Math.max(0, Math.ceil(ally.hp)))} / ${fmtNumber(ally.maxHp)}</p>
+    <div class="bar"><i style="width:${Math.max(0, Math.min(100, ally.hp / ally.maxHp * 100))}%"></i></div>
+    <p class="mana">Mana ${fmtNumber(Math.max(0, Math.ceil(ally.mana)))} / ${fmtNumber(Math.ceil(ally.maxMana))}</p>
+    <p class="muted">Vitesse ${fmtNumber(ally.speed)}${ally.isPlayer ? ` · Or : <b>${fmtNumber(save.run.gold || 0)} po</b>` : ""}</p>
+    <p class="${statusClass}">Statuts : ${statusStr ? esc(statusStr) : "Aucun"}</p>
+  </article>`;
+}
+
+function enemyCardMarkup(e, idx, c) {
+  const isActing = c.actingId === e.uid;
+  const isTargeted = c.lastTargetId === e.uid;
+  const isSelected = c.selectedTarget === idx && e.hp > 0;
+  const isDown = e.hp <= 0;
+  const statusStr = formatStatuses(e.statuses);
+  const statusClass = idx === 0 ? "enemy-statuses muted" : "enemy-statuses-extra muted";
+  const resText = Object.entries(e.res || {})
+    .map(([k, v]) => `${statName(RES_KEYS[k])} ${fmtNumber(v)}%`)
+    .join(" · ");
+
+  return `<article class="combat-unit-card${isActing ? " unit-acting" : ""}${isTargeted ? " unit-targeted" : ""}${isSelected ? " is-selected" : ""}${isDown ? " unit-down" : ""}" data-enemy-index="${idx}" data-unit-uid="${e.uid}">
+    <header>
+      <strong>${esc(e.name)}</strong>
+      <button class="mini-button" data-select-target="${idx}" ${isDown ? "disabled" : ""}>${isSelected ? "Cible active" : "Cibler"}</button>
+    </header>
+    <p class="hp">PV ${fmtNumber(Math.max(0, Math.ceil(e.hp)))} / ${fmtNumber(e.maxHp)}</p>
+    <div class="bar"><i style="width:${Math.max(0, Math.min(100, e.hp / e.maxHp * 100))}%"></i></div>
+    <p class="muted">Vitesse ${fmtNumber(e.speed)} · Défense ${fmtNumber(e.defense)}</p>
+    <p class="muted"><small>Résistances : ${esc(resText)}</small></p>
+    <p class="${statusClass}">Statuts : ${statusStr ? esc(statusStr) : "Aucun"}</p>
+  </article>`;
+}
+
+function companionAttackCard(a, ally) {
+  if (!a) return "";
+  const cost = a.mana || 0;
+  const hasMana = ally.mana >= cost;
+  return `<article class="attack-card${hasMana ? "" : " locked"}" data-attack-card="${a.id}">
+    <strong>${esc(a.name)}</strong>
+    <small>${a.damage || a.type} · puissance ${a.power || 0} · Précision : ${a.accuracy || 92}% · ${cost} mana</small>
+    ${attackTagsMarkup(a)}
+    <p>${esc(a.desc)}</p>
+    ${hasMana ? "" : `<small class="danger">Mana insuffisant (${cost} requis)</small>`}
+    <button class="mini-button" data-attack="${a.id}" ${hasMana ? "" : "disabled"}>Utiliser</button>
+  </article>`;
 }
 
 export function combatMarkupActive() {
   const c = combat;
-  const e = c.enemy;
   const r = save.run;
-  const equipped = r.equippedAttacks.filter(Boolean);
-  const combatAttacks = equipped.length ? equipped : ["punch"];
-  const enemyStatuses = (e.statuses || [])
-    .map(s => typeof s === "string" ? (STATUS[s] || s) : `${STATUS[s.id] || s.id} (${s.duration} t.)`)
-    .join(", ");
-  const playerStatuses = (r.statuses || [])
-    .map(s => typeof s === "string" ? (STATUS[s] || s) : `${STATUS[s.id] || s.id} (${s.duration} t.)`)
-    .join(", ");
-  const history = classProgressionHistory(r);
-  const lockedAttacks = ATTACKS.filter(a => !r.learned.includes(a.id) && a.classId && !history.includes(a.classId));
-  const lockedSection = lockedAttacks.length
-    ? `<details class="locked-attacks-panel"><summary class="muted">Attaques verrouillées par classe (${lockedAttacks.length})</summary><div class="attack-grid">${lockedAttacks.map(a => lockedAttackCard(a)).join("")}</div></details>`
-    : "";
+  const allies = c.allies || [];
+  const enemies = c.enemies || [];
 
-  return `<div class="panel"><div class="combat-head"><div><h2>${e.name}</h2><p class="hp">PV ${fmtNumber(Math.max(0, e.hp))} / ${fmtNumber(e.maxHp)}</p><div class="bar"><i style="width:${Math.max(0, e.hp / e.maxHp * 100)}%"></i></div><p>Résistances : ${Object.entries(e.res).map(([k, v]) => `${statName(RES_KEYS[k])} ${fmtNumber(v)}%`).join(" · ")}</p><p class="enemy-statuses muted">Statuts : ${enemyStatuses ? esc(enemyStatuses) : "Aucun"}</p></div><div><h3>${esc(r.name)}</h3><p class="hp">PV ${fmtNumber(Math.ceil(r.hp))} / ${fmtNumber(r.maxHp)}</p><p class="mana">Mana ${fmtNumber(Math.ceil(r.mana))} / ${fmtNumber(Math.ceil(totals().maxMana))}</p><p class="muted">Or : <b>${fmtNumber(r.gold || 0)} po</b></p><p>Mode : <b>${c.mode === "auto" ? "Automatique" : "Manuel"}</b> · Tour ${fmtNumber(c.turn)}</p><p class="player-statuses muted">Statuts : ${playerStatuses ? esc(playerStatuses) : "Aucun"}</p></div></div>${c.mode === "manual" ? `<h3>Choisir une attaque</h3><div class="attack-grid">${combatAttacks.map(id => attackCard(ATTACKS.find(a => a.id === id))).join("")}</div>${lockedSection}` : `<div class="notice">L'automatisation choisit une attaque adaptée à vos PV, votre mana et les résistances ennemies.<br><button class="primary-button" data-auto-turn>Résoudre le tour automatique</button></div>`}<div class="battle-log">${c.log.map(x => `<p>${esc(x)}</p>`).join("")}</div></div>`;
+  const queuePreview = (c.turnQueue || [])
+    .slice(c.queueIndex || 0, (c.queueIndex || 0) + 5)
+    .map(entry => {
+      const u = entry.side === "ally" ? allies[entry.index] : enemies[entry.index];
+      return u && u.hp > 0 ? `${u.name} (${Math.round(entry.speed)})` : null;
+    })
+    .filter(Boolean)
+    .join(" → ");
+
+  const activeIdx = c.waitingForAllyIndex;
+  const activeAlly = Number.isInteger(activeIdx) ? allies[activeIdx] : null;
+  let actionsSection = "";
+
+  if (c.isStepping || !activeAlly) {
+    actionsSection = `<div class="notice">Résolution des tours par ordre de vitesse en cours…</div>`;
+  } else if (c.isCoop && ((coopState.role === "host" && activeIdx !== 0) || (coopState.role === "guest" && activeIdx !== 1))) {
+    actionsSection = `<div class="notice">En attente de l'action de <b>${esc(activeAlly.name)}</b>…</div>`;
+  } else if (activeAlly.auto) {
+    actionsSection = `<div class="notice">L'automatisation contrôle <b>${esc(activeAlly.name)}</b>.<br><button class="primary-button" data-auto-turn>Résoudre le tour automatique</button></div>`;
+  } else if (activeAlly.isPlayer || (c.isCoop && coopState.role === "guest" && activeAlly.isGuest)) {
+    const equipped = (r.equippedAttacks || []).filter(Boolean);
+    const combatAttacks = equipped.length ? equipped : ["punch"];
+    const history = classProgressionHistory(r);
+    const lockedAttacks = ATTACKS.filter(a => !r.learned.includes(a.id) && a.classId && !history.includes(a.classId));
+    const lockedSection = lockedAttacks.length
+      ? `<details class="locked-attacks-panel"><summary class="muted">Attaques verrouillées par classe (${lockedAttacks.length})</summary><div class="attack-grid">${lockedAttacks.map(a => lockedAttackCard(a)).join("")}</div></details>`
+      : "";
+    actionsSection = `<h3>Tour de ${esc(activeAlly.name)} — Choisir une attaque</h3><div class="attack-grid">${combatAttacks.map(id => attackCard(ATTACKS.find(a => a.id === id))).join("")}</div>${lockedSection}`;
+  } else {
+    const compAttacks = (activeAlly.attacks || []).filter(Boolean);
+    actionsSection = `<h3>Tour de ${esc(activeAlly.name)} — Choisir une attaque</h3><div class="attack-grid">${compAttacks.map(id => companionAttackCard(ATTACKS.find(a => a.id === id), activeAlly)).join("")}</div>`;
+  }
+
+  return `<div class="panel">
+    <div class="combat-status-bar">
+      <span><strong>${esc(c.zone?.name || "Combat")}</strong> · Tour ${fmtNumber(c.turn)}${c.isCoop ? " · Coop 2v2" : ""}</span>
+      ${queuePreview ? `<span class="muted">Ordre : ${esc(queuePreview)}</span>` : ""}
+    </div>
+    <div class="combat-head">
+      <div class="combat-side">
+        <h3>Ennemis</h3>
+        <div class="combat-units">${enemies.map((e, idx) => enemyCardMarkup(e, idx, c)).join("")}</div>
+      </div>
+      <div class="combat-side">
+        <h3>Alliés</h3>
+        <div class="combat-units">${allies.map((a, idx) => allyCardMarkup(a, idx, c)).join("")}</div>
+      </div>
+    </div>
+    ${actionsSection}
+    <div class="battle-log">${c.log.map(x => `<p>${esc(x)}</p>`).join("")}</div>
+  </div>`;
 }
 
 export function attackCard(a) {
