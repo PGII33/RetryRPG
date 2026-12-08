@@ -98,9 +98,12 @@ export function canChangeClass(id) {
 }
 
 export function canUseClassItem(i) {
-  const target = CLASSES[i?.classUnlock];
-  if (!target || save.run.classId === i.classUnlock) return false;
-  if (!target.hidden) return save.run.classId === "none" && save.legacy.unlockedClasses.includes(i.classUnlock);
+  const targetClassId = i?.classUnlock || i?.classWeapon;
+  const target = CLASSES[targetClassId];
+  if (!target || save.run.classId === targetClassId) return false;
+  if (!target.hidden) {
+    return save.run.classId === "none" && save.legacy.unlockedClasses.includes(targetClassId);
+  }
   return !target.parent || save.run.classId === target.parent;
 }
 

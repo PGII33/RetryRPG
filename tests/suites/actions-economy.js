@@ -1,0 +1,185 @@
+import { expect, test } from "@playwright/test";
+import { getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
+
+export function registerActionsEconomyTests() {
+  test.describe("Actions, Entraînements, Forgeron & Inventaire", () => {
+    test("limits weapon training to warrior classes with a matching owned weapon", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.classId = "mage";
+      });
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Entraînement" }).click();
+      await expect(page.locator("#tab-content")).not.toContainText("S'entraîner : Épées");
+      await expect(page.locator("#tab-content")).not.toContainText("Technique de classe");
+
+      await patchSave(page, save => {
+        save.run.classId = "warrior";
+        save.run.inventory["iron-sword"] = 1;
+      });
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Entraînement" }).click();
+      await expect(page.locator("#tab-content")).toContainText("S'entraîner : Épées");
+    });
+
+    test("shows elemental studies only to a mage and starts combat stats with Coup de poing", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.classId = "warrior";
+      });
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Études" }).click();
+      await expect(page.locator("#tab-content")).not.toContainText("Étude élémentaire : Feu");
+
+      await patchSave(page, save => {
+        save.run.classId = "mage";
+      });
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Études" }).click();
+      await expect(page.locator("#tab-content")).toContainText("Étude élémentaire : Feu");
+      await page.getByRole("button", { name: "Stats combat" }).click();
+      await expect(page.locator("#tab-content")).toContainText("Coup de poing");
+      await expect(page.locator("#tab-content")).toContainText("Attaques apprises");
+      await expect(page.locator("#tab-content")).toContainText("Statistiques détaillées");
+      await expect(page.locator("#tab-content")).not.toContainText("Talents conditionnels");
+    });
+
+    test("lets specialized mages study every element with a linked affinity bonus", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.classId = "fireMage";
+      });
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Études" }).click();
+      await expect(page.locator("#tab-content")).toContainText("Étude élémentaire : Feu");
+      await expect(page.locator("#tab-content")).toContainText("Étude élémentaire : Terre");
+
+      await page.getByRole("button", { name: /Étude élémentaire : Feu/ }).click();
+      const saved = await getSave(page);
+      expect(saved.run.elementMastery.fire.xp).toBe(1);
+    });
+
+    test("blacksmith permanently upgrades equipment by itemId across lives without level cap", async ({ page }) => {
+      await startNewRun(page, { name: "ForgeronTest" });
+
+      await patchSave(page, save => {
+        save.legacy.unlockedJobs.push("blacksmith");
+        save.run.jobId = "blacksmith";
+      });
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Travailler" }).click();
+      await expect(page.locator("#tab-content")).toContainText("Aucun équipement équipé ou dans l'inventaire à améliorer.");
+      await expect(page.locator('[data-action="work:blacksmith:upgrade:none"]')).toBeDisabled();
+
+      await patchSave(page, save => {
+        save.run.stats.strength = 5;
+        save.run.gold = 100;
+        save.run.goldSpent = 0;
+        save.run.inventory["iron-sword"] = 1;
+        save.run.inventory.ore = 2;
+        save.run.inventory.ember = 2;
+        save.run.materials = 2;
+      });
+
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Travailler" }).click();
+      await expect(page.locator('[data-action="work:blacksmith:upgrade:iron-sword"]')).toBeEnabled();
+      await page.locator('[data-action="work:blacksmith:upgrade:iron-sword"]').click();
+
+      let saved = await getSave(page);
+      expect(saved.legacy.itemUpgrades["iron-sword"]).toBe(1);
+      expect(saved.run.equipmentRefinement).toBeUndefined();
+      expect(saved.run.inventory.ore).toBe(1);
+      expect(saved.run.inventory.ember).toBe(2);
+      expect(saved.run.materials).toBe(2);
+      expect(saved.run.gold).toBe(90);
+      expect(saved.run.goldSpent).toBe(10);
+      await expect(page.locator("#event-log")).toContainText("Épée de fer +1");
+      await expect(page.locator("#tab-content")).toContainText("Améliorer : Épée de fer +1");
+
+      await page.locator('[data-action="work:blacksmith:upgrade:iron-sword"]').click();
+      saved = await getSave(page);
+      expect(saved.legacy.itemUpgrades["iron-sword"]).toBe(2);
+      expect(saved.run.inventory.ore).toBeUndefined();
+      expect(saved.run.inventory.ember).toBe(1);
+      expect(saved.run.materials).toBe(2);
+      expect(saved.run.gold).toBe(70);
+      expect(saved.run.goldSpent).toBe(30);
+
+      await page.getByRole("button", { name: "Commerce" }).click();
+      await expect(page.locator("#tab-content")).toContainText("Épée de fer +2");
+      await expect(page.locator("#tab-content")).toContainText("+1.2 Force, +2.4 Précision");
+
+      await page.getByRole("button", { name: "Équipement & Inventaire" }).click();
+      await page.locator('[data-equip="iron-sword"]').click();
+      await expect(page.locator("#tab-content")).toContainText("Épée de fer +2");
+      await expect(page.locator("#tab-content")).toContainText("+1.2 Force, +2.4 Précision");
+      await expect(page.locator("#event-log")).toContainText("Équipement : Épée de fer +2.");
+
+      page.once("dialog", dialog => dialog.accept());
+      await page.getByRole("button", { name: "Terminer sa vie" }).click();
+      await startNewRun(page, { name: "Heritier", jobId: "blacksmith" });
+
+      await patchSave(page, save => {
+        save.run.stats.strength = 5;
+        save.run.inventory["iron-sword"] = 1;
+        save.run.equipment.main = "iron-sword";
+      });
+
+      const inheritedBonuses = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        return state.equippedBonuses();
+      });
+      expect(inheritedBonuses.strength).toBe(1.2);
+      expect(inheritedBonuses.accuracy).toBe(2.4);
+
+      await page.getByRole("button", { name: "Équipement & Inventaire" }).click();
+      await expect(page.locator("#tab-content")).toContainText("Épée de fer +2");
+      await expect(page.locator("#tab-content")).toContainText("+1.2 Force, +2.4 Précision");
+
+      await patchSave(page, save => {
+        save.legacy.itemUpgrades["iron-sword"] = 11;
+        save.run.inventory.ore = 12;
+        save.run.gold = 120;
+      });
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Travailler" }).click();
+      await page.locator('[data-action="work:blacksmith:upgrade:iron-sword"]').click();
+
+      const afterUncapped = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        return {
+          save: JSON.parse(localStorage.getItem("retry-rpg-save-v2")),
+          bonuses: state.equippedBonuses()
+        };
+      });
+      expect(afterUncapped.save.legacy.itemUpgrades["iron-sword"]).toBe(12);
+      expect(afterUncapped.save.run.inventory.ore).toBeUndefined();
+      expect(afterUncapped.save.run.gold).toBe(0);
+      expect(afterUncapped.bonuses.strength).toBe(2.2);
+      expect(afterUncapped.bonuses.accuracy).toBe(4.4);
+      await expect(page.locator("#event-log")).toContainText("Épée de fer +12");
+    });
+
+    test("unequips an equipped item when its last copy is removed or sold", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.inventory["iron-sword"] = 2;
+        save.run.equipment.main = "iron-sword";
+      });
+
+      await page.getByRole("button", { name: "Équipement & Inventaire" }).click();
+
+      await page.locator('[data-sell="iron-sword"]').click();
+      let saved = await getSave(page);
+      expect(saved.run.inventory["iron-sword"]).toBe(1);
+      expect(saved.run.equipment.main).toBe("iron-sword");
+
+      await page.locator('[data-sell="iron-sword"]').click();
+      saved = await getSave(page);
+      expect(saved.run.inventory["iron-sword"]).toBeUndefined();
+      expect(saved.run.equipment.main).toBeUndefined();
+      await expect(page.locator("#tab-content")).not.toContainText("Épée de fer");
+    });
+  });
+}

@@ -39,9 +39,6 @@ export function unlockChecks() {
       notify(`${j.name} débloqué !`);
     }
   });
-  if (save.legacy.primalHeart && !save.legacy.unlockedClasses.includes("primordial")) {
-    save.legacy.unlockedClasses.push("primordial");
-  }
   return before.length !== save.legacy.unlockedClasses.length + save.legacy.unlockedJobs.length;
 }
 
@@ -508,18 +505,17 @@ export function useItem(id) {
   const i = item(id);
   if (!i || !qty(id)) return;
   const r = save.run;
-  if (i.classUnlock) {
-    const target = CLASSES[i.classUnlock];
+  const targetClassId = i.classUnlock || i.classWeapon;
+  if (targetClassId) {
+    const target = CLASSES[targetClassId];
     if (!canUseClassItem(i)) {
-      return notify(`Évolution impossible vers ${target?.name || "cette classe"}.`);
+      return notify(`Cette évolution nécessite la classe ${target?.parent ? CLASSES[target.parent].name : target?.name || "associée"}.`);
     }
     removeItem(id);
-    Object.entries(r.equipment || {}).forEach(([slot, eqId]) => {
-      if (eqId === id) delete r.equipment[slot];
-    });
-    if (i.classUnlock === "primordial") save.legacy.primalHeart = true;
-    if (!save.legacy.unlockedClasses.includes(i.classUnlock)) save.legacy.unlockedClasses.push(i.classUnlock);
-    chooseClass(i.classUnlock, true);
+    if (targetClassId === "primordial") save.legacy.primalHeart = true;
+    unlockChecks();
+    if (!save.legacy.unlockedClasses.includes(targetClassId)) save.legacy.unlockedClasses.push(targetClassId);
+    chooseClass(targetClassId, true);
     renderGame();
     return;
   }

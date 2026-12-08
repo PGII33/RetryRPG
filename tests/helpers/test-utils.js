@@ -1,0 +1,37 @@
+export const SAVE_KEY = "retry-rpg-save-v2";
+
+export async function resetBrowserSave(page) {
+  await page.goto("/index.html");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+}
+
+export async function startNewRun(page, { name = "", classId = null, jobId = null } = {}) {
+  if (name) await page.locator("#name-input").fill(name);
+  if (classId) await page.locator(`input[name="class"][value="${classId}"]`).check();
+  if (jobId) await page.locator(`input[name="job"][value="${jobId}"]`).check();
+  await page.getByRole("button", { name: "Commencer à 16 ans" }).click();
+}
+
+export async function getSave(page) {
+  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
+}
+
+export async function patchSave(page, updater, arg = null, reload = true) {
+  await page.evaluate(
+    ({ key, fnStr, arg }) => {
+      const save = JSON.parse(localStorage.getItem(key));
+      const fn = new Function("save", "arg", `return (${fnStr})(save, arg);`);
+      fn(save, arg);
+      localStorage.setItem(key, JSON.stringify(save));
+    },
+    { key: SAVE_KEY, fnStr: updater.toString(), arg }
+  );
+  if (reload) await page.reload();
+}
+
+export async function disableRandomEvents(page, value = 0.99) {
+  await page.evaluate(v => {
+    Math.random = () => v;
+  }, value);
+}
