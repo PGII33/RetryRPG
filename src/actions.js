@@ -508,8 +508,8 @@ export function useItem(id) {
   const i = item(id);
   if (!i || !qty(id)) return;
   const r = save.run;
-  if (i.classWeapon) {
-    const target = CLASSES[i.classWeapon];
+  if (i.classUnlock) {
+    const target = CLASSES[i.classUnlock];
     if (!canUseClassItem(i)) {
       return notify(`Évolution impossible vers ${target?.name || "cette classe"}.`);
     }
@@ -517,9 +517,9 @@ export function useItem(id) {
     Object.entries(r.equipment || {}).forEach(([slot, eqId]) => {
       if (eqId === id) delete r.equipment[slot];
     });
-    if (i.classWeapon === "primordial") save.legacy.primalHeart = true;
-    if (!save.legacy.unlockedClasses.includes(i.classWeapon)) save.legacy.unlockedClasses.push(i.classWeapon);
-    chooseClass(i.classWeapon, true);
+    if (i.classUnlock === "primordial") save.legacy.primalHeart = true;
+    if (!save.legacy.unlockedClasses.includes(i.classUnlock)) save.legacy.unlockedClasses.push(i.classUnlock);
+    chooseClass(i.classUnlock, true);
     renderGame();
     return;
   }
