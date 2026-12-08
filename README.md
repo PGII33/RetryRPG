@@ -1,6 +1,6 @@
 # Retry RPG
 
-**Retry RPG** est un RPG textuel incrémental et roguelite jouable directement dans un navigateur moderne, sans service externe. Une génération commence à **16 ans** et chaque activité principale fait avancer l'âge d'une année exactement. La progression est sauvegardée automatiquement dans `localStorage` sous la clé `retry-rpg-save-v2`.
+**Retry RPG** est un RPG textuel incrémental et roguelite jouable directement dans un navigateur moderne, sans service externe. Une génération commence à **16 ans** et chaque activité principale fait avancer l'âge d'une année exactement (à l'exception des actions instantanées comme la forge ou les préparations alchimiques à base d'ingrédients). La progression est sauvegardée automatiquement dans `localStorage` sous la clé `retry-rpg-save-v2`.
 
 ---
 
@@ -24,23 +24,23 @@ Les héritages augmentent les statistiques initiales ou accélèrent l'apprentis
 | **Guerrier** | Force | Atteindre **6 Force** |
 | **Mage** | Magie | Atteindre **6 Magie** |
 | **Rôdeur** | Agilité | Atteindre **6 Agilité** |
-| **Fortuneur** | Chance | Effectuer **20 explorations** |
+| **Fortuneur** | Chance | Atteindre **6 Chance** |
 
 ### Classes cachées (évolutions)
-Une classe de base choisie peut évoluer pendant la run vers une classe cachée débloquée. Les classes cachées découvertes sont conservées pour les générations suivantes.
+Une classe de base choisie peut évoluer pendant la run vers une classe cachée débloquée tout en conservant les attaques de sa classe parente. Les classes cachées découvertes sont conservées pour les générations suivantes, et certaines octroient une arme de départ adaptée.
 
 | Classe | Branche | Condition de découverte |
 | :--- | :--- | :--- |
-| **Chevalier** | Guerrier | **20 XP d'épées** |
-| **Lancier** | Guerrier | **20 XP de lances** |
-| **Marteleur** | Guerrier | **20 XP de masses et marteaux** |
-| **Hacheur** | Guerrier | **20 XP de haches** |
-| **Mage de feu** | Mage | **20 XP d'affinité du feu** |
-| **Mage de glace** | Mage | **20 XP d'affinité de la glace** |
-| **Mage de vent** | Mage | **20 XP d'affinité du vent** |
-| **Mage de terre** | Mage | **20 XP d'affinité de la terre** |
-| **Évocateur** | Mage | **20 XP de catalyseurs** |
-| **Arcaniste primordial** | Mage | Obtenir un **Cœur primordial** |
+| **Chevalier** | Guerrier | Guerrier + **20 XP d'épées** |
+| **Lancier** | Guerrier | Guerrier + **20 XP de lances** |
+| **Marteleur** | Guerrier | Guerrier + **20 XP de masses et marteaux** |
+| **Hacheur** | Guerrier | Guerrier + **20 XP de haches** |
+| **Mage de feu** | Mage | Mage + **20 XP d'affinité du feu** |
+| **Mage de glace** | Mage | Mage + **20 XP d'affinité de la glace** |
+| **Mage de vent** | Mage | Mage + **20 XP d'affinité du vent** |
+| **Mage de terre** | Mage | Mage + **20 XP d'affinité de la terre** |
+| **Évocateur** | Mage | Mage + **20 XP de catalyseurs** |
+| **Arcaniste primordial** | Mage | Mage + utiliser un **Cœur primordial** |
 | **Archer** | Rôdeur | Rôdeur + **20 XP d'arcs et arbalètes** |
 | **Voleur** | Rôdeur | Rôdeur + **20 XP de dagues** |
 | **Chasseur de reliques** | Rôdeur | Rôdeur + **5 zones découvertes** et **8 objets trouvés** |
@@ -56,12 +56,12 @@ Les métiers sont accessibles une fois débloqués et ne possèdent pas d'évolu
 | Métier | Statistique | Condition de découverte | Spécificités de travail |
 | :--- | :--- | :--- | :--- |
 | **Sans métier** | Aucune | Toujours disponible | Travail simple à faible rendement |
-| **Fermier** | Constitution | Effectuer **10 travaux** | Production de pain régénérant les PV |
+| **Fermier** | Constitution | Effectuer **10 travaux** | Production de pain régénérant les PV (+20 PV) |
 | **Marchand** | Chance | Gagner **200 or** avec la lignée | Négoce de marchandises et bonus à la revente (+10 %) |
-| **Parieur** | Chance | Atteindre **6 Chance** | Paris risqués à gains et XP multipliés |
+| **Parieur** | Chance | Effectuer **20 explorations** | Petites combines ou paris risqués à gains et XP multipliés |
 | **Érudit** | Savoir | Effectuer **10 études** | Lecture d'archives arcaniques (*Expansion de mana*) |
-| **Forgeron** | Force | Trouver **15 matériaux** | Amélioration permanente par objet d'équipement (+10 % de bonus par niveau, héritée entre les vies, contre matériaux et or) |
-| **Alchimiste** | Savoir | Trouver **15 ingrédients** | Récolte d'ingrédients, remèdes et élixirs avancés |
+| **Forgeron** | Force | Trouver **15 matériaux** | Prospection de matériaux et amélioration permanente et instantanée par objet d'équipement (+10 % de bonus par niveau, héritée entre les vies, contre matériaux et or, sans limite de niveau) |
+| **Alchimiste** | Savoir | Trouver **15 ingrédients** | Récolte d'ingrédients, remèdes (en 1 an contre 25 po ou instantanément contre 1 ingrédient) et élixirs avancés instantanés |
 
 ---
 
@@ -72,11 +72,11 @@ Toutes les activités sont regroupées dans l'onglet principal **Actions**, divi
 * **Études** :
   * *Études générales* (tous) : augmente Savoir et Magie.
   * *Étude sur le mana* (voies magiques) : augmente Magie et Savoir.
-  * *Études élémentaires* (Mage et évolutions) : développe l'affinité choisie (Feu, Glace, Vent, Terre).
+  * *Études élémentaires* (Mage et évolutions) : développe l'affinité choisie (Feu, Glace, Vent, Terre) avec un gain accru pour l'élément de spécialisation.
 * **Entraînement** :
   * *Développement physique* : augmente Force, Agilité et Constitution.
-  * *Techniques de combat par arme* : réservées aux branches correspondantes (Guerrier, Rôdeur, Mage) à condition de posséder une arme du type visé.
-  * *Concentration de mana* : technique magique augmentant durablement la régénération de mana.
+  * *Techniques de combat par arme* : réservées aux branches correspondantes (**Guerrier** pour épées, haches, masses et lances ; **Rôdeur** pour arcs et dagues ; **Mage** pour catalyseurs) à condition de posséder une arme du type visé dans l'inventaire.
+  * *Concentration de mana* (Mage et évolutions) : technique magique augmentant durablement la régénération et l'efficacité du mana.
 * **Travailler** : rapporte de l'or selon le métier et sa maîtrise, et donne accès aux actions spécialisées du métier choisi.
 * **Se reposer** : restaure PV et mana, avec une chance de guérir une maladie active.
 
@@ -86,8 +86,9 @@ Toutes les activités sont regroupées dans l'onglet principal **Actions**, divi
 
 * **20 zones progressives** : de la *Forêt ancienne* (difficulté 1) jusqu'au *Panthéon de l'éternité* (difficulté 15), avec prérequis de statistiques ou d'affinités élémentaires.
 * **Exploration vs Combat** : explorer une zone permet de la découvrir et de récolter des ressources sans lancer d'affrontement ; les combats se lancent directement depuis le menu **Combat**.
-* **Combat au tour par tour** : jouable en mode **Manuel** ou **Automatique**. Un combat compte pour **une seule année** quelle que soit sa durée en tours. Les techniques utilisent du mana (ou de l'or pour *Pluie d'or*) et gagnent en puissance et précision avec la maîtrise associée.
-* **Commerce et équipement** : le stock marchand se renouvelle tous les **5 ans** (4 objets de base + 1 par zone découverte). L'équipement couvre **9 emplacements** soumis à des prérequis statistiques.
+* **Combat au tour par tour** : jouable en mode **Manuel** ou **Automatique**, avec **4 emplacements d'attaques** personnalisables dans *Stats combat* (par glisser-déposer ou sélection). Un combat compte pour **une seule année** quelle que soit sa durée en tours.
+* **Techniques et altérations d'état** : les attaques liées à une arme exigent que celle-ci soit équipée ; les techniques gagnent en puissance (+25 % par rang) et précision (+1 % par rang) avec la maîtrise associée. Les combats gèrent six altérations d'état (*Brûlure*, *Poison*, *Ralentissement*, *Étourdissement*, *Défense réduite* et *Protection*).
+* **Commerce et équipement** : le stock marchand se renouvelle tous les **5 ans** (4 objets de base + 1 par zone découverte). L'équipement couvre **9 emplacements** soumis à des prérequis statistiques, et les améliorations de forge (`+1`, `+2`, …) s'appliquent durablement à l'objet à travers toutes les générations.
 
 ---
 
@@ -95,7 +96,7 @@ Toutes les activités sont regroupées dans l'onglet principal **Actions**, divi
 
 Chaque maîtrise d'arme, affinité élémentaire, classe, métier et technique conserve le **meilleur rang atteint** au cours des vies passées. Chaque niveau historique au-dessus de *Débutant* dans une classe ou un métier ajoute **+0,5 an d'espérance de vie**.
 
-Une mort (vieillissement, maladie ou combat) clôt la génération et archive le personnage dans l'historique. Le bouton **Nouvelle vie** permet d'abandonner volontairement la génération en cours.
+Une mort (vieillissement, maladie ou combat) clôt la génération et archive le personnage dans l'historique. Le bouton **Terminer sa vie** permet de mettre fin volontairement à la génération en cours pour en démarrer une nouvelle.
 
 ---
 
@@ -128,23 +129,34 @@ Le workflow `.github/workflows/pages.yml` exécute les tests sur chaque *pull re
 ## Organisation du code
 
 ```text
-├── index.html              # Point d'entrée HTML et structure des écrans
-├── styles.css              # Feuille de styles globale
-├── app.js                  # Point d'entrée JS, écouteurs d'événements et démarrage
-└── src/
-    ├── game-data.js        # Catalogue statique (classes, métiers, objets, attaques, zones)
-    ├── game-helpers.js     # Utilitaires purs (formatage, recherche d'objets, notifications)
-    ├── status-config.js    # Configuration des altérations d'état en combat
-    ├── storage.js          # Persistance localStorage et gestion d'erreurs
-    ├── state.js            # État global (save, combat, onglets) et normalisation des sauvegardes
-    ├── progression.js      # Calculs de rangs, maîtrises, héritage et disponibilité des attaques
-    ├── formulas.js         # Statistiques totales, espérance de vie et rendement du travail
-    ├── activities.js       # Filtrage des études, entraînements et activités de métier
-    ├── actions.js          # Logique des actions, vieillissement, commerce, inventaire et mort
-    ├── combat.js           # Résolution des tours de combat, IA automatique et récompenses
-    ├── ui.js               # Orchestration du rendu global, onglets Résumé et Héritage
-    ├── ui-shared.js        # Composants HTML réutilisables (cartes d'action, zones, attaques)
-    ├── ui-actions.js       # Rendu des onglets Actions et Classes / métiers
-    ├── ui-inventory.js     # Rendu des onglets Commerce et Équipement & Inventaire
-    └── ui-combat.js        # Rendu des onglets Combat et Stats combat
+├── index.html                  # Point d'entrée HTML et structure des écrans
+├── styles.css                  # Feuille de styles globale
+├── app.js                      # Point d'entrée JS, écouteurs d'événements et démarrage
+├── src/
+│   ├── game-data.js            # Catalogue statique (classes, métiers, objets, attaques, zones)
+│   ├── game-helpers.js         # Utilitaires purs et lecture des améliorations/inventaire
+│   ├── status-config.js        # Configuration des altérations d'état en combat
+│   ├── storage.js              # Persistance localStorage et gestion d'erreurs
+│   ├── state.js                # État global (save, combat, onglets) et normalisation des sauvegardes
+│   ├── progression.js          # Calculs de rangs, maîtrises, héritage et disponibilité des attaques
+│   ├── formulas.js             # Statistiques totales, espérance de vie et rendement du travail
+│   ├── activities.js           # Filtrage des études, entraînements et activités de métier
+│   ├── actions.js              # Logique des actions, vieillissement, commerce, inventaire et mort
+│   ├── combat.js               # Résolution des tours de combat, IA automatique et récompenses
+│   ├── ui.js                   # Orchestration du rendu global, onglets Résumé et Héritage
+│   ├── ui-shared.js            # Composants HTML réutilisables (cartes d'action, zones, attaques)
+│   ├── ui-actions.js           # Rendu des onglets Actions et Classes / métiers
+│   ├── ui-inventory.js         # Rendu des onglets Commerce et Équipement & Inventaire
+│   └── ui-combat.js            # Rendu des onglets Combat et Stats combat
+└── tests/
+    ├── game.spec.js            # Point d'entrée de la suite Playwright
+    ├── helpers/
+    │   └── test-utils.js       # Utilitaires de test (reset, patchSave, startNewRun)
+    └── suites/
+        ├── actions-economy.js  # Tests actions, entraînements, forgeron et inventaire
+        ├── classes-jobs.js     # Tests classes, évolutions, équipements de départ et métiers
+        ├── combat-statuses.js  # Tests combat, emplacements d'attaques et altérations d'état
+        ├── lifecycle-ui.js     # Tests cycle de vie, sauvegarde et rendu UI
+        ├── progression-legacy.js # Tests héritage, progression historique et migration
+        └── unlocks-all.js      # Vérification exhaustive de tous les déblocages
 ```

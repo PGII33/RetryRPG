@@ -25,7 +25,16 @@ Directory structure:
     │   ├── ui-shared.js
     │   └── ui.js
     ├── tests/
-    │   └── game.spec.js
+    │   ├── game.spec.js
+    │   ├── helpers/
+    │   │   └── test-utils.js
+    │   └── suites/
+    │       ├── actions-economy.js
+    │       ├── classes-jobs.js
+    │       ├── combat-statuses.js
+    │       ├── lifecycle-ui.js
+    │       ├── progression-legacy.js
+    │       └── unlocks-all.js
     └── .github/
         └── workflows/
             └── pages.yml
@@ -95,7 +104,7 @@ Les mÃ©tiers sont accessibles une fois dÃ©bloquÃ©s et ne possÃ¨dent pas 
 | **Marchand** | Chance | Gagner **200 or** avec la lignÃ©e | NÃ©goce de marchandises et bonus Ã  la revente (+10 %) |
 | **Parieur** | Chance | Atteindre **6 Chance** | Paris risquÃ©s Ã  gains et XP multipliÃ©s |
 | **Ã‰rudit** | Savoir | Effectuer **10 Ã©tudes** | Lecture d'archives arcaniques (*Expansion de mana*) |
-| **Forgeron** | Force | Trouver **15 matÃ©riaux** | Renforcement de l'Ã©quipement (or ou matÃ©riaux) |
+| **Forgeron** | Force | Trouver **15 matÃ©riaux** | AmÃ©lioration permanente par objet d'Ã©quipement (+10 % de bonus par niveau, hÃ©ritÃ©e entre les vies, contre matÃ©riaux et or) |
 | **Alchimiste** | Savoir | Trouver **15 ingrÃ©dients** | RÃ©colte d'ingrÃ©dients, remÃ¨des et Ã©lixirs avancÃ©s |
 
 ---
@@ -423,7 +432,7 @@ FILE: index.html
   </header>
   <section id="create-screen" class="screen">
     <div class="hero-card"><p class="eyebrow">Nouvelle gÃ©nÃ©ration</p><h2>Chaque vie prÃ©pare la suivante.</h2><p>Les classes, mÃ©tiers et maÃ®trises apprises se transmettent comme des connaissances. Les choix sont lents, mais jamais perdus.</p>
-      <form id="create-form" class="create-form"><label>Nom du personnage<input id="name-input" name="name" maxlength="24" placeholder="Ex. Mira"></label>
+      <form id="create-form" class="create-form"><label>Nom du personnage<input id="name-input" name="name" maxlength="255" placeholder="Ex. Mira">></label>
         <div class="choice-grid"><fieldset><legend>Classe</legend><div id="class-options" class="option-list"></div></fieldset><fieldset><legend>MÃ©tier</legend><div id="job-options" class="option-list"></div></fieldset></div>
         <button class="primary-button" type="submit">Commencer Ã  16 ans</button>
       </form>
@@ -1179,9 +1188,10 @@ FILE: styles.css
 FILE: src/actions.js
 ================================================
 import {
-  CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, ITEMS, ATTACKS, RANDOM_NAMES, ZONES, MASTERY_DOMAINS, GAMBLER_BETS
+  CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, ITEMS, ATTACKS, RANDOM_NAMES, ZONES, MASTERY_DOMAINS,
+  BASE_JOB_XP, BASE_TRAIN_XP, GAMBLER_BETS
 } from "./game-data.js";
-import { notify, statName, fmtBonuses, item, gamblerBetAmount, countAlchemistIngredients, estimatedAlchemistHarvest } from "./game-helpers.js";
+import { notify, statName, fmtBonuses, item, itemName, gamblerBetAmount, countAlchemistIngredients, estimatedAlchemistHarvest } from "./game-helpers.js";
 import {
   save, persist, runState, qty, addItem, removeItem, setSaveRun, setCombat, newRun, combat
 } from "./state.js";
@@ -1195,7 +1205,6 @@ import {
 import { learnAttack, ensureClassAttack, grantStartingEquipment, startingEquipmentForClass } from "./progression.js";
 import { renderGame, renderCreate } from "./ui.js";
 
-export const BASE_JOB_XP = 0.5;
 
 export function log(text) {
   save.run.log.unshift(`${save.run.age} ans : ${text}`);
@@ -1219,9 +1228,6 @@ export function unlockChecks() {
       notify(`${j.name} dÃ©bloquÃ© !`);
     }
   });
-  if (save.legacy.primalHeart && !save.legacy.unlockedClasses.includes("primordial")) {
-    save.legacy.unlockedClasses.push("primordial");
-  }
   return before.length !== save.legacy.unlockedClasses.length + save.legacy.unlockedJobs.length;
 }
 
@@ -1258,8 +1264,8 @@ export function advanceYear() {
   r.hp = Math.min(r.maxHp, r.hp + s.lifeRegen);
   r.mana = Math.min(s.maxMana, r.mana + s.manaRegen);
   if (r.age % 5 === 0) refreshShop();
-  if (Math.random() < Math.max(0.03, 0.14 - s.constitution * 0.006)) contractDisease();
   progressDisease();
+  if (Math.random() < Math.max(0.03, 0.14 - s.constitution * 0.006)) contractDisease();
   const maxAge = lifeExpectancy();
   if (r.age >= maxAge - 3 && Math.random() < 0.08 + (r.age - (maxAge - 3)) * 0.1) {
     die("Le vieillissement probabiliste vous emporte.");
@@ -1439,9 +1445,26 @@ const ACTION_HANDLERS = {
       if (it.kind === "material") r.materials++;
       if (it.kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
     });
-    const names = items.map(it => it.name).join(", ");
+    const names = items.map(it => itemName(it.id)).join(", ");
     const totalVal = items.reduce((sum, it) => sum + it.price, 0);
     return finishJobWork(`Commerce de Marchand : ${names} obtenu(s) (valeur d'achat : ${totalVal} po)`, { luck: 0.2 });
+  },
+
+  "work:blacksmith:gather"(r) {
+    if (!requireJob("blacksmith", "forgerons")) return;
+    const count = Math.max(1, 1 + Math.floor(((totals().luck || 0) + (totals().strength || 0)) / 5));
+    const found = [];
+    for (let i = 0; i < count; i++) {
+      const matId = Math.random() < 0.25 ? "ember" : "ore";
+      addItem(matId);
+      r.itemsFound++;
+      r.materials = (r.materials || 0) + 1;
+      found.push(item(matId).name);
+    }
+    return finishJobWork(
+      `Prospection de Forgeron : ${found.join(", ")} obtenu(s)`,
+      { strength: 0.2 }
+    );
   },
 
   "work:scholar:read"(r) {
@@ -1451,26 +1474,6 @@ const ACTION_HANDLERS = {
     r.mana = Math.min(totals().maxMana, r.mana + 15);
     const mg = gainMastery("techniqueMastery", "manaExpansion", 2);
     return finishJobWork(`Lecture arcanique : -20 or Â· +${mg} XP en Expansion de mana`, { knowledge: 0.25, magic: 0.2 });
-  },
-
-  "work:blacksmith:upgrade:gold"(r) {
-    if (!requireJob("blacksmith", "forgerons")) return;
-    if ((r.gold || 0) < 30) return notify("Vous n'avez pas assez d'or (30 po nÃ©cessaires).");
-    spendGold(30);
-    r.equipmentRefinement = (r.equipmentRefinement || 0) + 1;
-    return finishJobWork(`Forge (or) : Ã‰quipement renforcÃ© au rang +${r.equipmentRefinement} (-30 or)`, { strength: 0.25 });
-  },
-
-  "work:blacksmith:upgrade:materials"(r) {
-    if (!requireJob("blacksmith", "forgerons")) return;
-    let usedMat = null;
-    if (qty("ore") > 0) { removeItem("ore"); usedMat = "Minerai de fer"; }
-    else if (qty("ember") > 0) { removeItem("ember"); usedMat = "Braise Ã©lÃ©mentaire"; }
-    else if ((r.materials || 0) > 0) { r.materials--; usedMat = "MatÃ©riau brut"; }
-    else return notify("Aucun matÃ©riau disponible dans l'inventaire.");
-
-    r.equipmentRefinement = (r.equipmentRefinement || 0) + 1;
-    return finishJobWork(`Forge (matÃ©riaux) : Ã‰quipement renforcÃ© au rang +${r.equipmentRefinement} (-1 ${usedMat})`, { strength: 0.25 });
   },
 
   "work:alchemist:gather"(r) {
@@ -1539,9 +1542,9 @@ export function doAction(id) {
     if (!activity || !availableTraining().includes(activity)) return notify("Cet entraÃ®nement n'est pas accessible.");
     let masteryGain = 0;
     if (type.startsWith("weapon-")) {
-      masteryGain = gainMastery("weaponMastery", type.slice(7), 2);
+      masteryGain = gainMastery("weaponMastery", type.slice(7), BASE_TRAIN_XP);
     } else if (type === "concentration") {
-      masteryGain = gainMastery("techniqueMastery", "concentration", 2);
+      masteryGain = gainMastery("techniqueMastery", "concentration", BASE_TRAIN_XP);
     }
     const gains = Object.fromEntries(Object.entries(activity.gains).filter(([key]) => key !== "concentration"));
     return completeAction(`EntraÃ®nement accompli${masteryGain ? ` : +${masteryGain} XP de compÃ©tence.` : "."}`, gains);
@@ -1574,6 +1577,56 @@ export function doAction(id) {
     return completeAction(`${cfg.label} perdu... Vous perdez ${bet} or.`, { luck: 0.2 });
   }
 
+  if (id.startsWith("work:blacksmith:upgrade:")) {
+    if (!requireJob("blacksmith", "forgerons")) return;
+    const itemId = id.slice("work:blacksmith:upgrade:".length);
+    const it = item(itemId);
+    const ownsItem = qty(itemId) > 0 || Object.values(r.equipment || {}).includes(itemId);
+    if (!it || it.kind !== "equipment" || !ownsItem) {
+      return notify("Ã‰quipement introuvable ou non possÃ©dÃ©.");
+    }
+
+    save.legacy.itemUpgrades ||= {};
+    const lvl = save.legacy.itemUpgrades[itemId] || 0;
+    const matCost = 1 + lvl;
+    const goldCost = 10 * (lvl + 1);
+    const availableMaterials = qty("ore") + qty("ember") + (r.materials || 0);
+    if (availableMaterials < matCost) {
+      return notify(`MatÃ©riaux insuffisants (${matCost} requis).`);
+    }
+    if ((r.gold || 0) < goldCost) {
+      return notify(`Vous n'avez pas assez d'or (${goldCost} po nÃ©cessaires).`);
+    }
+
+    let remaining = matCost;
+    const consumed = {};
+    while (remaining > 0) {
+      if (qty("ore") > 0) {
+        removeItem("ore");
+        consumed["Minerai de fer"] = (consumed["Minerai de fer"] || 0) + 1;
+      } else if (qty("ember") > 0) {
+        removeItem("ember");
+        consumed["Braise Ã©lÃ©mentaire"] = (consumed["Braise Ã©lÃ©mentaire"] || 0) + 1;
+      } else if ((r.materials || 0) > 0) {
+        r.materials--;
+        consumed["MatÃ©riau brut"] = (consumed["MatÃ©riau brut"] || 0) + 1;
+      } else {
+        break;
+      }
+      remaining--;
+    }
+
+    spendGold(goldCost);
+    save.legacy.itemUpgrades[itemId] = lvl + 1;
+    const matSummary = Object.entries(consumed).map(([name, count]) => `${count} ${name}`).join(", ");
+    return finishJobWork(
+    `Forge : ${it.name} amÃ©liorÃ© en ${itemName(itemId)} (-${goldCost} or, -${matSummary})`,
+    { strength: 0.25 },
+    1,
+    false
+  );
+  }
+
   const handler = ACTION_HANDLERS[id];
   if (handler) return handler(r);
 }
@@ -1590,6 +1643,8 @@ export function exploreZone(zoneId) {
     if (r.classId === "relicHunter" && Math.random() < 0.25) {
     addItem("old-gem");
     r.itemsFound++;
+    if (item(found).kind === "material") r.materials = (r.materials || 0) + 1;
+    if (item(found).kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
     log("Instinct du Chasseur de reliques : Gemme ancienne supplÃ©mentaire dÃ©terrÃ©e !");
   }
     r.discoveredZones.push(z.id);
@@ -1605,7 +1660,7 @@ export function exploreZone(zoneId) {
     if (item(reward).kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
   }
   completeAction(
-    reward ? `Exploration de ${z.name} : ${item(reward).name} trouvÃ©.` : `Exploration de ${z.name} : aucune ressource trouvÃ©e.`,
+    reward ? `Exploration de ${z.name} : ${itemName(reward)} trouvÃ©.` : `Exploration de ${z.name} : aucune ressource trouvÃ©e.`,
     { agility: 0.2, luck: 0.15 }
   );
 }
@@ -1616,7 +1671,9 @@ export function buy(id) {
   if (!i || save.run.gold < i.price) return;
   spendGold(i.price);
   addItem(id);
-  log(`Achat : ${i.name} x1.`);
+  if (i.kind === "material") save.run.materials = (save.run.materials || 0) + 1;
+  if (i.kind === "ingredient") save.run.ingredients = (save.run.ingredients || 0) + 1;
+  log(`Achat : ${itemName(id)} x1.`);
   persist();
   renderGame();
 }
@@ -1627,7 +1684,7 @@ export function sell(id) {
   if (!i || !qty(id)) return;
   removeItem(id);
   save.run.gold += i.sell * (save.run.jobId === "merchant" ? 1.1 : 1);
-  log(`Vente : ${i.name} x1.`);
+  log(`Vente : ${itemName(id)} x1.`);
   persist();
   renderGame();
 }
@@ -1637,15 +1694,17 @@ export function useItem(id) {
   const i = item(id);
   if (!i || !qty(id)) return;
   const r = save.run;
-  if (i.classWeapon) {
-    const target = CLASSES[i.classWeapon];
+  const targetClassId = i.classUnlock || i.classWeapon;
+  if (targetClassId) {
+    const target = CLASSES[targetClassId];
     if (!canUseClassItem(i)) {
       return notify(`Cette Ã©volution nÃ©cessite la classe ${target?.parent ? CLASSES[target.parent].name : target?.name || "associÃ©e"}.`);
     }
     removeItem(id);
-    if (i.classWeapon === "primordial") save.legacy.primalHeart = true;
-    if (!save.legacy.unlockedClasses.includes(i.classWeapon)) save.legacy.unlockedClasses.push(i.classWeapon);
-    chooseClass(i.classWeapon, true);
+    if (targetClassId === "primordial") save.legacy.primalHeart = true;
+    unlockChecks();
+    if (!save.legacy.unlockedClasses.includes(targetClassId)) save.legacy.unlockedClasses.push(targetClassId);
+    chooseClass(targetClassId, true);
     renderGame();
     return;
   }
@@ -1672,7 +1731,7 @@ export function equip(id) {
   const old = save.run.equipment[i.slot];
   if (old === id) delete save.run.equipment[i.slot];
   else save.run.equipment[i.slot] = id;
-  log(`${old === id ? "Retrait" : "Ã‰quipement"} : ${i.name}.`);
+  log(`${old === id ? "Retrait" : "Ã‰quipement"} : ${itemName(id)}.`);
   persist();
   renderGame();
 }
@@ -1735,7 +1794,7 @@ export function chooseClass(id, fromItem = false) {
     if (starterId && !alreadyHasIt) {
       const starterItem = grantStartingEquipment(save.run);
       if (starterItem) {
-        log(`Ã‰quipement d'Ã©volution obtenu : ${starterItem.name}.`);
+        log(`Ã‰quipement d'Ã©volution obtenu : ${itemName(starterItem.id)}.`);
       }
     }
   }
@@ -1825,13 +1884,13 @@ export function startLife(e) {
   if (job.stat) r.stats[job.stat]++;
   r.maxStats = { ...r.stats };
   r.mana = 25 + r.stats.magic * 4 + r.stats.knowledge * 2;
-  r.classHistory = r.classId && r.classId !== "none" ? [r.classId] : [];
+  r.classHistory = r.classId && r.classId !== "none" ? classLineage(r.classId) : [];
   ensureClassAttack(r);
   const starterItem = grantStartingEquipment(r);
   setSaveRun(r);
   log("Naissance. Les hÃ©ritages accÃ©lÃ¨rent l'apprentissage de cette gÃ©nÃ©ration.");
   if (starterItem) {
-    log(`Ã‰quipement de dÃ©part obtenu : ${starterItem.name}.`);
+    log(`Ã‰quipement de dÃ©part obtenu : ${itemName(starterItem.id)}.`);
   }
   unlockChecks();
   persist();
@@ -1863,12 +1922,15 @@ export function consumeAlchemistIngredients(count) {
 FILE: src/activities.js
 ================================================
 import {
-  CLASSES, JOBS, ELEMENTS, WEAPONS, ITEMS, CLASS_WEAPON_TRAINING, GAMBLER_BETS
+  CLASSES, JOBS, ELEMENTS, WEAPONS, ITEMS, BASE_TRAIN_XP, CLASS_WEAPON_TRAINING, GAMBLER_BETS
 } from "./game-data.js";
 import { save, qty } from "./state.js";
 import { totals, estimatedWork } from "./formulas.js";
 import { masteryText } from "./progression.js";
-import { countAlchemistIngredients, estimatedAlchemistHarvest, gamblerBetAmount} from "./game-helpers.js";
+import {
+  countAlchemistIngredients, estimatedAlchemistHarvest, gamblerBetAmount,
+  item, itemName, itemBonuses, itemUpgradeLevel, fmtBonuses
+} from "./game-helpers.js";
 
 export function isClassOrSubclassOf(classId, parentClassId) {
   let currentId = classId;
@@ -1959,10 +2021,13 @@ export function canChangeClass(id) {
 }
 
 export function canUseClassItem(i) {
-  const target = CLASSES[i?.classWeapon];
-  if (!target || save.run.classId === i.classWeapon) return false;
-  if (!target.hidden) return save.run.classId === "none" && save.legacy.unlockedClasses.includes(i.classWeapon);
-  return true;
+  const targetClassId = i?.classUnlock || i?.classWeapon;
+  const target = CLASSES[targetClassId];
+  if (!target || save.run.classId === targetClassId) return false;
+  if (!target.hidden) {
+    return save.run.classId === "none" && save.legacy.unlockedClasses.includes(targetClassId);
+  }
+  return !target.parent || save.run.classId === target.parent;
 }
 
 export function hasWeaponInInventory(weapon) {
@@ -1970,7 +2035,7 @@ export function hasWeaponInInventory(weapon) {
 }
 
 export function elementalStudyGain(classId, element) {
-  return 3 + (CLASSES[classId]?.element === element ? 2 : 0);
+  return BASE_TRAIN_XP + (CLASSES[classId]?.element === element ? BASE_TRAIN_XP : 0);
 }
 
 export function availableStudies() {
@@ -2110,27 +2175,57 @@ if (jobId === "gambler") {
     });
   }
 
-  // Forgeron : AmÃ©liorer son Ã©quipement (or ou matÃ©riaux)
+// Forgeron : Recherche de matÃ©riaux + AmÃ©liorer un Ã©quipement instantanÃ©ment
   if (jobId === "blacksmith") {
     const gold = r.gold || 0;
-    const hasMat = qty("ore") > 0 || qty("ember") > 0 || (r.materials || 0) > 0;
-    const ref = r.equipmentRefinement || 0;
+    const totalMat = qty("ore") + qty("ember") + (r.materials || 0);
+    const harvestCount = Math.max(1, 1 + Math.floor(((totals().luck || 0) + (totals().strength || 0)) / 5));
 
     list.push({
-      name: "Renforcer l'Ã©quipement (or)",
-      description: "Forger des renforts durables pour son Ã©quipement (+20% aux bonus d'Ã©quipement, +2 dÃ©fense et +2 dÃ©gÃ¢ts par rang).",
-      action: "work:blacksmith:upgrade:gold",
-      extra: gold >= 30 ? `CoÃ»t : 30 or Â· Rang actuel : +${ref}` : "CoÃ»t : 30 or Â· Or insuffisant",
-      disabled: gold < 30
+      name: "Rechercher des matÃ©riaux",
+      description: "Prospecter les filons et les forges abandonnÃ©es pour rÃ©cupÃ©rer du minerai de fer ou de la braise.",
+      action: "work:blacksmith:gather",
+      extra: `RÃ©colte estimÃ©e : +${harvestCount} matÃ©riau(x) Â· Stock : ${totalMat}`
     });
 
-    list.push({
-      name: "Renforcer l'Ã©quipement (matÃ©riaux)",
-      description: "Utiliser 1 minerai ou braise pour amÃ©liorer sa forge sans dÃ©penser d'or.",
-      action: "work:blacksmith:upgrade:materials",
-      extra: hasMat ? `CoÃ»t : 1 matÃ©riau Â· Rang actuel : +${ref}` : "CoÃ»t : 1 matÃ©riau Â· Aucun matÃ©riau",
-      disabled: !hasMat
-    });
+    const equipmentIds = [...new Set([
+      ...Object.values(r.equipment || {}),
+      ...Object.keys(r.inventory || {}).filter(id => qty(id) > 0)
+    ])].filter(id => item(id)?.kind === "equipment");
+
+    if (!equipmentIds.length) {
+      list.push({
+        name: "Forger un Ã©quipement",
+        description: "Aucun Ã©quipement Ã©quipÃ© ou dans l'inventaire Ã  amÃ©liorer.",
+        action: "work:blacksmith:upgrade:none",
+        extra: "Ã‰quipez ou obtenez un Ã©quipement pour le renforcer Â· InstantanÃ©",
+        instant: true,
+        disabled: true
+      });
+    } else {
+      equipmentIds.forEach(id => {
+        const lvl = itemUpgradeLevel(id);
+        const matCost = 1 + lvl;
+        const goldCost = 10 * (lvl + 1);
+        const canAfford = totalMat >= matCost && gold >= goldCost;
+        const currentBonus = fmtBonuses(itemBonuses(id, lvl));
+        const nextBonus = fmtBonuses(itemBonuses(id, lvl + 1));
+        const missing = [];
+        if (totalMat < matCost) missing.push(`matÃ©riaux insuffisants (${totalMat}/${matCost})`);
+        if (gold < goldCost) missing.push(`or insuffisant (${gold}/${goldCost})`);
+
+        list.push({
+          name: `AmÃ©liorer : ${itemName(id)}`,
+          description: `Bonus actuels : ${currentBonus} â†’ Rang +${lvl + 1} : ${nextBonus}`,
+          action: `work:blacksmith:upgrade:${id}`,
+          instant: true,
+          extra: canAfford
+            ? `CoÃ»t : ${matCost} matÃ©riau(x), ${goldCost} or Â· Rang actuel : +${lvl} Â· InstantanÃ©`
+            : `CoÃ»t : ${matCost} matÃ©riau(x), ${goldCost} or Â· ${missing.join(", ")} Â· InstantanÃ©`,
+          disabled: !canAfford
+        });
+      });
+    }
   }
 
   // Alchimiste : Recherche d'ingrÃ©dients, guÃ©rison et crÃ©ation de potions
@@ -2194,10 +2289,10 @@ if (jobId === "gambler") {
 FILE: src/combat.js
 ================================================
 import {
-  WEAPONS, CLASSES, ATTACKS, STATUS, ZONES, ITEMS
+  WEAPONS, CLASSES, ATTACKS, STATUS, ZONES, ITEMS, BASE_WEAPON_XP, BASE_WIN_XP, BASE_DIFFICULTY_BONUS_XP
 } from "./game-data.js";
 import { ENEMY_STATUS_EFFECTS, PLAYER_STATUS_EFFECTS } from "./status-config.js";
-import { notify, item, esc, fmtNumber, statName } from "./game-helpers.js";
+import { notify, item, itemName, esc, fmtNumber, statName, countPlayerRelics } from "./game-helpers.js";
 import { save, combat, setCombat, persist, runState, addItem } from "./state.js";
 import { totals, inheritedBonuses, inheritedDomainBonuses } from "./formulas.js";
 import { classLineage } from "./activities.js";
@@ -2480,7 +2575,7 @@ export function startCombat(zoneId, force = false) {
       if (item(reward).kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
     }
     const result = reward
-      ? `Exploration de ${z.name} sans combat : ${item(reward).name} x1 trouvÃ©.`
+      ? `Exploration de ${z.name} sans combat : ${itemName(reward)} x1 trouvÃ©.`
       : `Exploration de ${z.name} sans combat : aucune ressource trouvÃ©e.`;
     return completeAction(result, { agility: 0.2, luck: 0.15 });
   }
@@ -2527,24 +2622,6 @@ export function autoTurn() {
   resolveRound(a || ATTACKS[0]);
 }
 
-export function countPlayerRelics(run) {
-  if (!run) return 0;
-  let count = 0;
-  Object.entries(run.inventory || {}).forEach(([id, amount]) => {
-    const it = item(id);
-    if (it && (it.rarity === "Rare" || it.rarity === "Mythique" || it.kind === "valuable")) {
-      count += amount;
-    }
-  });
-  Object.values(run.equipment || {}).forEach(id => {
-    const it = item(id);
-    if (it && (it.rarity === "Rare" || it.rarity === "Mythique" || it.kind === "valuable")) {
-      count += 1;
-    }
-  });
-  return count;
-}
-
 export function resolveRound(a) {
   if (!a || !combat || combat.finished) return;
   const r = save.run;
@@ -2556,7 +2633,7 @@ export function resolveRound(a) {
   const elementLegacy = inheritedDomainBonuses(a.element);
   const tot = totals();
   const stats = attackMasteryStats(r, a);
-  const levelTag = (a.weapon || a.element) ? ` (${stats.levelLabel})` : "";
+  const levelTag = (!a.classId && (a.weapon || a.element)) ? ` (${stats.levelLabel})` : "";
   let line = `Tour ${combat.turn} : ${a.name}${levelTag}.`;
   const cost = Math.max(0, Math.ceil(stats.mana * (1 - (inherited.manaEfficiency || 0) / 100)));
   const check = attackAvailability(r, a, cost);
@@ -2621,7 +2698,7 @@ export function resolveRound(a) {
       e.hp = Math.max(0, e.hp - totalDamage);
       line += ` ${damage} dÃ©gÃ¢ts${critical ? " critiques" : ""}${doubleHit ? ` + ${bonusHitDamage} (double frappe)` : ""} (${resist}% rÃ©sistance appliquÃ©e).`;
       if (a.weapon) {
-        const masteryGain = gainMastery("weaponMastery", a.weapon, 1);
+        const masteryGain = gainMastery("weaponMastery", a.weapon, BASE_WEAPON_XP);
         log(`Attaque avec ${WEAPONS[a.weapon]} : +${masteryGain} XP de compÃ©tence.`);
       }
       if (e.hp > 0 && a.status?.length) {
@@ -2703,8 +2780,9 @@ export function finishCombat(win) {
   r.itemsFound++;
   if (item(reward).kind === "material") r.materials++;
   if (item(reward).kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
-  gained.push(`${item(reward).name} x1`);
-  const classXp = gainClassXp(2);
+  gained.push(`${itemName(reward)} x1`);
+  const baseClassXp = +(BASE_WIN_XP + z.difficulty * BASE_DIFFICULTY_BONUS_XP).toFixed(2);
+  const classXp = gainClassXp(baseClassXp);
   combat.log.unshift(`Victoire dans ${z.name} contre ${e.name}.`);
   combat.log.unshift(`RÃ©compenses rÃ©ellement obtenues : ${gained.join(", ")}${classXp ? ` Â· +${classXp} XP de classe` : ""}.`);
   log(`Combat remportÃ© dans ${z.name} contre ${e.name} : ${gained.join(", ")}${classXp ? ` ; +${classXp} XP de classe` : ""}.`);
@@ -2804,8 +2882,8 @@ export function totals() {
     attackSpeed: 10 + s.agility + (eq.attackSpeed || 0),
     defense: s.constitution * 2 + (eq.defense || 0) + (inherited.defense || 0),
     lifeRegen: Math.floor(s.constitution / 5) + (eq.lifeRegen || 0) + (inherited.lifeRegen || 0),
-    maxMana: 25 + s.magic * 4 + s.knowledge * 2 + (eq.maxMana || 0) + (inherited.maxMana || 0) + (level(r.techniqueMastery?.manaExpansion?.xp || 0) * 10),
-    manaRegen: 2 + Math.floor(s.magic / 5) + (eq.manaRegen || 0) + (level(typeof r.techniqueMastery?.concentration === "object" ? (r.techniqueMastery.concentration.xp || 0) : (r.techniqueMastery?.concentration || 0) * 5) * 0.5) + (inherited.manaRegen || 0),
+    maxMana: 25 + s.magic * 4 + s.knowledge * 2 + (eq.maxMana || 0) + (inherited.maxMana || 0),
+    manaRegen: 2 + Math.floor(s.magic / 5) + (eq.manaRegen || 0) + (inherited.manaRegen || 0),
     magicPower: s.magic * 2 + s.knowledge + (eq.magicPower || 0) + (inherited.magicPower || 0),
     magicResistance: s.magic + s.knowledge / 2 + (eq.magicResistance || 0),
     slashRes: Math.floor(s.constitution / 2) + (eq.slashRes || 0),
@@ -2886,6 +2964,12 @@ export const WEAPONS = { sword: "Ã‰pÃ©es", axe: "Haches", hammer: "Masses e
 export const SLOTS = { main: "Arme principale", off: "Arme secondaire", helmet: "Casque", chest: "Plastron", legs: "JambiÃ¨res", boots: "Bottes", gloves: "Gants", accessory1: "Accessoire 1", accessory2: "Accessoire 2" };
 export const MASTERY_LEVELS = ["DÃ©butant", "Apprenti", "InitiÃ©", "Adepte", "ConfirmÃ©", "Expert", "MaÃ®tre", "LÃ©gende"];
 export const MASTERY_XP = [0, 5, 20, 45, 80, 125, 180, 500];
+export const BASE_XP = 0.5
+export const BASE_JOB_XP = BASE_XP;
+export const BASE_TRAIN_XP = BASE_XP;
+export const BASE_WEAPON_XP = BASE_XP;
+export const BASE_WIN_XP = BASE_XP;
+export const BASE_DIFFICULTY_BONUS_XP = BASE_XP/2;
 
 export const MASTERY_DOMAINS = {
   ...Object.fromEntries(Object.entries(WEAPONS).map(([id, name]) => [id, { label: name, source: "Armes", passive: id === "hammer" ? { bluntRes: 1.2, damage: 1.5 } : id === "bow" ? { accuracy: 1.5, attackSpeed: 1 } : id === "dagger" ? { accuracy: 1, evasion: 1.2 } : id === "catalyst" ? { magicPower: 1.5, manaRegen: .3 } : id === "unarmed" ? { defense: 1, damage: 1 } : { damage: 1.2, accuracy: .5 } }])),
@@ -2922,7 +3006,7 @@ export const CLASSES = {
   archer: { name: "Archer", description: "Ã‰volution du RÃ´deur spÃ©cialisÃ©e dans les arcs.", stat: "agility", parent: "ranger", hidden: true, weapon: "bow", unlock: UNLOCK.weaponEvo("ranger", "bow") },
   rogue: { name: "Voleur", description: "Ã‰volution du RÃ´deur spÃ©cialisÃ©e dans la prÃ©cision et les dagues.", stat: "agility", parent: "ranger", hidden: true, weapon: "dagger", unlock: UNLOCK.weaponEvo("ranger", "dagger") },
   relicHunter: { name: "Chasseur de reliques", description: "Ã‰volution du RÃ´deur dont la puissance croÃ®t avec les trÃ©sors et reliques qu'il transporte.", stat: "agility", parent: "ranger", hidden: true, unlock: s => s.run.classId === "ranger" && (s.run.discoveredZones?.length || 0) >= 5 && (s.run.itemsFound || 0) >= 8 },
-  luckyman: { name: "Fortuneur", description: "Chance Ã©levÃ©e pour des tirages avantageux.", stat: "luck", unlock: UNLOCK.jobCount("explorations", GAME_CONFIG.EXPLORE_UNLOCK) },
+  luckyman: { name: "Fortuneur", description: "Chance Ã©levÃ©e pour des tirages avantageux.", stat: "luck", unlock: UNLOCK.liveStat("luck") },
   richman: { name: "Plein aux as", description: "Ã‰volution du Fortuneur qui convertit sa fortune brute en puissance de frappe.", stat: "luck", parent: "luckyman", hidden: true, unlock: s => s.run.classId === "luckyman" && (s.run.goldSpent || 0) >= GAME_CONFIG.GOLD_SPENT_UNLOCK },
   fateProdigy: { name: "Prodige du destin", description: "ContinuitÃ© du Fortuneur capable de plier les probabilitÃ©s Ã  sa volontÃ©.", stat: "luck", parent: "luckyman", hidden: true, unlock: s => s.run.classId === "luckyman" && (s.run.clearedZones || []).includes("catacombs") }
 };
@@ -2931,7 +3015,7 @@ export const JOBS = {
   none: { name: "Sans mÃ©tier", description: "Travail simple, revenus faibles.", stat: null, unlock: UNLOCK.always, work: 12 },
   farmer: { name: "Fermier", description: "Agriculture : revenus stables et constitution.", stat: "constitution", unlock: UNLOCK.jobCount("workActions"), work: 28 },
   merchant: { name: "Marchand", description: "Commerce : meilleurs revenus et prix de vente.", stat: "luck", unlock: UNLOCK.legacyCount("goldEarned", 200), work: 38 },
-  gambler: { name: "Parieur", description: "Chance : tirages, jeux et opportunitÃ©s.", stat: "luck", unlock: UNLOCK.liveStat("luck"), work: 10 },
+  gambler: { name: "Parieur", description: "Chance : tirages, jeux et opportunitÃ©s.", stat: "luck", unlock: UNLOCK.jobCount("explorations", GAME_CONFIG.EXPLORE_UNLOCK), work: 10 },
   scholar: { name: "Ã‰rudit", description: "Recherche : savoir, mana et progression Ã©lÃ©mentaire.", stat: "knowledge", unlock: UNLOCK.jobCount("studyActions"), work: 18 },
   blacksmith: { name: "Forgeron", description: "Forge : matÃ©riaux, Ã©quipement et maÃ®trise des marteaux.", stat: "strength", unlock: UNLOCK.jobCount("materials", GAME_CONFIG.JOB_RESOURCE_UNLOCK), work: 32 },
   alchemist: { name: "Alchimiste", description: "Savoir, soins et consommables.", stat: "knowledge", unlock: UNLOCK.jobCount("ingredients", GAME_CONFIG.JOB_RESOURCE_UNLOCK), work: 22 }
@@ -2953,7 +3037,6 @@ export const ITEMS = [
   { id: "guardian-mail", name: "Cotte du gardien", kind: "equipment", rarity: "Rare", slot: "chest", price: 120, sell: 65, bonus: { constitution: 2, defense: 7, slashRes: 5 }, req: { strength: 5, constitution: 6 } },
   { id: "traveler-boots", name: "Bottes de voyage", kind: "equipment", rarity: "Inhabituel", slot: "boots", price: 65, sell: 35, bonus: { agility: 1, evasion: 3, windRes: 3 }, req: { agility: 4 } },
   { id: "wisdom-ring", name: "Anneau de sagesse", kind: "equipment", rarity: "Rare", slot: "accessory1", price: 115, sell: 60, bonus: { knowledge: 2, maxMana: 12, magicPower: 3 }, req: { knowledge: 6 } },
-  { id: "primal-heart", name: "CÅ“ur primordial", kind: "special", rarity: "Mythique", price: 0, sell: 250, classUnlock: "primordial", classWeapon: "primordial", bonus: { magic: 3, fireRes: 8, iceRes: 8, windRes: 8, earthRes: 8 }, req: {} },
   { id: "health-potion", name: "Potion de soin", kind: "consumable", rarity: "Commun", price: 28, sell: 10, effect: { hp: 25 }, description: "Restaure 25 PV.", stock: 3 },
   { id: "greater-health-potion", name: "Potion de soin avancÃ©e", kind: "consumable", rarity: "Inhabituel", price: 50, sell: 25, craft_only: true, effect: { hp: 60 }, description: "Restaure 60 PV." },
   { id: "bread", name: "Pain", kind: "consumable", rarity: "Commun", price: 16, sell: 10, craft_only: true, effect: { hp: 20 }, description: "Restaure 20 PV.", stock: 2 },
@@ -2973,7 +3056,7 @@ export const ITEMS = [
   { id: "frost-orb", name: "Orbe cryogÃ¨ne", kind: "equipment", rarity: "Rare", slot: "main", weapon: "catalyst", classWeapon: "iceMage", price: 180, sell: 98, bonus: { magic: 2, magicPower: 5, iceRes: 5 }, req: { magic: 7 }, description: "Un orbe pour le Mage de glace." },
   { id: "rogue-daggers", name: "Dagues jumelles", kind: "equipment", rarity: "Rare", slot: "main", weapon: "dagger", classWeapon: "rogue", price: 145, sell: 78, bonus: { agility: 2, accuracy: 5, crit: 3 }, req: { agility: 6 }, description: "Les lames rapides du Voleur." },
   { id: "ranger-longbow", name: "Arc des lisiÃ¨res", kind: "equipment", rarity: "Rare", slot: "main", weapon: "bow", classWeapon: "ranger", price: 155, sell: 84, bonus: { agility: 2, attackSpeed: 3, accuracy: 5 }, req: { agility: 6 }, description: "Un arc pour le RÃ´deur." },
-  { id: "primordial-core", name: "Lance des origines", kind: "equipment", rarity: "Mythique", slot: "main", weapon: "spear", classWeapon: "primordial", price: 260, sell: 140, bonus: { magic: 3, strength: 2, magicPower: 7, fireRes: 3, iceRes: 3, windRes: 3, earthRes: 3 }, req: { magic: 8 }, description: "Une arme adaptÃ©e Ã  l'Arcaniste primordial." },
+  { id: "primal-heart", name: "CÅ“ur primordial", kind: "special", rarity: "Mythique", price: 0, sell: 250, classUnlock: "primordial", description: "Une relique arcanique permettant Ã  un Mage d'Ã©voluer en Arcaniste primordial." },
   { id: "iron-helm", name: "Heaume de garde", kind: "equipment", rarity: "Commun", slot: "helmet", price: 48, sell: 25, bonus: { constitution: 1, defense: 3 }, req: { constitution: 4 }, description: "ProtÃ¨ge efficacement la tÃªte." },
   { id: "scholar-hood", name: "Capuche de l'Ã©rudit", kind: "equipment", rarity: "Inhabituel", slot: "helmet", price: 70, sell: 38, bonus: { knowledge: 2, magicResistance: 2 }, req: { knowledge: 4 }, description: "Un couvre-chef chargÃ© de notes." },
   { id: "scale-cuirass", name: "Cuirasse d'Ã©cailles", kind: "equipment", rarity: "Inhabituel", slot: "chest", price: 92, sell: 50, bonus: { strength: 1, constitution: 2, defense: 5 }, req: { strength: 5 }, description: "Une armure solide et mobile." },
@@ -3079,7 +3162,7 @@ export const CLASS_WEAPON_TRAINING = { warrior: ["sword", "axe", "hammer", "spea
 FILE: src/game-helpers.js
 ================================================
 import { ELEMENTS, ITEMS, STAT_LABELS, STATS, WEAPONS, GAMBLER_BETS } from "./game-data.js";
-import { qty } from "./state.js";
+import { qty, save } from "./state.js";
 
 export function esc(value) {
   return String(value).replace(/[&<>"']/g, ch => ({
@@ -3111,6 +3194,35 @@ export function item(id) {
   return ITEMS.find(entry => entry.id === id);
 }
 
+/**
+ * Returns the permanent upgrade level stored in legacy for an item ID.
+ */
+export function itemUpgradeLevel(id) {
+  return save.legacy?.itemUpgrades?.[id] || 0;
+}
+
+/**
+ * Formats an item name with its permanent upgrade suffix (e.g. "Ã‰pÃ©e de fer +3").
+ */
+export function itemName(id) {
+  const entry = typeof id === "string" ? item(id) : id;
+  if (!entry) return "";
+  const lvl = itemUpgradeLevel(entry.id);
+  return lvl > 0 ? `${entry.name} +${lvl}` : entry.name;
+}
+
+/**
+ * Computes item stat bonuses scaled by +10% per upgrade level.
+ */
+export function itemBonuses(id, lvl = itemUpgradeLevel(typeof id === "string" ? id : id?.id)) {
+  const entry = typeof id === "string" ? item(id) : id;
+  if (!entry?.bonus) return {};
+  if (lvl <= 0) return { ...entry.bonus };
+  return Object.fromEntries(
+    Object.entries(entry.bonus).map(([k, val]) => [k, +(val * (1 + lvl * 0.1)).toFixed(2)])
+  );
+}
+
 export function notify(text) {
   const toast = document.querySelector("#toast");
   toast.textContent = text;
@@ -3135,15 +3247,32 @@ export function estimatedAlchemistHarvest(stats) {
   return Math.max(1, 1 + Math.floor(((stats.luck || 0) + (stats.knowledge || 0)) / 4));
 }
 
+export function countPlayerRelics(run) {
+  if (!run) return 0;
+  let count = 0;
+  Object.entries(run.inventory || {}).forEach(([id, amount]) => {
+    const it = item(id);
+    if (it && (it.rarity === "Rare" || it.rarity === "Mythique" || it.kind === "valuable")) {
+      count += amount;
+    }
+  });
+  Object.values(run.equipment || {}).forEach(id => {
+    const it = item(id);
+    if (it && (it.rarity === "Rare" || it.rarity === "Mythique" || it.kind === "valuable")) {
+      count += 1;
+    }
+  });
+  return count;
+}
 
 
 ================================================
 FILE: src/progression.js
 ================================================
 import {
-  MASTERY_LEVELS, MASTERY_XP, MASTERY_DOMAINS, WEAPONS, ELEMENTS, CLASSES, ATTACKS, CLASS_STARTING_EQUIPMENT
+  MASTERY_LEVELS, MASTERY_XP, MASTERY_DOMAINS, WEAPONS, ELEMENTS, CLASSES, ATTACKS, CLASS_STARTING_EQUIPMENT, ITEMS
 } from "./game-data.js";
-import { fmtNumber, item } from "./game-helpers.js";
+import { fmtNumber, item, countPlayerRelics } from "./game-helpers.js";
 
 export const DEFAULT_RANK_CURVE = [1, 2, 3, 4, 5, 6, 7];
 
@@ -3248,10 +3377,19 @@ export function learnAttack(run, id) {
 }
 
 export function classProgressionHistory(run) {
-  if (!run) return [];
+if (!run) return [];
   const history = Array.isArray(run.classHistory) ? [...run.classHistory] : [];
-  if (run.classId && run.classId !== "none" && !history.includes(run.classId)) {
-    history.push(run.classId);
+  const seedClasses = [...history, ...(run.classId && run.classId !== "none" ? [run.classId] : [])];
+  for (const classId of seedClasses) {
+    const lineage = [];
+    let current = classId;
+    while (current && current !== "none" && CLASSES[current]) {
+      lineage.unshift(current);
+      current = CLASSES[current].parent;
+    }
+    lineage.forEach(id => {
+      if (!history.includes(id)) history.push(id);
+    });
   }
   return history;
 }
@@ -3337,20 +3475,21 @@ export function grantStartingEquipment(run) {
 }
 
 export function attackMasteryStats(run, attack) {
-  if (!attack) return { masteryLevel: 0, power: 0, accuracy: 0, mana: 0 };
+  if (!attack) return { masteryLevel: 0, levelLabel: MASTERY_LEVELS[0], power: 0, accuracy: 0, mana: 0 };
 
-  const xp = attack.weapon
-    ? (run?.weaponMastery?.[attack.weapon]?.xp || 0)
-    : attack.element
-    ? (run?.elementMastery?.[attack.element]?.xp || 0)
+  const hasSkillMastery = !attack.classId && Boolean(attack.weapon || attack.element);
+  const xp = hasSkillMastery
+    ? (attack.weapon
+      ? (run?.weaponMastery?.[attack.weapon]?.xp || 0)
+      : (run?.elementMastery?.[attack.element]?.xp || 0))
     : 0;
 
-  const masteryLevel = (attack.weapon || attack.element) ? level(xp) : 0;
+  const masteryLevel = hasSkillMastery ? level(xp) : 0;
 
-  // Progression calÃ©e sur les niveaux de maÃ®trise (0 Ã  7)
+  // Progression calÃ©e sur les niveaux de maÃ®trise (0 Ã  7) uniquement pour les techniques (sans classId)
   const power = Math.round((attack.power || 0) * (1 + masteryLevel * 0.25));
   const accuracy = Math.min(100, (attack.accuracy || 0) + masteryLevel);
-  const mana = attack.element
+  const mana = (hasSkillMastery && attack.element)
     ? Math.max(0, (attack.mana || 0) - Math.floor(masteryLevel / 2))
     : (attack.mana || 0);
 
@@ -3363,15 +3502,24 @@ export function attackMasteryStats(run, attack) {
   };
 }
 
+export function effectiveAttackPower(run, attack, statsTotals = null) {
+  const base = attackMasteryStats(run, attack).power;
+  if (!run || !attack) return base;
+  const luck = statsTotals?.luck ?? (run.stats?.luck || 0);
+  const luckBonus = attack.luckScaling ? luck * attack.luckScaling : 0;
+  const relicBonus = attack.relicScaling ? countPlayerRelics(run) * attack.relicScaling : 0;
+  const goldBonus = attack.goldScaling ? Math.min(40, (run.gold || 0) * attack.goldScaling) : 0;
+  return +(base + luckBonus + relicBonus + goldBonus).toFixed(2);
+}
+
 
 ================================================
 FILE: src/state.js
 ================================================
 import {
-  STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, ATTACKS, CLASSES, emptyMastery
+  STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, ATTACKS, CLASSES, ITEMS, emptyMastery
 } from "./game-data.js";
 import { loadSave, saveGame } from "./storage.js";
-import { item } from "./game-helpers.js";
 import { heritageProgress, ensureClassAttack } from "./progression.js";
 
 export function newLegacy() {
@@ -3388,7 +3536,8 @@ export function newLegacy() {
     history: {},
     characters: [],
     discoveries: [],
-    primalHeart: false
+    primalHeart: false,
+    itemUpgrades: {}
   };
 }
 
@@ -3416,7 +3565,6 @@ export function newRun() {
     weaponMastery: emptyMastery(Object.keys(WEAPONS)),
     elementMastery: emptyMastery(Object.keys(ELEMENTS)),
     techniqueMastery: { concentration: { xp: 0 }, manaExpansion: { xp: 0 } },
-    equipmentRefinement: 0,
     discoveredZones: [],
     clearedZones: [],
     goldSpent: 0,
@@ -3455,7 +3603,6 @@ export function normalizeRun(r) {
   }
   r.techniqueMastery.manaExpansion ||= { xp: 0 };
 
-  r.equipmentRefinement ||= 0;
   r.discoveredZones ||= [];
   r.clearedZones ||= [];
   r.goldSpent ||= 0;
@@ -3467,13 +3614,26 @@ export function normalizeRun(r) {
     r.classXPById[r.classId] = r.classXP;
   }
   if (!Array.isArray(r.classHistory)) {
-    const inferred = new Set(Object.keys(r.classXPById).filter(id => id && id !== "none" && CLASSES[id]));
-    (r.learned || []).forEach(attackId => {
-      const atk = ATTACKS.find(a => a.id === attackId);
-      if (atk?.classId && CLASSES[atk.classId]) inferred.add(atk.classId);
-    });
-    if (r.classId && r.classId !== "none" && CLASSES[r.classId]) inferred.add(r.classId);
+  const inferred = new Set(Object.keys(r.classXPById).filter(id => id && id !== "none" && CLASSES[id]));
+  (r.learned || []).forEach(attackId => {
+    const atk = ATTACKS.find(a => a.id === attackId);
+    if (atk?.classId && CLASSES[atk.classId]) inferred.add(atk.classId);
+  });
+  if (r.classId && r.classId !== "none" && CLASSES[r.classId]) inferred.add(r.classId);
     r.classHistory = [...inferred];
+  }
+  if (Array.isArray(r.classHistory)) {
+    const withParents = [];
+    for (const id of [...r.classHistory, ...(r.classId && r.classId !== "none" ? [r.classId] : [])]) {
+      const chain = [];
+      let cur = id;
+      while (cur && cur !== "none" && CLASSES[cur]) {
+        chain.unshift(cur);
+        cur = CLASSES[cur].parent;
+      }
+      chain.forEach(c => { if (!withParents.includes(c)) withParents.push(c); });
+    }
+    r.classHistory = withParents;
   }
 
   r.learned ||= ["punch"];
@@ -3497,6 +3657,7 @@ export function normalizeRun(r) {
 }
 export function normalizeLoadedSave(raw) {
   if (raw.schema !== 3) raw.schema = 3;
+  if (raw.legacy) raw.legacy.itemUpgrades ||= {};
   if (raw.run) normalizeRun(raw.run);
   return raw;
 }
@@ -3595,6 +3756,7 @@ export function ensureSaveShape() {
   save.legacy.classStatBonuses ||= {};
   save.legacy.unlockedClasses ||= ["none"];
   save.legacy.unlockedJobs ||= ["none"];
+  save.legacy.itemUpgrades ||= {};
   normalizeHeritage();
   if (save.run) normalizeRun(save.run);
 }
@@ -3611,23 +3773,25 @@ export function addItem(id, amount = 1) {
 export function removeItem(id, amount = 1) {
   if (!save.run) return;
   save.run.inventory[id] = Math.max(0, qty(id) - amount);
-  if (!save.run.inventory[id]) delete save.run.inventory[id];
+  if (!save.run.inventory[id]) {
+    delete save.run.inventory[id];
+    Object.entries(save.run.equipment || {}).forEach(([slot, eqId]) => {
+      if (eqId === id) delete save.run.equipment[slot];
+    });
+  }
 }
 
 export function equippedBonuses() {
   const out = {};
   if (!save.run?.equipment) return out;
-  const refinement = save.run.equipmentRefinement || 0;
   Object.values(save.run.equipment).forEach(id => {
-    Object.entries(item(id)?.bonus || {}).forEach(([k, v]) => {
-      const val = refinement > 0 ? Math.round(v * (1 + refinement * 0.2) * 10) / 10 : v;
-      out[k] = (out[k] || 0) + val;
+    const lvl = save.legacy?.itemUpgrades?.[id] || 0;
+    const it = ITEMS.find(entry => entry.id === id);
+    Object.entries(it?.bonus || {}).forEach(([k, val]) => {
+      const upgraded = lvl > 0 ? +(val * (1 + lvl * 0.1)).toFixed(2) : val;
+      out[k] = +((out[k] || 0) + upgraded).toFixed(2);
     });
   });
-  if (refinement > 0) {
-    out.defense = (out.defense || 0) + refinement * 2;
-    out.damage = (out.damage || 0) + refinement * 2;
-  }
   return out;
 }
 
@@ -3743,7 +3907,7 @@ export function saveGame(save) {
 FILE: src/ui-actions.js
 ================================================
 import { CLASSES, JOBS, ZONES, MASTERY_XP } from "./game-data.js";
-import { fmtBonuses } from "./game-helpers.js";
+import { fmtBonuses, fmtNumber } from "./game-helpers.js";
 import { save, activeActionTab, runState } from "./state.js";
 import { masteryText, fmtPassiveValues, masteryDomain } from "./formulas.js";
 import {
@@ -3780,7 +3944,7 @@ export function trainingMarkup() {
   ).join("");
   const physical = activities.find(activity => activity.id === "physical");
   const concentration = activities.find(activity => activity.id === "concentration");
-  return `<div class="panel"><h2>EntraÃ®nement</h2><p class="muted">Chaque entraÃ®nement d'arme est rÃ©servÃ© Ã  sa branche de classe et nÃ©cessite de possÃ©der l'arme correspondante. La progression de classe vient des statistiques associÃ©es ou des combats.</p><div class="action-grid">${physical ? renderActionCard(physical, "train:physical") : ""}${weapons}${concentration ? renderActionCard(concentration, "train:concentration", `Niveau ${save.run.techniqueMastery.concentration} Â· hÃ©ritage : ${fmtPassiveValues(masteryDomain("concentration").passive)}`) : ""}</div></div>`;
+  return `<div class="panel"><h2>EntraÃ®nement</h2><p class="muted">Chaque entraÃ®nement d'arme est rÃ©servÃ© Ã  sa branche de classe et nÃ©cessite de possÃ©der l'arme correspondante. La progression de classe vient des statistiques associÃ©es ou des combats.</p><div class="action-grid">${physical ? renderActionCard(physical, "train:physical") : ""}${weapons}${concentration ? renderActionCard(concentration, "train:concentration", `Niveau ${masteryText(save.run.techniqueMastery.concentration)} Â· hÃ©ritage : ${fmtPassiveValues(masteryDomain("concentration").passive)}`) : ""}</div></div>`;
 }
 
 export function actionsMarkup() {
@@ -3790,7 +3954,7 @@ export function actionsMarkup() {
   else if (activeActionTab === "training") content = trainingMarkup();
   else if (activeActionTab === "work") {
     const activities = availableWorkActivities();
-    content = `<div class="panel"><h2>Travailler</h2><p class="muted">Les revenus et les activitÃ©s progressent avec la maÃ®trise du mÃ©tier.</p><div class="action-grid">${activities.map(activity => renderActionCard(activity, activity.action, activity.extra)).join("")}</div></div>`;
+    content = `<div class="panel"><h2>Travailler</h2><p class="muted">Or en poche : <b>${fmtNumber(save.run.gold || 0)} po</b> Â· Les revenus et les activitÃ©s progressent avec la maÃ®trise du mÃ©tier.</p><div class="action-grid">${activities.map(activity => renderActionCard(activity, activity.action, activity.extra)).join("")}</div></div>`;
   } else if (activeActionTab === "rest") {
     content = `<div class="panel"><h2>Se reposer</h2><p class="muted">RÃ©cupÃ¨re les PV et le mana et peut guÃ©rir une maladie.</p><div class="action-grid">${renderActionCard({ name: "Repos rÃ©parateur", description: "RÃ©cupÃ©ration avec une chance de guÃ©rison.", gains: {} }, "rest", "PV +18 Â· mana +12 Â· 1 an")}</div></div>`;
   } else {
@@ -3829,7 +3993,7 @@ import {
 import { esc, fmtNumber, statName } from "./game-helpers.js";
 import { save, combat, equippedBonuses } from "./state.js";
 import { totals, masteryText } from "./formulas.js";
-import { attackAvailability, classProgressionHistory, hasEquippedWeapon, attackMasteryStats } from "./progression.js";
+import { attackAvailability, classProgressionHistory, hasEquippedWeapon, attackMasteryStats, effectiveAttackPower } from "./progression.js";
 import { zoneCard, effectiveAttackCost, attackTagsMarkup, formatAttackDetails } from "./ui-shared.js";
 
 export function combatMarkup() {
@@ -3854,17 +4018,19 @@ export function combatMarkupActive() {
   const lockedSection = lockedAttacks.length
     ? `<details class="locked-attacks-panel"><summary class="muted">Attaques verrouillÃ©es par classe (${lockedAttacks.length})</summary><div class="attack-grid">${lockedAttacks.map(a => lockedAttackCard(a)).join("")}</div></details>`
     : "";
-  return `<div class="panel"><div class="combat-head"><div><h2>${e.name}</h2><p class="hp">PV ${fmtNumber(Math.max(0, e.hp))} / ${fmtNumber(e.maxHp)}</p><div class="bar"><i style="width:${Math.max(0, e.hp / e.maxHp * 100)}%"></i></div><p>RÃ©sistances : ${Object.entries(e.res).map(([k, v]) => `${statName(RES_KEYS[k])} ${fmtNumber(v)}%`).join(" Â· ")}</p><p class="enemy-statuses muted">Statuts : ${enemyStatuses ? esc(enemyStatuses) : "Aucun"}</p></div><div><h3>${esc(r.name)}</h3><p class="hp">PV ${fmtNumber(Math.ceil(r.hp))} / ${fmtNumber(r.maxHp)}</p><p class="mana">Mana ${fmtNumber(Math.ceil(r.mana))} / ${fmtNumber(Math.ceil(totals().maxMana))}</p><p>Mode : <b>${c.mode === "auto" ? "Automatique" : "Manuel"}</b> Â· Tour ${fmtNumber(c.turn)}</p><p class="player-statuses muted">Statuts : ${playerStatuses ? esc(playerStatuses) : "Aucun"}</p></div></div>${c.mode === "manual" ? `<h3>Choisir une attaque</h3><div class="attack-grid">${combatAttacks.map(id => attackCard(ATTACKS.find(a => a.id === id))).join("")}</div>${lockedSection}` : `<div class="notice">L'automatisation choisit une attaque adaptÃ©e Ã  vos PV, votre mana et les rÃ©sistances ennemies.<br><button class="primary-button" data-auto-turn>RÃ©soudre le tour automatique</button></div>`}<div class="battle-log">${c.log.map(x => `<p>${esc(x)}</p>`).join("")}</div></div>`;
+
+  return `<div class="panel"><div class="combat-head"><div><h2>${e.name}</h2><p class="hp">PV ${fmtNumber(Math.max(0, e.hp))} / ${fmtNumber(e.maxHp)}</p><div class="bar"><i style="width:${Math.max(0, e.hp / e.maxHp * 100)}%"></i></div><p>RÃ©sistances : ${Object.entries(e.res).map(([k, v]) => `${statName(RES_KEYS[k])} ${fmtNumber(v)}%`).join(" Â· ")}</p><p class="enemy-statuses muted">Statuts : ${enemyStatuses ? esc(enemyStatuses) : "Aucun"}</p></div><div><h3>${esc(r.name)}</h3><p class="hp">PV ${fmtNumber(Math.ceil(r.hp))} / ${fmtNumber(r.maxHp)}</p><p class="mana">Mana ${fmtNumber(Math.ceil(r.mana))} / ${fmtNumber(Math.ceil(totals().maxMana))}</p><p class="muted">Or : <b>${fmtNumber(r.gold || 0)} po</b></p><p>Mode : <b>${c.mode === "auto" ? "Automatique" : "Manuel"}</b> Â· Tour ${fmtNumber(c.turn)}</p><p class="player-statuses muted">Statuts : ${playerStatuses ? esc(playerStatuses) : "Aucun"}</p></div></div>${c.mode === "manual" ? `<h3>Choisir une attaque</h3><div class="attack-grid">${combatAttacks.map(id => attackCard(ATTACKS.find(a => a.id === id))).join("")}</div>${lockedSection}` : `<div class="notice">L'automatisation choisit une attaque adaptÃ©e Ã  vos PV, votre mana et les rÃ©sistances ennemies.<br><button class="primary-button" data-auto-turn>RÃ©soudre le tour automatique</button></div>`}<div class="battle-log">${c.log.map(x => `<p>${esc(x)}</p>`).join("")}</div></div>`;
 }
 
 export function attackCard(a) {
   if (!a) return '<article class="attack-card locked"><strong>Emplacement vide</strong><p>Aucune technique Ã©quipÃ©e.</p></article>';
   const cost = effectiveAttackCost(a);
   const stats = attackMasteryStats(save.run, a);
-  const levelBadge = (a.weapon || a.element) ? ` Â· ${stats.levelLabel}` : "";
+  const power = effectiveAttackPower(save.run, a, totals());
+  const levelBadge = (!a.classId && (a.weapon || a.element)) ? ` Â· ${stats.levelLabel}` : "";
   const check = attackAvailability(save.run, a, cost);
   const lockNote = !check.available ? `<small class="danger">${esc(check.reasons.join(" Â· "))}</small>` : "";
-  return `<article class="attack-card${check.available ? "" : " locked"}" data-attack-card="${a.id}"><strong>${esc(a.name)}${levelBadge}</strong><small>${a.damage || a.type} Â· puissance ${stats.power} Â· PrÃ©cision : ${stats.accuracy}% Â· ${a.goldCost ? `${a.goldCost} or` : `${cost} mana`}</small>${attackTagsMarkup(a)}<p>${esc(a.desc)}</p>${lockNote}<button class="mini-button" data-attack="${a.id}" ${check.available ? "" : "disabled"}>Utiliser</button></article>`;
+  return `<article class="attack-card${check.available ? "" : " locked"}" data-attack-card="${a.id}"><strong>${esc(a.name)}${levelBadge}</strong><small>${a.damage || a.type} Â· puissance ${power} Â· PrÃ©cision : ${stats.accuracy}% Â· ${a.goldCost ? `${a.goldCost} or` : `${cost} mana`}</small>${attackTagsMarkup(a)}<p>${esc(a.desc)}</p>${lockNote}<button class="mini-button" data-attack="${a.id}" ${check.available ? "" : "disabled"}>Utiliser</button></article>`;
 }
 
 export function lockedAttackCard(a) {
@@ -3909,14 +4075,14 @@ export function statsMarkup() {
 FILE: src/ui-inventory.js
 ================================================
 import { CLASSES, SLOTS } from "./game-data.js";
-import { fmtBonuses, item, statName } from "./game-helpers.js";
+import { fmtBonuses, fmtNumber, item, itemName, itemBonuses, statName } from "./game-helpers.js";
 import { save, qty } from "./state.js";
 import { totals } from "./formulas.js";
 import { canUseClassItem } from "./activities.js";
 
 export function marketMarkup() {
   const r = save.run;
-  return `<div class="panel"><h2>Commerce</h2><p class="muted">Stock actuel Â· renouvellement Ã  ${r.age % 5 === 0 ? "prÃ©sent" : `${5 - r.age % 5} an(s)`}. Les quantitÃ©s sont cumulables.</p><div class="item-grid">${r.shopStock.map(id => marketCard(item(id))).join("")}</div></div>`;
+  return `<div class="panel"><h2>Commerce</h2><p class="muted">Or en poche : <b>${fmtNumber(r.gold || 0)} po</b> Â· Stock actuel Â· renouvellement Ã  ${r.age % 5 === 0 ? "prÃ©sent" : `${5 - r.age % 5} an(s)`}. Les quantitÃ©s sont cumulables.</p><div class="item-grid">${r.shopStock.map(id => marketCard(item(id))).join("")}</div></div>`;
 }
 
 export function marketCard(i) {
@@ -3925,15 +4091,15 @@ export function marketCard(i) {
   const isEquip = i.kind === "equipment";
   const slotName = isEquip ? (SLOTS[i.slot] || i.slot) : "";
   const kindDesc = isEquip ? `Ã‰quipement Â· ${slotName}` : i.kind === "consumable" ? i.description : (i.description || "Objet spÃ©cial");
-  const statsBonus = isEquip && i.bonus ? `<p class="item-stats"><b>${fmtBonuses(i.bonus)}</b></p>` : "";
+  const statsBonus = isEquip && i.bonus ? `<p class="item-stats"><b>${fmtBonuses(itemBonuses(i))}</b></p>` : "";
   const equipDetails = isEquip ? `<small class="muted">Emplacement : ${slotName}</small>` : "";
   const descInfo = isEquip && i.description ? `<p class="muted">${i.description}</p>` : "";
-  return `<article class="item-card"><header><strong>${i.name}</strong><span class="price">${i.price} or</span></header><small class="muted">${i.rarity} Â· ${kindDesc}</small>${equipDetails}${statsBonus}${descInfo}<small class="muted">PossÃ©dÃ© : ${owned} Â· Revente : ${i.sell} or</small><button class="mini-button" data-buy="${i.id}" ${save.run.gold < i.price ? "disabled" : ""}>Acheter</button></article>`;
+  return `<article class="item-card"><header><strong>${itemName(i.id)}</strong><span class="price">${i.price} or</span></header><small class="muted">${i.rarity} Â· ${kindDesc}</small>${equipDetails}${statsBonus}${descInfo}<small class="muted">PossÃ©dÃ© : ${owned} Â· Revente : ${i.sell} or</small><button class="mini-button" data-buy="${i.id}" ${save.run.gold < i.price ? "disabled" : ""}>Acheter</button></article>`;
 }
 
 export function inventoryMarkup() {
   const ids = Object.keys(save.run.inventory);
-  return `<div class="panel"><h2>Inventaire</h2><p class="muted">Ã‰quipements et objets de valeur peuvent Ãªtre possÃ©dÃ©s en plusieurs exemplaires. Les consommables sont utilisÃ©s selon leur quantitÃ©.</p><div class="item-grid">${ids.length ? ids.map(id => inventoryCard(item(id), qty(id))).join("") : '<p class="empty">Inventaire vide.</p>'}</div></div>`;
+  return `<div class="panel"><h2>Inventaire</h2><p class="muted">Or en poche : <b>${fmtNumber(save.run.gold || 0)} po</b> Â· Ã‰quipements et objets de valeur peuvent Ãªtre possÃ©dÃ©s en plusieurs exemplaires. Les consommables sont utilisÃ©s selon leur quantitÃ©.</p><div class="item-grid">${ids.length ? ids.map(id => inventoryCard(item(id), qty(id))).join("") : '<p class="empty">Inventaire vide.</p>'}</div></div>`;
 }
 
 export function inventoryCard(i, count) {
@@ -3942,30 +4108,30 @@ export function inventoryCard(i, count) {
   const req = Object.entries(i.req || {}).filter(([k, v]) => totals()[k] < v).map(([k, v]) => `${statName(k)} ${v}`);
   const isEquip = i.kind === "equipment";
   const slotName = isEquip ? (SLOTS[i.slot] || i.slot) : "";
-  const classAction = i.classWeapon && canUseClassItem(i) ? `<button class="mini-button" data-use="${i.id}">Ã‰voluer vers ${CLASSES[i.classWeapon]?.name || "la classe associÃ©e"}</button>` : "";
-  const kindNames = {
-    consumable: "Consommable",
-    material: "MatÃ©riau",
-    ingredient: "IngrÃ©dient",
-    valuable: "Objet de valeur",
-    special: "SpÃ©cial"
-  };
+  const targetClass = i.classUnlock ? CLASSES[i.classUnlock] : null;
+  const alreadyTargetClass = Boolean(targetClass && save.run.classId === i.classUnlock);
+  const canUseUnlock = i.classUnlock ? canUseClassItem(i) : true;
+  const classAction = targetClass
+    ? alreadyTargetClass
+      ? `<button class="mini-button" disabled title="Vous Ãªtes dÃ©jÃ  ${targetClass.name} actuellement.">DÃ©jÃ  ${targetClass.name} (classe actuelle)</button>`
+      : canUseUnlock
+        ? `<button class="mini-button" data-use="${i.id}">Ã‰voluer vers ${targetClass.name}</button>`
+        : ""
+    : "";
+  const kindNames = { consumable: "Consommable", material: "MatÃ©riau", ingredient: "IngrÃ©dient", valuable: "Objet de valeur", special: "SpÃ©cial" };
   const kindLabel = isEquip ? `Ã‰quipement (${slotName})` : (kindNames[i.kind] || i.kind);
   const statsBonus = i.bonus ? `<p class="item-stats"><b>${fmtBonuses(i.bonus)}</b></p>` : "";
   const desc = i.description ? `<p class="muted">${i.description}</p>` : "";
   const equipDetails = isEquip ? `<small class="muted">Emplacement : ${slotName} Â· PrÃ©requis : ${req.join(", ") || "aucun"}</small>` : "";
-  const actionButtons = isEquip
-    ? `<button class="mini-button" data-equip="${i.id}" ${req.length ? "disabled" : ""}>${equipped ? "DÃ©sÃ©quiper" : "Ã‰quiper"}</button>${classAction}`
-    : classAction || (i.kind === "consumable" || i.classUnlock ? `<button class="mini-button" data-use="${i.id}">Utiliser</button>` : "");
 
-  return `<article class="item-card"><header><strong>${i.name}</strong><span class="tag">x${count}</span></header><small class="muted">${i.rarity} Â· ${kindLabel} Â· ${i.sell} or Ã  la vente</small>${statsBonus}${desc}${equipDetails}${actionButtons}<button class="secondary-button" data-sell="${i.id}">Vendre (${i.sell} or)</button></article>`;
+  return `<article class="item-card"><header><strong>${itemName(i.id)}</strong><span class="tag">x${count}</span></header><small class="muted">${i.rarity} Â· ${kindLabel} Â· ${i.sell} or Ã  la vente</small>${statsBonus}${desc}${equipDetails}${isEquip ? `<button class="mini-button" data-equip="${i.id}" ${req.length ? "disabled" : ""}>${equipped ? "DÃ©sÃ©quiper" : "Ã‰quiper"}</button> ${classAction}` : i.kind === "consumable" || i.classUnlock ? `<button class="mini-button" data-use="${i.id}" ${alreadyTargetClass || !canUseUnlock ? "disabled" : ""}>${alreadyTargetClass ? `DÃ©jÃ  ${targetClass.name}` : canUseUnlock ? "Utiliser" : `PrÃ©requis : ${CLASSES[targetClass?.parent]?.name || "classe requise"}`}</button>` : ""}<button class="secondary-button" data-sell="${i.id}">Vendre (${i.sell} or)</button></article>`;
 }
 
 export function equipmentMarkup() {
   return `<div class="panel"><h2>Ã‰quipement Â· 9 emplacements</h2><p class="muted">Les prÃ©requis sont exclusivement statistiques. Les bonus sont recalculÃ©s immÃ©diatement.</p><div class="item-grid">${Object.entries(SLOTS).map(([slot, name]) => {
     const id = save.run.equipment[slot];
     const i = item(id);
-    return `<article class="item-card"><header><strong>${name}</strong>${i ? '<span class="tag">Ã‰quipÃ©</span>' : ""}</header><small class="muted">Emplacement : ${name}</small><p>${i ? `<b>${i.name}</b><br>${fmtBonuses(i.bonus)}` : "Aucun objet Ã©quipÃ©"}</p>${i ? `<button class="mini-button" data-equip="${i.id}">Retirer</button>` : ""}</article>`;
+    return `<article class="item-card"><header><strong>${name}</strong>${i ? '<span class="tag">Ã‰quipÃ©</span>' : ""}</header><small class="muted">Emplacement : ${name}</small><p>${i ? `<b>${itemName(i.id)}</b><br>${fmtBonuses(itemBonuses(i))}` : "Aucun objet Ã©quipÃ©"}</p>${i ? `<button class="mini-button" data-equip="${i.id}">Retirer</button>` : ""}</article>`;
   }).join("")}</div></div>`;
 }
 
@@ -3980,10 +4146,10 @@ FILE: src/ui-shared.js
 import {
   CLASSES, WEAPONS, ELEMENTS, ZONES, STATUS
 } from "./game-data.js";
-import { esc, fmtBonuses, item, statName } from "./game-helpers.js";
+import { esc, fmtBonuses, itemName, statName } from "./game-helpers.js";
 import { save, runState } from "./state.js";
 import { totals, level, inheritedBonuses } from "./formulas.js";
-import { attackAvailability, attackMasteryStats } from "./progression.js";
+import { attackAvailability, attackMasteryStats, effectiveAttackPower } from "./progression.js";
 
 export function renderActionCard(activity, action, extra = "") {
   const hasAccessibleName = Boolean(activity.element || action.startsWith("train:"));
@@ -4010,7 +4176,7 @@ export function zoneCard(z) {
   const req = z.req ? (z.req.stat ? `${statName(z.req.stat)} ${z.req.value}` : `${ELEMENTS[z.req.element]} niveau ${z.req.value}`) : "aucun";
   const locked = z.req && (z.req.stat ? s[z.req.stat] < z.req.value : level(r.elementMastery[z.req.element]?.xp || 0) < z.req.value);
   const discovered = r.discoveredZones.includes(z.id);
-  const rewards = z.reward.map(id => item(id)?.name || id).join(", ");
+  const rewards = z.reward.map(id => itemName(id) || id).join(", ");
   const details = `DifficultÃ© ${z.difficulty} Â· Ressources : ${rewards} Â· PrÃ©requis : ${req}`;
   const exploreLabel = discovered ? "Explorer" : "Explorer la zone";
   return `<article class="zone-card ${locked ? "locked" : ""}">
@@ -4057,8 +4223,9 @@ export function formatAttackDetails(a) {
   }
 
   const stats = attackMasteryStats(save.run, a);
-  if (a.weapon || a.element) details.push(`Niveau : ${stats.levelLabel}`);
-  if (typeof a.power === "number") details.push(`Puissance : ${stats.power}`);
+  const power = effectiveAttackPower(save.run, a, totals());
+  if (!a.classId && (a.weapon || a.element)) details.push(`Niveau : ${stats.levelLabel}`);
+  if (typeof a.power === "number") details.push(`Puissance : ${power}`);
   if (typeof a.accuracy === "number") details.push(`PrÃ©cision : ${stats.accuracy}%`);
   details.push(a.goldCost ? `CoÃ»t : ${a.goldCost} or` : `CoÃ»t : ${effectiveAttackCost(a)} mana`);
   if (a.weapon) details.push(`Arme : ${WEAPONS[a.weapon] || a.weapon}`);
@@ -4126,7 +4293,11 @@ export function summaryMarkup() {
   const s = totals();
   const equipment = equippedBonuses();
   const journal = r.log.map(entry => `<li>${esc(entry)}</li>`).join("");
-  return `<div class="dashboard"><div class="panel"><p class="eyebrow">Run actuelle</p><h2>${esc(r.name)} <span class="muted">Â· ${r.age} ans</span></h2><p>Classe : <b>${CLASSES[r.classId].name}</b> Â· ${masteryText({ xp: r.classXP })}<br>MÃ©tier : <b>${JOBS[r.jobId].name}</b> Â· ${masteryText({ xp: r.jobXP })}</p><p class="muted">EspÃ©rance de vie : ${fmtNumber(lifeExpectancy())} ans Â· Or dÃ©pensÃ©/perdu : ${fmtNumber(r.goldSpent || 0)} po</p><div class="stat-grid">${STATS.map(([id, name]) => `<div class="stat"><span>${name}</span> <strong>${fmtNumber(s[id])} (${fmtNumber(equipment[id] || 0)})</strong></div>`).join("")}</div><p class="hp">PV ${fmtNumber(r.hp)} / ${fmtNumber(r.maxHp)}</p><div class="bar"><i style="width:${Math.max(0, Math.min(100, r.hp / r.maxHp * 100))}%"></i></div><p class="mana">Mana ${fmtNumber(r.mana)} / ${fmtNumber(s.maxMana)}</p><div class="bar"><i style="width:${Math.max(0, Math.min(100, r.mana / s.maxMana * 100))}%"></i></div></div><div class="panel"><h2>Journal de vie</h2><ul id="summary-event-log">${journal}</ul></div></div>`;
+  const diseases = (r.diseases || []).length
+    ? r.diseases.map(d => `<span class="danger">${esc(d.name)} (${esc(d.severity)})</span>`).join(", ")
+    : "Aucune";
+
+  return `<div class="dashboard"><div class="panel"><p class="eyebrow">Run actuelle</p><h2>${esc(r.name)} <span class="muted">Â· ${r.age} ans</span></h2><p>Classe : <b>${CLASSES[r.classId].name}</b> Â· ${masteryText({ xp: r.classXP })}<br>MÃ©tier : <b>${JOBS[r.jobId].name}</b> Â· ${masteryText({ xp: r.jobXP })}</p><p class="muted">EspÃ©rance de vie : ${fmtNumber(lifeExpectancy())} ans Â· Or en poche : <b>${fmtNumber(r.gold || 0)} po</b> Â· Or dÃ©pensÃ©/perdu : ${fmtNumber(r.goldSpent || 0)} po</p><p>Maladies : <b>${diseases}</b></p><div class="stat-grid">${STATS.map(([id, name]) => `<div class="stat"><span>${name}</span> <strong>${fmtNumber(s[id])} (${fmtNumber(equipment[id] || 0)})</strong></div>`).join("")}</div><p class="hp">PV ${fmtNumber(r.hp)} / ${fmtNumber(r.maxHp)}</p><div class="bar"><i style="width:${Math.max(0, Math.min(100, r.hp / r.maxHp * 100))}%"></i></div><p class="mana">Mana ${fmtNumber(r.mana)} / ${fmtNumber(s.maxMana)}</p><div class="bar"><i style="width:${Math.max(0, Math.min(100, r.mana / s.maxMana * 100))}%"></i></div></div><div class="panel"><h2>Journal de vie</h2><ul id="summary-event-log">${journal}</ul></div></div>`;
 }
 
 export function masteryRows() {
@@ -4199,1319 +4370,1650 @@ export function renderGame() {
 ================================================
 FILE: tests/game.spec.js
 ================================================
-import { expect, test } from "@playwright/test";
+import { test } from "@playwright/test";
+import { resetBrowserSave } from "./helpers/test-utils.js";
+import { registerLifecycleUiTests } from "./suites/lifecycle-ui.js";
+import { registerProgressionLegacyTests } from "./suites/progression-legacy.js";
+import { registerClassesJobsTests } from "./suites/classes-jobs.js";
+import { registerAllUnlocksTests } from "./suites/unlocks-all.js";
+import { registerActionsEconomyTests } from "./suites/actions-economy.js";
+import { registerCombatStatusesTests } from "./suites/combat-statuses.js";
 
 test.beforeEach(async ({ page }) => {
+  await resetBrowserSave(page);
+});
+
+registerLifecycleUiTests();
+registerProgressionLegacyTests();
+registerClassesJobsTests();
+registerAllUnlocksTests();
+registerActionsEconomyTests();
+registerCombatStatusesTests();
+
+
+================================================
+FILE: tests/helpers/test-utils.js
+================================================
+export const SAVE_KEY = "retry-rpg-save-v2";
+
+export async function resetBrowserSave(page) {
   await page.goto("/index.html");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-});
+}
 
-test("loads the creation screen without runtime errors", async ({ page }) => {
-  const pageErrors = [];
-  page.on("pageerror", error => pageErrors.push(error.message));
-
-  await page.reload();
-
-  await expect(page.locator("#create-screen")).toBeVisible();
-  await expect(page.locator("#class-options input")).toHaveCount(5);
-  await expect(page.locator("#job-options input")).toHaveCount(7);
-  expect(pageErrors).toEqual([]);
-});
-
-test("creates a life and persists the selected character", async ({ page }) => {
-  await page.locator("#name-input").fill("Mira");
-  await page.locator('input[name="class"][value="none"]').check();
-  await page.locator('input[name="job"][value="none"]').check();
+export async function startNewRun(page, { name = "", classId = null, jobId = null } = {}) {
+  if (name) await page.locator("#name-input").fill(name);
+  if (classId) await page.locator(`input[name="class"][value="${classId}"]`).check();
+  if (jobId) await page.locator(`input[name="job"][value="${jobId}"]`).check();
   await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-
-  await expect(page.locator("#game-screen")).toBeVisible();
-  await expect(page.locator("#tab-content")).toContainText("Mira");
-
-  const savedRun = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
-  expect(savedRun).toMatchObject({ name: "Mira", age: 16, classId: "none", jobId: "none" });
-});
-
-test("turns Terminer sa vie into a voluntary death", async ({ page }) => {
-  await page.locator("#name-input").fill("Mira");
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  page.once("dialog", dialog => dialog.accept());
-  await page.getByRole("button", { name: "Terminer sa vie" }).click();
-
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")));
-  expect(saved.run).toBeNull();
-  expect(saved.legacy.deaths).toBe(1);
-  expect(saved.legacy.abandoned).toBe(0);
-  expect(saved.legacy.characters[0]).toMatchObject({ name: "Mira", reason: "Personnage tuÃ© volontairement pour commencer une nouvelle vie." });
-});
-
-test("rounds displayed floating-point values to two decimals", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.run.stats.magic = 3.125;
-    save.run.jobXP = 2.345;
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-
-  await expect(page.locator("#tab-content")).toContainText("3.13");
-  await expect(page.locator("#tab-content")).toContainText("2.35 XP");
-  await expect(page.locator("#tab-content")).not.toContainText("3.125");
-});
-
-test("uses a random name when the name is empty and shows the complete summary", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-
-  const savedRun = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
-  expect(savedRun.name).toMatch(/^[A-Za-zÃ€-Ã¿-]+$/);
-  await expect(page.locator("#tab-content")).toContainText("Classe : Sans classe");
-  await expect(page.locator("#tab-content")).toContainText("MÃ©tier : Sans mÃ©tier");
-  await expect(page.locator("#tab-content")).toContainText("PV");
-  await expect(page.locator("#tab-content")).toContainText("Mana");
-  await expect(page.locator("#event-log")).toContainText("Naissance");
-});
-
-test("shows equipment stat contributions separately in the summary", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.run.stats.luck = 3;
-    save.run.equipment.accessory1 = "luck-charm";
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-
-  await expect(page.locator("#tab-content")).toContainText("Chance 5 (2)");
-});
-
-test("only displays inherited domains above beginner with their best character and effect", async ({ page }) => {
-  await page.locator("#name-input").fill("Nora");
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.legacy.heritageDomains.sword.lastLevel = 0;
-    save.legacy.heritageDomains.mage.lastLevel = 1;
-    save.legacy.heritageDomains.mage.lastCharacter = "Mira";
-    save.legacy.heritageDomains.mage.permanent = { lifeExpectancy: 1 };
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-  await page.getByRole("button", { name: "HÃ©ritage" }).click();
-
-  await expect(page.locator("#tab-content")).toContainText("Mage");
-  await expect(page.locator("#tab-content")).toContainText("Meilleur rang atteint : Apprenti Â· par Mira");
-  await expect(page.locator("#tab-content")).toContainText("Effets : +0.5 ans d'espÃ©rance de vie");
-  await expect(page.locator("#tab-content")).not.toContainText("Ã‰pÃ©es");
-});
-
-test("uses previous best levels for growth experience and life expectancy", async ({ page }) => {
-  await page.locator("#name-input").fill("Iris");
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.run.classId = "mage";
-    save.run.jobId = "farmer";
-    save.run.classXP = 0;
-    save.run.jobXP = 0;
-    save.legacy.heritageDomains.warrior.lastLevel = 1;
-    save.legacy.heritageDomains.mage.lastLevel = 2;
-    save.legacy.heritageDomains.farmer.lastLevel = 1;
-    save.legacy.heritageDomains.merchant.lastLevel = 3;
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-  await page.getByRole("button", { name: "Actions" }).click();
-  await page.getByRole("button", { name: "Travailler" }).click();
-  await page.locator('[data-action="work"]').click();
-  const after = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
-
-  expect(after.jobXP).toBe(1);
-  expect(after.classXP).toBe(0);
-  await page.locator('[data-tab="summary"]').click();
-  await expect(page.locator("#tab-content")).toContainText("EspÃ©rance de vie : 33.5 ans");
-  await expect(page.locator("#tab-content")).not.toContainText("Potentiel de classe");
-});
-
-test("uses the historical class level when gaining class experience", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.run.classId = "mage";
-    save.run.classXP = 0;
-    save.run.learned = ["punch", "mana-sphere"];
-    save.run.equippedAttacks = ["punch", "mana-sphere", null, null];
-    save.legacy.heritageDomains.mage.lastLevel = 2;
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-  await page.getByRole("button", { name: "Combat", exact: true }).click();
-  await page.locator('[data-combat-zone]').first().click();
-  await page.locator('[data-attack="mana-sphere"]').click();
-
-  const savedRun = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
-  expect(savedRun.classXP).toBe(1.25);
-});
-
-test("evolves a mage into an unlocked fire mage", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.run.classId = "mage";
-    save.run.elementMastery.fire.xp = 8;
-    save.legacy.unlockedClasses.push("fireMage");
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-  await page.getByRole("button", { name: "Classes / mÃ©tiers" }).click();
-  await page.locator('[data-select-class="fireMage"]').click();
-
-  const savedRun = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
-  expect(savedRun.classId).toBe("fireMage");
-  expect(savedRun.learned).toContain("fire-sphere");
-  expect(savedRun.equippedAttacks).toContain("fire-sphere");
-});
-
-test("keeps wind and earth mages as mage evolutions", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.run.classId = "mage";
-    save.legacy.unlockedClasses.push("mage", "windMage", "earthMage");
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-  await page.getByRole("button", { name: "Classes / mÃ©tiers" }).click();
-  await page.locator('[data-select-class="windMage"]').click();
-  await page.getByRole("button", { name: "Classes / mÃ©tiers" }).click();
-
-  await expect(page.locator('[data-select-class="earthMage"]')).toHaveCount(0);
-});
-
-test("allows a class evolution item to bypass normal class prerequisites", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.run.classId = "knight";
-    save.run.inventory["primordial-core"] = 1;
-    save.legacy.unlockedClasses.push("knight");
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-  await page.getByRole("button", { name: "Inventaire" }).click();
-  await page.getByRole("button", { name: "Ã‰voluer vers Arcaniste primordial" }).click();
-
-  const savedRun = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
-  expect(savedRun.classId).toBe("primordial");
-});
-
-test("initializes mana at maximum and allows stats above twenty", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  const initial = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
-  expect(initial.mana).toBe(25 + initial.stats.magic * 4 + initial.stats.knowledge * 2);
-
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.run.stats.strength = 20;
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-  await page.getByRole("button", { name: "Actions" }).click();
-  await page.getByRole("button", { name: "EntraÃ®nement" }).click();
-  await page.locator('[data-action="train:physical"]').click();
-  const after = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
-  expect(after.stats.strength).toBeGreaterThan(20);
-});
-
-test("shows the life journal in summary instead of inherited passives", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await expect(page.locator("#tab-content")).not.toContainText("Passifs hÃ©ritÃ©s");
-  await expect(page.locator("#tab-content")).toContainText("Journal de vie");
-  await expect(page.locator("#summary-event-log")).toContainText("Naissance");
-});
-
-test("can remove the only equipped punch and still use punch in combat", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.run.equippedAttacks = ["punch", null, null, null];
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-  await page.getByRole("button", { name: "Stats combat" }).click();
-  await page.locator('[data-remove-attack-slot="0"]').click();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run.equippedAttacks.every(value => value === null))).toBe(true);
-
-  await page.getByRole("button", { name: "Combat", exact: true }).click();
-  await page.locator('[data-combat-zone]').first().click();
-  await expect(page.locator('[data-attack="punch"]')).toBeVisible();
-});
-
-test("supports four attack slots with drag and drop removal", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.run.learned = ["punch", "mana-sphere", "fire"];
-    save.run.equippedAttacks = ["punch", null, null, null];
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-  await page.getByRole("button", { name: "Stats combat" }).click();
-  await page.evaluate(() => {
-    const move = (attack, slot) => {
-      const transfer = new DataTransfer();
-      const source = document.querySelector(`[data-drag-attack="${attack}"]`);
-      const target = document.querySelector(`[data-attack-slot="${slot}"]`);
-      source.dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer: transfer }));
-      target.dispatchEvent(new DragEvent("dragover", { bubbles: true, dataTransfer: transfer }));
-      target.dispatchEvent(new DragEvent("drop", { bubbles: true, dataTransfer: transfer }));
-    };
-    move("mana-sphere", 1);
-    move("fire", 2);
-  });
-  const equipped = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run.equippedAttacks);
-
-  expect(equipped).toEqual(["punch", "mana-sphere", "fire", null]);
-  await page.locator('[data-remove-attack-slot="1"]').click();
-  await expect(page.locator('[data-attack-slot="1"]')).toContainText("Emplacement vide");
-});
-
-test("an action advances the age and writes to the life log", async ({ page }) => {
-  await page.locator("#name-input").fill("Nora");
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.getByRole("button", { name: "Actions" }).click();
-  await page.locator('[data-action="study:general"]').click();
-
-  await expect(page.locator("#event-log")).toContainText("Ã‰tude accomplie");
-  const savedRun = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
-  expect(savedRun.age).toBe(17);
-});
-
-test("restores an existing life after a reload", async ({ page }) => {
-  await page.locator("#name-input").fill("Iris");
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.reload();
-
-  await expect(page.locator("#game-screen")).toBeVisible();
-  await expect(page.locator("#tab-content")).toContainText("Iris");
-  await expect(page.locator("#event-log")).toContainText("Naissance");
-});
-
-test("launches combat from the Combat menu instead of exploration", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.getByRole("button", { name: "Combat", exact: true }).click();
-
-  await expect(page.locator('[data-combat-zone]')).toHaveCount(20);
-  await page.locator('[data-combat-zone]').first().click();
-  await expect(page.locator("#tab-content")).toContainText("Choisir une attaque");
-  await expect(page.locator("#tab-content")).toContainText("Coup de poing");
-});
-
-test("limits weapon training to warrior classes with a matching owned weapon", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.run.classId = "mage";
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-  await page.getByRole("button", { name: "Actions" }).click();
-  await page.getByRole("button", { name: "EntraÃ®nement" }).click();
-  await expect(page.locator("#tab-content")).not.toContainText("S'entraÃ®ner : Ã‰pÃ©es");
-  await expect(page.locator("#tab-content")).not.toContainText("Technique de classe");
-
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.run.classId = "warrior";
-    save.run.inventory["iron-sword"] = 1;
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-  await page.getByRole("button", { name: "Actions" }).click();
-  await page.getByRole("button", { name: "EntraÃ®nement" }).click();
-  await expect(page.locator("#tab-content")).toContainText("S'entraÃ®ner : Ã‰pÃ©es");
-});
-
-test("shows elemental studies only to a mage and starts combat stats with Coup de poing", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.run.classId = "warrior";
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-  await page.getByRole("button", { name: "Actions" }).click();
-  await page.getByRole("button", { name: "Ã‰tudes" }).click();
-  await expect(page.locator("#tab-content")).not.toContainText("Ã‰tude Ã©lÃ©mentaire : Feu");
-
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.run.classId = "mage";
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-  await page.getByRole("button", { name: "Actions" }).click();
-  await page.getByRole("button", { name: "Ã‰tudes" }).click();
-  await expect(page.locator("#tab-content")).toContainText("Ã‰tude Ã©lÃ©mentaire : Feu");
-  await page.getByRole("button", { name: "Stats combat" }).click();
-  await expect(page.locator("#tab-content")).toContainText("Coup de poing");
-  await expect(page.locator("#tab-content")).toContainText("Attaques apprises");
-  await expect(page.locator("#tab-content")).toContainText("Statistiques dÃ©taillÃ©es");
-  await expect(page.locator("#tab-content")).not.toContainText("Talents conditionnels");
-});
-
-test("lets specialized mages study every element with a linked affinity bonus", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.run.classId = "fireMage";
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-  await page.getByRole("button", { name: "Actions" }).click();
-  await page.getByRole("button", { name: "Ã‰tudes" }).click();
-  await expect(page.locator("#tab-content")).toContainText("Ã‰tude Ã©lÃ©mentaire : Feu");
-  await expect(page.locator("#tab-content")).toContainText("Ã‰tude Ã©lÃ©mentaire : Terre");
-
-  await page.getByRole("button", { name: /Ã‰tude Ã©lÃ©mentaire : Feu/ }).click();
-  const savedRun = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
-  expect(savedRun.elementMastery.fire.xp).toBe(5);
-});
-
-test("shows unlocked jobs as selectable options during a run", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.legacy.unlockedJobs.push("farmer");
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-  await page.getByRole("button", { name: "Classes / mÃ©tiers" }).click();
-  await expect(page.locator('[data-select-job="farmer"]')).toHaveCount(1);
-  await page.locator('[data-select-job="farmer"]').click();
-
-  const savedRun = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
-  expect(savedRun.jobId).toBe("farmer");
-});
-
-test("includes primary stats and class/job levels in character history", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.legacy.characters = [{
-      name: "Mira",
-      stats: { strength: 7, magic: 4, agility: 5, constitution: 6, knowledge: 3, luck: 2 },
-      classId: "warrior",
-      jobId: "farmer",
-      age: 24,
-      classLevel: "Apprenti (8 XP)",
-      jobLevel: "InitiÃ© (24 XP)"
-    }];
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-  await page.getByRole("button", { name: "HÃ©ritage" }).click();
-  await expect(page.locator("#tab-content")).toContainText("Mira");
-  await expect(page.locator("#tab-content")).toContainText("Force 7");
-  await expect(page.locator("#tab-content")).toContainText("Classe : Guerrier (Apprenti (8 XP))");
-  await expect(page.locator("#tab-content")).toContainText("MÃ©tier : Fermier (InitiÃ© (24 XP))");
-});
-
-test("unlock luckyman after 20 explorations", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.run.stats.strength = 500;
-    save.run.stats.luck = 3;
-    save.legacy.heritageDomains.warrior.lastLevel = 20;
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-
-  // Neutralise l'alÃ©atoire (maladies et vieillissement) pour rendre le test 100 % dÃ©terministe
-  await page.evaluate(() => {
-    Math.random = () => 0.99;
-  });
-
-  let saved = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")));
-  expect(saved.run.explorations).toBe(0);
-
-  await page.getByRole("button", { name: "Combat", exact: true }).click();
-  for (let i = 0; i < 20; i++) {
-    await page.locator('[data-explore-zone]').first().click();
-  }
-
-  saved = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")));
-  expect(saved.run.explorations).toBe(20);
-  expect(saved.legacy.unlockedClasses).toContain("luckyman");
-
-  await page.getByRole("button", { name: "Classes / mÃ©tiers" }).click();
-  await expect(page.locator('[data-select-class="luckyman"]')).toBeVisible();
-});
-
-test("enemy status application assigns status without duplicates and respects chance", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.run.learned = ["punch", "ice"];
-    save.run.equippedAttacks = ["punch", "ice", null, null];
-    save.run.mana = 100;
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-  await page.getByRole("button", { name: "Combat", exact: true }).click();
-  await page.evaluate(() => {
-    Math.random = () => 0.5;
-  });
-  await page.locator("[data-combat-zone]").first().click();
-
-  await page.locator('[data-attack="ice"]').click();
-  await expect(page.locator(".enemy-statuses")).toContainText("Ralentissement");
-  await expect(page.locator(".battle-log")).toContainText("Effet appliquÃ© : Ralentissement (2 tours)");
-
-  const afterFirst = await page.evaluate(async () => {
-    const state = await import("/src/state.js");
-    return state.combat.enemy.statuses.map(s => ({ ...s }));
-  });
-  expect(afterFirst).toEqual([{ id: "slow", duration: 1 }]);
-
-  // Reapplying slow refreshes duration instead of stacking duplicate entries
-  await page.locator('[data-attack="ice"]').click();
-  await expect(page.locator(".battle-log")).toContainText("Effet prolongÃ© : Ralentissement (2 tours)");
-
-  const chanceCheck = await page.evaluate(async () => {
-    const state = await import("/src/state.js");
-    const combatMod = await import("/src/combat.js");
-    const e = state.combat.enemy;
-    const beforeLen = e.statuses.length;
-
-    Math.random = () => 0.9;
-    combatMod.applyEnemyStatuses(e, [{ id: "burn", chance: 0.25 }]);
-    const afterMiss = e.statuses.map(s => ({ ...s }));
-
-    Math.random = () => 0.1;
-    combatMod.applyEnemyStatuses(e, ["burn", "burn"]);
-    const afterHit = e.statuses.map(s => ({ ...s }));
-
-    return { beforeLen, afterMiss, afterHit };
-  });
-  expect(chanceCheck.afterMiss.length).toBe(chanceCheck.beforeLen);
-  expect(chanceCheck.afterHit.filter(s => s.id === "burn")).toHaveLength(1);
-});
-
-test("enemy damage-over-time statuses burn and poison deal expected HP damage", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.getByRole("button", { name: "Combat", exact: true }).click();
-  await page.locator("[data-combat-zone]").first().click();
-
-  const result = await page.evaluate(async () => {
-    Math.random = () => 0.5;
-    const state = await import("/src/state.js");
-    const combatMod = await import("/src/combat.js");
-    const r = state.save.run;
-    r.hp = 500;
-    r.maxHp = 500;
-    r.mana = 100;
-
-    const e = state.combat.enemy;
-    e.maxHp = 60;
-    e.hp = 60;
-
-    combatMod.applyEnemyStatuses(e, ["burn"]);
-    combatMod.resolveRound({ id: "heal", name: "Soin", type: "heal", power: 0, accuracy: 100, mana: 0 });
-    // Heal deals 0 direct dmg -> burn deals round(60 * 0.08) = 5 -> hp 55
-    const hpAfterBurn = e.hp;
-    const burnLog = state.combat.log.find(l => l.includes("BrÃ»lure)"));
-
-    e.statuses = [];
-    e.hp = 60;
-    combatMod.applyEnemyStatuses(e, ["poison"]);
-    combatMod.resolveRound({ id: "heal", name: "Soin", type: "heal", power: 0, accuracy: 100, mana: 0 });
-    // Heal deals 0 direct dmg -> poison deals round(60 * 0.06) = 4 -> hp 56
-    const hpAfterPoison = e.hp;
-    const poisonLog = state.combat.log.find(l => l.includes("Poison)"));
-
-    return { hpAfterBurn, burnLog, hpAfterPoison, poisonLog };
-  });
-
-  expect(result.hpAfterBurn).toBe(55);
-  expect(result.burnLog).toContain("subit 5 dÃ©gÃ¢ts (BrÃ»lure)");
-  expect(result.hpAfterPoison).toBe(56);
-  expect(result.poisonLog).toContain("subit 4 dÃ©gÃ¢ts (Poison)");
-});
-
-test("enemy status duration decreases each round and removes the status on expiration", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.getByRole("button", { name: "Combat", exact: true }).click();
-  await page.locator("[data-combat-zone]").first().click();
-
-  const rounds = await page.evaluate(async () => {
-    Math.random = () => 0.5;
-    const state = await import("/src/state.js");
-    const combatMod = await import("/src/combat.js");
-    const r = state.save.run;
-    r.hp = 500;
-    r.maxHp = 500;
-    r.mana = 100;
-
-    const e = state.combat.enemy;
-    e.maxHp = 60;
-    e.hp = 60;
-    combatMod.applyEnemyStatuses(e, ["burn"]); // default duration 3
-
-    const snapshots = [];
-    const healAction = { id: "heal", name: "Soin", type: "heal", power: 0, accuracy: 100, mana: 0 };
-    for (let i = 0; i < 3; i++) {
-      combatMod.resolveRound(healAction);
-      snapshots.push({
-        hp: e.hp,
-        statuses: e.statuses.map(s => ({ ...s })),
-        topLogs: state.combat.log.slice(0, 4)
-      });
-    }
-    return snapshots;
-  });
-
-  expect(rounds[0].hp).toBe(55);
-  expect(rounds[0].statuses).toEqual([{ id: "burn", duration: 2 }]);
-  expect(rounds[1].hp).toBe(50);
-  expect(rounds[1].statuses).toEqual([{ id: "burn", duration: 1 }]);
-  expect(rounds[2].hp).toBe(45);
-  expect(rounds[2].statuses).toEqual([]);
-  expect(rounds[2].topLogs.some(l => l.includes("Effet expirÃ©") && l.includes("BrÃ»lure"))).toBe(true);
-});
-
-test("stun prevents enemy action for its duration then allows enemy to act again", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.getByRole("button", { name: "Combat", exact: true }).click();
-  await page.locator("[data-combat-zone]").first().click();
-
-  const res = await page.evaluate(async () => {
-    Math.random = () => 0.5;
-    const state = await import("/src/state.js");
-    const combatMod = await import("/src/combat.js");
-    const r = state.save.run;
-    r.hp = 100;
-    r.maxHp = 100;
-    r.mana = 100;
-
-    const e = state.combat.enemy;
-    e.maxHp = 100;
-    e.hp = 100;
-
-    // Round 1: apply stun (duration 1)
-    combatMod.resolveRound({ id: "stun-hit", name: "Coup Ã©tourdissant", type: "physical", damage: "blunt", power: 1, accuracy: 100, mana: 0, status: ["stun"] });
-    const hpAfterStunRound = r.hp;
-    const stunStatusesAfterR1 = e.statuses.map(s => ({ ...s }));
-    const stunLog = state.combat.log.find(l => l.includes("Ã©tourdi"));
-
-    // Round 2: stun expired, enemy attacks normally
-    combatMod.resolveRound({ id: "heal", name: "Soin", type: "heal", power: 0, accuracy: 100, mana: 0 });
-    const hpAfterNormalRound = r.hp;
-    const attackLog = state.combat.log[0];
-
-    return { hpAfterStunRound, stunStatusesAfterR1, stunLog, hpAfterNormalRound, attackLog };
-  });
-
-  expect(res.hpAfterStunRound).toBe(100);
-  expect(res.stunStatusesAfterR1).toEqual([]);
-  expect(res.stunLog).toContain("est Ã©tourdi et ne peut pas agir ce tour");
-  expect(res.hpAfterNormalRound).toBeLessThan(100);
-  expect(res.attackLog).toContain("inflige");
-});
-
-test("expired statuses no longer deal damage, slow enemy attacks, or boost player damage", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.getByRole("button", { name: "Combat", exact: true }).click();
-  await page.locator("[data-combat-zone]").first().click();
-
-  const res = await page.evaluate(async () => {
-    Math.random = () => 0.5;
-    const state = await import("/src/state.js");
-    const combatMod = await import("/src/combat.js");
-    const r = state.save.run;
-    r.stats.strength = 10;
-    r.stats.constitution = 3;
-    r.hp = 500;
-    r.maxHp = 500;
-
-    const e = state.combat.enemy;
-    e.maxHp = 200;
-    e.hp = 200;
-    e.res.blunt = 0;
-
-    const punch = { id: "punch", name: "Coup de poing", type: "physical", damage: "blunt", power: 5, accuracy: 100, mana: 0 };
-    const heal = { id: "heal", name: "Soin", type: "heal", power: 0, accuracy: 100, mana: 0 };
-
-    // Apply burn (duration 1), slow (duration 1), and defenseDown (duration 1)
-    combatMod.applyEnemyStatuses(e, [
-      { id: "burn", duration: 1 },
-      { id: "slow", duration: 1 }
-    ]);
-    // defenseDown applied via attack: should NOT expire before boosting 1 player attack
-    combatMod.resolveRound({ ...punch, status: [{ id: "defenseDown", duration: 1 }] });
-    const burnExpiredAfterR1 = !e.statuses.some(s => s.id === "burn");
-    const slowExpiredAfterR1 = !e.statuses.some(s => s.id === "slow");
-    const defDownActiveAfterR1 = e.statuses.find(s => s.id === "defenseDown");
-    const slowedEnemyDmg = 500 - r.hp;
-
-    // Round 2: defenseDown boosts punch; burn & slow are expired so no burn dmg and full enemy dmg
-    const enemyHpBeforeR2 = e.hp;
-    r.hp = 500;
-    combatMod.resolveRound(punch);
-    const boostedPlayerDmg = enemyHpBeforeR2 - e.hp; // no burn dmg occurred
-    const normalEnemyDmg = 500 - r.hp;
-    const defDownExpiredAfterR2 = !e.statuses.some(s => s.id === "defenseDown");
-
-    // Round 3: defenseDown is expired, punch deals normal unboosted damage
-    const enemyHpBeforeR3 = e.hp;
-    combatMod.resolveRound(punch);
-    const normalPlayerDmg = enemyHpBeforeR3 - e.hp;
-
-    // Also verify no burn damage on Round 4 with heal
-    const enemyHpBeforeR4 = e.hp;
-    combatMod.resolveRound(heal);
-    const enemyHpAfterHealR4 = e.hp;
-
-    return {
-      burnExpiredAfterR1,
-      slowExpiredAfterR1,
-      defDownActiveAfterR1,
-      slowedEnemyDmg,
-      normalEnemyDmg,
-      boostedPlayerDmg,
-      normalPlayerDmg,
-      defDownExpiredAfterR2,
-      enemyHpBeforeR4,
-      enemyHpAfterHealR4
-    };
-  });
-
-  expect(res.burnExpiredAfterR1).toBe(true);
-  expect(res.slowExpiredAfterR1).toBe(true);
-  expect(res.defDownActiveAfterR1).toEqual({ id: "defenseDown", duration: 1 });
-  expect(res.slowedEnemyDmg).toBeLessThan(res.normalEnemyDmg);
-  expect(res.boostedPlayerDmg).toBeGreaterThan(res.normalPlayerDmg);
-  expect(res.defDownExpiredAfterR2).toBe(true);
-  expect(res.enemyHpAfterHealR4).toBe(res.enemyHpBeforeR4);
-});
-
-test("enemy death from status damage terminates combat once without enemy acting", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.getByRole("button", { name: "Combat", exact: true }).click();
-  await page.locator("[data-combat-zone]").first().click();
-
-  const res = await page.evaluate(async () => {
-    Math.random = () => 0.5;
-    const state = await import("/src/state.js");
-    const combatMod = await import("/src/combat.js");
-    const r = state.save.run;
-    r.hp = 80;
-    r.maxHp = 100;
-    const startAge = r.age;
-    const startItemsFound = r.itemsFound;
-
-    const combatRef = state.combat;
-    const e = combatRef.enemy;
-    e.maxHp = 60;
-    e.hp = 4; // burn deals 5 dmg -> lethal
-    combatMod.applyEnemyStatuses(e, ["burn"]);
-
-    combatMod.resolveRound({ id: "heal", name: "Soin", type: "heal", power: 0, accuracy: 100, mana: 0 });
-    // Attempt a duplicate finishCombat call to ensure victory/rewards cannot fire twice
-    combatMod.finishCombat(true);
-
-    return {
-      combatAfter: state.combat,
-      combatFinished: combatRef.finished,
-      enemyHp: e.hp,
-      enemyStatusesAfter: e.statuses,
-      playerHp: r.hp,
-      ageDelta: r.age - startAge,
-      itemsFoundDelta: r.itemsFound - startItemsFound,
-      combatLog: combatRef.log,
-      runLog: r.log
-    };
-  });
-
-  expect(res.combatAfter).toBeNull();
-  expect(res.combatFinished).toBe(true);
-  expect(res.enemyHp).toBe(0);
-  expect(res.enemyStatusesAfter).toEqual([]);
-  // Player healed +16 (80 -> 96) and did NOT take enemy damage (would have been < 96)
-  expect(res.playerHp).toBeGreaterThanOrEqual(96);
-  expect(res.ageDelta).toBe(1);
-  expect(res.itemsFoundDelta).toBe(1);
-  expect(res.combatLog.some(l => l.includes("succombe Ã  ses effets de statut"))).toBe(true);
-  expect(res.combatLog.filter(l => l.includes("Victoire dans"))).toHaveLength(1);
-  expect(res.combatLog.some(l => l.includes("inflige"))).toBe(false);
-});
-
-test("multiple enemy statuses process together without interfering", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.getByRole("button", { name: "Combat", exact: true }).click();
-  await page.locator("[data-combat-zone]").first().click();
-
-  const res = await page.evaluate(async () => {
-    Math.random = () => 0.5;
-    const state = await import("/src/state.js");
-    const combatMod = await import("/src/combat.js");
-    const r = state.save.run;
-    r.hp = 200;
-    r.maxHp = 200;
-
-    const e = state.combat.enemy;
-    e.maxHp = 60;
-    e.hp = 60;
-    combatMod.applyEnemyStatuses(e, ["burn", "poison", "stun"]);
-
-    const heal = { id: "heal", name: "Soin", type: "heal", power: 0, accuracy: 100, mana: 0 };
-    combatMod.resolveRound(heal);
-    const afterR1 = {
-      enemyHp: e.hp,
-      playerHp: r.hp,
-      statuses: e.statuses.map(s => ({ ...s }))
-    };
-
-    combatMod.resolveRound(heal);
-    const afterR2 = {
-      enemyHp: e.hp,
-      playerHp: r.hp,
-      statuses: e.statuses.map(s => ({ ...s }))
-    };
-
-    return { afterR1, afterR2 };
-  });
-
-  // Round 1: burn (5) + poison (4) = 9 dmg -> 51 HP; stun prevents enemy attack -> player HP 200; stun expires
-  expect(res.afterR1.enemyHp).toBe(51);
-  expect(res.afterR1.playerHp).toBe(200);
-  expect(res.afterR1.statuses).toEqual([
-    { id: "burn", duration: 2 },
-    { id: "poison", duration: 3 }
-  ]);
-
-  // Round 2: burn (5) + poison (4) = 9 dmg -> 42 HP; enemy attacks now that stun expired
-  expect(res.afterR2.enemyHp).toBe(42);
-  expect(res.afterR2.playerHp).toBeLessThan(200);
-  expect(res.afterR2.statuses).toEqual([
-    { id: "burn", duration: 1 },
-    { id: "poison", duration: 2 }
-  ]);
-});
-
-test("normal combat without enemy statuses and player guard behave without regression", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.run.learned = ["punch", "guard"];
-    save.run.equippedAttacks = ["punch", "guard", null, null];
-    save.run.stats.strength = 8;
-    save.run.stats.constitution = 3;
-    save.run.hp = 100;
-    save.run.maxHp = 100;
-    save.run.mana = 30;
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-  await page.getByRole("button", { name: "Combat", exact: true }).click();
-  await page.evaluate(() => {
-    Math.random = () => 0.5;
-  });
-  await page.locator("[data-combat-zone]").first().click();
-
-  await expect(page.locator(".enemy-statuses")).toContainText("Statuts : Aucun");
-
-  // Round 1: punch without guard
-  await page.locator('[data-attack="punch"]').click();
-  const afterPunch = await page.evaluate(async () => {
-    const state = await import("/src/state.js");
-    return {
-      enemyHp: state.combat.enemy.hp,
-      enemyMaxHp: state.combat.enemy.maxHp,
-      enemyStatuses: state.combat.enemy.statuses,
-      playerHp: state.save.run.hp
-    };
-  });
-  expect(afterPunch.enemyStatuses).toEqual([]);
-  expect(afterPunch.enemyHp).toBeLessThan(afterPunch.enemyMaxHp);
-  const unguardedDamage = 100 - afterPunch.playerHp;
-  expect(unguardedDamage).toBeGreaterThan(0);
-
-  // Round 2: player guard reduces incoming enemy damage
-  await page.locator('[data-attack="guard"]').click();
-  const afterGuard = await page.evaluate(async () => {
-    const state = await import("/src/state.js");
-    return {
-      playerStatuses: state.save.run.statuses,
-      playerHp: state.save.run.hp
-    };
-  });
-  expect(afterGuard.playerStatuses).toEqual([{ id: "guard", duration: 1 }]);
-  const guardedDamage = afterPunch.playerHp - afterGuard.playerHp;
-  expect(guardedDamage).toBeLessThan(unguardedDamage);
-});
-
-test("centralized enemy status configuration exposes expected defaults and supports configurable damage, duration, and multipliers", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.getByRole("button", { name: "Combat", exact: true }).click();
-  await page.locator("[data-combat-zone]").first().click();
-
-  const res = await page.evaluate(async () => {
-    Math.random = () => 0.5;
-    const cfg = await import("/src/status-config.js");
-    const state = await import("/src/state.js");
-    const combatMod = await import("/src/combat.js");
-
-    const defaultsSnapshot = {
-      BURN_DURATION: cfg.BURN_DURATION,
-      BURN_DMG_PERCENT: cfg.BURN_DMG_PERCENT,
-      BURN_MIN_DMG: cfg.BURN_MIN_DMG,
-      BURN_DMG: cfg.BURN_DMG,
-      POISON_DURATION: cfg.POISON_DURATION,
-      POISON_DMG_PERCENT: cfg.POISON_DMG_PERCENT,
-      POISON_MIN_DMG: cfg.POISON_MIN_DMG,
-      POISON_DMG: cfg.POISON_DMG,
-      STUN_DURATION: cfg.STUN_DURATION,
-      SLOW_DURATION: cfg.SLOW_DURATION,
-      SLOW_DAMAGE_MULTIPLIER: cfg.SLOW_DAMAGE_MULTIPLIER,
-      DEFENSE_DOWN_DURATION: cfg.DEFENSE_DOWN_DURATION,
-      DEFENSE_DOWN_DAMAGE_MULTIPLIER: cfg.DEFENSE_DOWN_DAMAGE_MULTIPLIER
-    };
-
-    const r = state.save.run;
-    r.stats.strength = 10;
-    r.stats.constitution = 3;
-    r.hp = 500;
-    r.maxHp = 500;
-
-    const e = state.combat.enemy;
-    e.maxHp = 100;
-    e.hp = 100;
-    e.res.blunt = 0;
-
-    const heal = { id: "heal", name: "Soin", type: "heal", power: 0, accuracy: 100, mana: 0 };
-    const punch = { id: "punch", name: "Coup de poing", type: "physical", damage: "blunt", power: 5, accuracy: 100, mana: 0 };
-
-    const origBurn = { ...cfg.ENEMY_STATUS_EFFECTS.burn };
-    const origPoison = { ...cfg.ENEMY_STATUS_EFFECTS.poison };
-    const origStun = { ...cfg.ENEMY_STATUS_EFFECTS.stun };
-    const origSlow = { ...cfg.ENEMY_STATUS_EFFECTS.slow };
-    const origDefDown = { ...cfg.ENEMY_STATUS_EFFECTS.defenseDown };
-
-    try {
-      // 1. Default Poison on maxHp=100 => round(100 * 0.06) = 6
-      const defaultPoisonDmg = combatMod.calculateStatusDotDamage(e, cfg.ENEMY_STATUS_EFFECTS.poison);
-
-      // 2. Configurable static Poison damage
-      cfg.ENEMY_STATUS_EFFECTS.poison.damage = 14;
-      e.statuses = [];
-      e.hp = 100;
-      combatMod.applyEnemyStatuses(e, ["poison"]);
-      combatMod.resolveRound(heal);
-      const hpAfterStaticPoison = e.hp;
-
-      // 3. Configurable percentage & minimum Poison damage
-      cfg.ENEMY_STATUS_EFFECTS.poison.damage = null;
-      cfg.ENEMY_STATUS_EFFECTS.poison.damagePercent = 0.01;
-      cfg.ENEMY_STATUS_EFFECTS.poison.minDamage = 9;
-      e.statuses = [];
-      e.hp = 100;
-      combatMod.applyEnemyStatuses(e, ["poison"]);
-      combatMod.resolveRound(heal);
-      const hpAfterMinPoison = e.hp;
-
-      // 4. Configurable Stun duration (2 rounds instead of default 1)
-      cfg.ENEMY_STATUS_EFFECTS.stun.duration = 2;
-      e.statuses = [];
-      r.hp = 500;
-      combatMod.applyEnemyStatuses(e, ["stun"]);
-      combatMod.resolveRound(heal);
-      const hpAfterStunR1 = r.hp;
-      const stunRemAfterR1 = e.statuses.find(s => s.id === "stun")?.duration;
-      combatMod.resolveRound(heal);
-      const hpAfterStunR2 = r.hp;
-      const stunRemAfterR2 = e.statuses.find(s => s.id === "stun");
-
-      // 5. Configurable Slow multiplier (0.5 instead of 0.75)
-      e.statuses = [];
-      r.hp = 500;
-      combatMod.resolveRound(heal);
-      const baselineEnemyDmg = 500 - r.hp;
-
-      cfg.ENEMY_STATUS_EFFECTS.slow.damageMultiplier = 0.5;
-      r.hp = 500;
-      combatMod.applyEnemyStatuses(e, ["slow"]);
-      combatMod.resolveRound(heal);
-      const halvedSlowEnemyDmg = 500 - r.hp;
-
-      // 6. Configurable DefenseDown multiplier (2.0 instead of 1.25)
-      e.statuses = [];
-      e.hp = 100;
-      combatMod.resolveRound(punch);
-      const baselinePunchDmg = 100 - e.hp;
-
-      cfg.ENEMY_STATUS_EFFECTS.defenseDown.damageMultiplier = 2.0;
-      e.hp = 100;
-      e.statuses = [{ id: "defenseDown", duration: 1 }];
-      combatMod.resolveRound(punch);
-      const doubledPunchDmg = 100 - e.hp;
-
-      return {
-        defaultsSnapshot,
-        defaultPoisonDmg,
-        hpAfterStaticPoison,
-        hpAfterMinPoison,
-        hpAfterStunR1,
-        stunRemAfterR1,
-        hpAfterStunR2,
-        stunRemAfterR2,
-        baselineEnemyDmg,
-        halvedSlowEnemyDmg,
-        baselinePunchDmg,
-        doubledPunchDmg
-      };
-    } finally {
-      Object.assign(cfg.ENEMY_STATUS_EFFECTS.burn, origBurn);
-      Object.assign(cfg.ENEMY_STATUS_EFFECTS.poison, origPoison);
-      Object.assign(cfg.ENEMY_STATUS_EFFECTS.stun, origStun);
-      Object.assign(cfg.ENEMY_STATUS_EFFECTS.slow, origSlow);
-      Object.assign(cfg.ENEMY_STATUS_EFFECTS.defenseDown, origDefDown);
-    }
-  });
-
-  expect(res.defaultsSnapshot).toEqual({
-    BURN_DURATION: 3,
-    BURN_DMG_PERCENT: 0.08,
-    BURN_MIN_DMG: 3,
-    BURN_DMG: null,
-    POISON_DURATION: 4,
-    POISON_DMG_PERCENT: 0.06,
-    POISON_MIN_DMG: 2,
-    POISON_DMG: null,
-    STUN_DURATION: 1,
-    SLOW_DURATION: 2,
-    SLOW_DAMAGE_MULTIPLIER: 0.75,
-    DEFENSE_DOWN_DURATION: 2,
-    DEFENSE_DOWN_DAMAGE_MULTIPLIER: 1.25
-  });
-  expect(res.defaultPoisonDmg).toBe(6);
-  expect(res.hpAfterStaticPoison).toBe(86);
-  expect(res.hpAfterMinPoison).toBe(91);
-  expect(res.hpAfterStunR1).toBe(500);
-  expect(res.stunRemAfterR1).toBe(1);
-  expect(res.hpAfterStunR2).toBe(500);
-  expect(res.stunRemAfterR2).toBeUndefined();
-  expect(res.halvedSlowEnemyDmg).toBe(Math.max(1, Math.round(res.baselineEnemyDmg * 0.5)));
-  expect(res.doubledPunchDmg).toBe(res.baselinePunchDmg * 2);
-});
-
-test("guard has finite duration, refreshes predictably without stacking, expires cleanly, and clears on combat end", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.run.learned = ["punch", "guard"];
-    save.run.equippedAttacks = ["punch", "guard", null, null];
-    save.run.stats.strength = 4;
-    save.run.stats.constitution = 3;
-    save.run.hp = 200;
-    save.run.maxHp = 200;
-    save.run.mana = 50;
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-  await page.getByRole("button", { name: "Combat", exact: true }).click();
-  await page.evaluate(() => {
-    Math.random = () => 0.5;
-  });
-  await page.locator("[data-combat-zone]").first().click();
-
-  // Turn 1: cast Garde -> reduces Turn 1 enemy damage, duration stays 1 (not reduced on application turn)
-  await page.locator('[data-attack="guard"]').click();
-  await expect(page.locator(".player-statuses")).toContainText("Protection (1 t.)");
-
-  const r1 = await page.evaluate(async () => {
-    const state = await import("/src/state.js");
-    state.combat.enemy.hp = 200;
-    state.combat.enemy.maxHp = 200;
-    return {
-      hp: state.save.run.hp,
-      statuses: state.save.run.statuses.map(s => ({ ...s }))
-    };
-  });
-  expect(r1.statuses).toEqual([{ id: "guard", duration: 1 }]);
-  const dmgTurn1 = 200 - r1.hp;
-
-  // Reapply Garde while active -> refreshes to duration 1 without duplicating entry
-  await page.locator('[data-attack="guard"]').click();
-  const afterRefresh = await page.evaluate(async () => {
-    const state = await import("/src/state.js");
-    return state.save.run.statuses.map(s => ({ ...s }));
-  });
-  expect(afterRefresh).toEqual([{ id: "guard", duration: 1 }]);
-
-  // Let guard expire on the next turn (Turn 3: 1->0 expired)
-  await page.locator('[data-attack="punch"]').click();
-  await expect(page.locator(".player-statuses")).toContainText("Statuts : Aucun");
-  await expect(page.locator(".battle-log")).toContainText("Effet expirÃ©");
-
-  const hpBeforeUnguarded = await page.evaluate(async () => (await import("/src/state.js")).save.run.hp);
-  await page.locator('[data-attack="punch"]').click();
-  const hpAfterUnguarded = await page.evaluate(async () => (await import("/src/state.js")).save.run.hp);
-  const unguardedDmg = hpBeforeUnguarded - hpAfterUnguarded;
-  expect(unguardedDmg).toBeGreaterThan(dmgTurn1);
-
-
-  // Recast guard and finish combat -> player statuses cleared on combat victory
-  await page.locator('[data-attack="guard"]').click();
-  await page.evaluate(async () => {
-    const state = await import("/src/state.js");
-    state.combat.enemy.hp = 1;
-  });
-  await page.locator('[data-attack="punch"]').click();
-  const afterCombat = await page.evaluate(async () => (await import("/src/state.js")).save.run.statuses);
-  expect(afterCombat).toEqual([]);
-});
-
-test("weapon attacks require an equipped compatible weapon, block inventory-only usage, and consume neither mana nor turn", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.run.classId = "knight";
-    save.run.classHistory = ["warrior", "knight"];
-    save.run.stats.strength = 8;
-    save.run.mana = 25;
-    // Own sword in inventory ONLY (not equipped)
-    save.run.inventory["iron-sword"] = 1;
-    save.run.equipment = {};
-    save.run.learned = ["punch", "slash", "knight-slash"];
-    save.run.equippedAttacks = ["punch", "slash", "knight-slash", null];
-    localStorage.setItem(key, JSON.stringify(save));
-  });
-  await page.reload();
-  await page.getByRole("button", { name: "Combat", exact: true }).click();
-  await page.evaluate(() => {
-    Math.random = () => 0.5;
-  });
-  await page.locator("[data-combat-zone]").first().click();
-
-  // UI disables sword attacks and displays weapon requirement
-  await expect(page.locator('[data-attack-card="knight-slash"]')).toContainText("Arme requise : Ã‰pÃ©es");
-  await expect(page.locator('[data-attack="knight-slash"]')).toBeDisabled();
-  await expect(page.locator('[data-attack="slash"]')).toBeDisabled();
-  await expect(page.locator('[data-attack="punch"]')).toBeEnabled();
-
-  // Logic check: attempting to invoke knight-slash directly does not consume mana, turn, or enemy HP
-  const blockedCheck = await page.evaluate(async () => {
-    const state = await import("/src/state.js");
-    const combatMod = await import("/src/combat.js");
-    const beforeMana = state.save.run.mana;
-    const beforeTurn = state.combat.turn;
-    const beforeEnemyHp = state.combat.enemy.hp;
-    const beforePlayerHp = state.save.run.hp;
-
-    combatMod.chooseAttack("knight-slash");
-
-    return {
-      manaUnchanged: state.save.run.mana === beforeMana,
-      turnUnchanged: state.combat.turn === beforeTurn,
-      enemyHpUnchanged: state.combat.enemy.hp === beforeEnemyHp,
-      playerHpUnchanged: state.save.run.hp === beforePlayerHp,
-      toastText: document.querySelector("#toast").textContent
-    };
-  });
-
-  expect(blockedCheck.manaUnchanged).toBe(true);
-  expect(blockedCheck.turnUnchanged).toBe(true);
-  expect(blockedCheck.enemyHpUnchanged).toBe(true);
-  expect(blockedCheck.playerHpUnchanged).toBe(true);
-  expect(blockedCheck.toastText).toContain("Arme requise : Ã‰pÃ©es");
-
-  // Equip the sword and verify knight-slash now works and consumes mana + turn
-  await page.evaluate(async () => {
-    const state = await import("/src/state.js");
-    const ui = await import("/src/ui.js");
-    state.save.run.equipment.main = "iron-sword";
-    ui.renderGame();
-  });
-  await expect(page.locator('[data-attack="knight-slash"]')).toBeEnabled();
-  await page.locator('[data-attack="knight-slash"]').click();
-
-  const afterSwordAttack = await page.evaluate(async () => {
-    const state = await import("/src/state.js");
-    return {
-      mana: state.save.run.mana,
-      turn: state.combat.turn,
-      enemyHp: state.combat.enemy.hp,
-      enemyMaxHp: state.combat.enemy.maxHp
-    };
-  });
-  expect(afterSwordAttack.mana).toBe(22); // knight-slash costs 3 mana
-  expect(afterSwordAttack.turn).toBe(2);
-  expect(afterSwordAttack.enemyHp).toBeLessThan(afterSwordAttack.enemyMaxHp);
-});
-
-test("each created class receives and auto-equips its starting equipment without duplicating on reload", async ({ page }) => {
-  const withStarter = [
-    { classId: "lancer", itemId: "wooden-spear", slot: "main" },
-    { classId: "reaver", itemId: "wood-axe", slot: "main" },
-    { classId: "hammerer", itemId: "mallet-hammer", slot: "main" },
-    { classId: "archer", itemId: "short-bow", slot: "main" },
-    { classId: "rogue", itemId: "iron-dagger", slot: "main" },
-    { classId: "evoker", itemId: "oak-staff", slot: "main" },
-  ];
-
-  const withoutStarter = ["mage", "fireMage", "iceMage", "windMage", "earthMage", "primordial"];
-
-  for (const c of withStarter) {
-    await page.evaluate(classId => {
-      const key = "retry-rpg-save-v2";
-      const save = JSON.parse(localStorage.getItem(key)) || { schema: 3, legacy: { deaths: 0, abandoned: 0, totalActions: 0, bestAge: 16, goldEarned: 0, unlockedClasses: ["none"], unlockedJobs: ["none"], talents: [], classStatBonuses: {}, history: {}, characters: [], discoveries: [] }, run: null };
-      save.run = null;
-      if (!save.legacy.unlockedClasses.includes(classId)) save.legacy.unlockedClasses.push(classId);
-      localStorage.setItem(key, JSON.stringify(save));
-    }, c.classId);
-    await page.reload();
-
-    await page.locator(`input[name="class"][value="${c.classId}"]`).check();
-    await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-
-    const createdRun = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
-    expect(createdRun.inventory[c.itemId]).toBe(1);
-    expect(createdRun.equipment[c.slot]).toBe(c.itemId);
-
-    // Reloading must NOT duplicate starting gear
-    await page.reload();
-    const afterReload = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
-    expect(afterReload.inventory[c.itemId]).toBe(1);
-    expect(afterReload.equipment[c.slot]).toBe(c.itemId);
-  }
-
-  for (const classId of withoutStarter) {
-    await page.evaluate(id => {
-      const key = "retry-rpg-save-v2";
+}
+
+export async function getSave(page) {
+  return page.evaluate(key => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
+}
+
+export async function patchSave(page, updater, arg = null, reload = true) {
+  await page.evaluate(
+    ({ key, fnStr, arg }) => {
       const save = JSON.parse(localStorage.getItem(key));
-      save.run = null;
-      if (!save.legacy.unlockedClasses.includes(id)) save.legacy.unlockedClasses.push(id);
+      const fn = new Function("save", "arg", `return (${fnStr})(save, arg);`);
+      fn(save, arg);
       localStorage.setItem(key, JSON.stringify(save));
-    }, classId);
-    await page.reload();
+    },
+    { key: SAVE_KEY, fnStr: updater.toString(), arg }
+  );
+  if (reload) await page.reload();
+}
 
-    await page.locator(`input[name="class"][value="${classId}"]`).check();
-    await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
+export async function disableRandomEvents(page, value = 0.99) {
+  await page.evaluate(v => {
+    Math.random = () => v;
+  }, value);
+}
 
-    const createdRun = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
-    expect(createdRun.equipment.main).toBeUndefined();
-    expect(Object.keys(createdRun.inventory)).toEqual(["health-potion"]);
-  }
-});
 
-test("class evolution preserves parent attacks while direct advanced class creation does not inherit parent attacks", async ({ page }) => {
-  // Part A: Direct creation as Fire Mage does NOT grant Mage's mana-sphere
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.legacy.unlockedClasses.push("mage", "fireMage");
-    localStorage.setItem(key, JSON.stringify(save));
+================================================
+FILE: tests/suites/actions-economy.js
+================================================
+import { expect, test } from "@playwright/test";
+import { getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
+
+export function registerActionsEconomyTests() {
+  test.describe("Actions, EntraÃ®nements, Forgeron & Inventaire", () => {
+    test("limits weapon training to warrior classes with a matching owned weapon", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.classId = "mage";
+      });
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "EntraÃ®nement" }).click();
+      await expect(page.locator("#tab-content")).not.toContainText("S'entraÃ®ner : Ã‰pÃ©es");
+      await expect(page.locator("#tab-content")).not.toContainText("Technique de classe");
+
+      await patchSave(page, save => {
+        save.run.classId = "warrior";
+        save.run.inventory["iron-sword"] = 1;
+      });
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "EntraÃ®nement" }).click();
+      await expect(page.locator("#tab-content")).toContainText("S'entraÃ®ner : Ã‰pÃ©es");
+    });
+
+    test("shows elemental studies only to a mage and starts combat stats with Coup de poing", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.classId = "warrior";
+      });
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Ã‰tudes" }).click();
+      await expect(page.locator("#tab-content")).not.toContainText("Ã‰tude Ã©lÃ©mentaire : Feu");
+
+      await patchSave(page, save => {
+        save.run.classId = "mage";
+      });
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Ã‰tudes" }).click();
+      await expect(page.locator("#tab-content")).toContainText("Ã‰tude Ã©lÃ©mentaire : Feu");
+      await page.getByRole("button", { name: "Stats combat" }).click();
+      await expect(page.locator("#tab-content")).toContainText("Coup de poing");
+      await expect(page.locator("#tab-content")).toContainText("Attaques apprises");
+      await expect(page.locator("#tab-content")).toContainText("Statistiques dÃ©taillÃ©es");
+      await expect(page.locator("#tab-content")).not.toContainText("Talents conditionnels");
+    });
+
+    test("lets specialized mages study every element with a linked affinity bonus", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.classId = "fireMage";
+      });
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Ã‰tudes" }).click();
+      await expect(page.locator("#tab-content")).toContainText("Ã‰tude Ã©lÃ©mentaire : Feu");
+      await expect(page.locator("#tab-content")).toContainText("Ã‰tude Ã©lÃ©mentaire : Terre");
+
+      await page.getByRole("button", { name: /Ã‰tude Ã©lÃ©mentaire : Feu/ }).click();
+      const saved = await getSave(page);
+      expect(saved.run.elementMastery.fire.xp).toBe(1);
+    });
+
+    test("blacksmith permanently upgrades equipment by itemId across lives without level cap", async ({ page }) => {
+      await startNewRun(page, { name: "ForgeronTest" });
+
+      await patchSave(page, save => {
+        save.legacy.unlockedJobs.push("blacksmith");
+        save.run.jobId = "blacksmith";
+      });
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Travailler" }).click();
+      await expect(page.locator("#tab-content")).toContainText("Aucun Ã©quipement Ã©quipÃ© ou dans l'inventaire Ã  amÃ©liorer.");
+      await expect(page.locator('[data-action="work:blacksmith:upgrade:none"]')).toBeDisabled();
+
+      await patchSave(page, save => {
+        save.run.stats.strength = 5;
+        save.run.gold = 100;
+        save.run.goldSpent = 0;
+        save.run.inventory["iron-sword"] = 1;
+        save.run.inventory.ore = 2;
+        save.run.inventory.ember = 2;
+        save.run.materials = 2;
+      });
+
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Travailler" }).click();
+      await expect(page.locator('[data-action="work:blacksmith:upgrade:iron-sword"]')).toBeEnabled();
+      await page.locator('[data-action="work:blacksmith:upgrade:iron-sword"]').click();
+
+      let saved = await getSave(page);
+      expect(saved.legacy.itemUpgrades["iron-sword"]).toBe(1);
+      expect(saved.run.equipmentRefinement).toBeUndefined();
+      expect(saved.run.inventory.ore).toBe(1);
+      expect(saved.run.inventory.ember).toBe(2);
+      expect(saved.run.materials).toBe(2);
+      expect(saved.run.gold).toBe(90);
+      expect(saved.run.goldSpent).toBe(10);
+      await expect(page.locator("#event-log")).toContainText("Ã‰pÃ©e de fer +1");
+      await expect(page.locator("#tab-content")).toContainText("AmÃ©liorer : Ã‰pÃ©e de fer +1");
+
+      await page.locator('[data-action="work:blacksmith:upgrade:iron-sword"]').click();
+      saved = await getSave(page);
+      expect(saved.legacy.itemUpgrades["iron-sword"]).toBe(2);
+      expect(saved.run.inventory.ore).toBeUndefined();
+      expect(saved.run.inventory.ember).toBe(1);
+      expect(saved.run.materials).toBe(2);
+      expect(saved.run.gold).toBe(70);
+      expect(saved.run.goldSpent).toBe(30);
+
+      await page.getByRole("button", { name: "Commerce" }).click();
+      await expect(page.locator("#tab-content")).toContainText("Ã‰pÃ©e de fer +2");
+      await expect(page.locator("#tab-content")).toContainText("+1.2 Force, +2.4 PrÃ©cision");
+
+      await page.getByRole("button", { name: "Ã‰quipement & Inventaire" }).click();
+      await page.locator('[data-equip="iron-sword"]').click();
+      await expect(page.locator("#tab-content")).toContainText("Ã‰pÃ©e de fer +2");
+      await expect(page.locator("#tab-content")).toContainText("+1.2 Force, +2.4 PrÃ©cision");
+      await expect(page.locator("#event-log")).toContainText("Ã‰quipement : Ã‰pÃ©e de fer +2.");
+
+      page.once("dialog", dialog => dialog.accept());
+      await page.getByRole("button", { name: "Terminer sa vie" }).click();
+      await startNewRun(page, { name: "Heritier", jobId: "blacksmith" });
+
+      await patchSave(page, save => {
+        save.run.stats.strength = 5;
+        save.run.inventory["iron-sword"] = 1;
+        save.run.equipment.main = "iron-sword";
+      });
+
+      const inheritedBonuses = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        return state.equippedBonuses();
+      });
+      expect(inheritedBonuses.strength).toBe(1.2);
+      expect(inheritedBonuses.accuracy).toBe(2.4);
+
+      await page.getByRole("button", { name: "Ã‰quipement & Inventaire" }).click();
+      await expect(page.locator("#tab-content")).toContainText("Ã‰pÃ©e de fer +2");
+      await expect(page.locator("#tab-content")).toContainText("+1.2 Force, +2.4 PrÃ©cision");
+
+      await patchSave(page, save => {
+        save.legacy.itemUpgrades["iron-sword"] = 11;
+        save.run.inventory.ore = 12;
+        save.run.gold = 120;
+      });
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Travailler" }).click();
+      await page.locator('[data-action="work:blacksmith:upgrade:iron-sword"]').click();
+
+      const afterUncapped = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        return {
+          save: JSON.parse(localStorage.getItem("retry-rpg-save-v2")),
+          bonuses: state.equippedBonuses()
+        };
+      });
+      expect(afterUncapped.save.legacy.itemUpgrades["iron-sword"]).toBe(12);
+      expect(afterUncapped.save.run.inventory.ore).toBeUndefined();
+      expect(afterUncapped.save.run.gold).toBe(0);
+      expect(afterUncapped.bonuses.strength).toBe(2.2);
+      expect(afterUncapped.bonuses.accuracy).toBe(4.4);
+      await expect(page.locator("#event-log")).toContainText("Ã‰pÃ©e de fer +12");
+    });
+
+    test("unequips an equipped item when its last copy is removed or sold", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.inventory["iron-sword"] = 2;
+        save.run.equipment.main = "iron-sword";
+      });
+
+      await page.getByRole("button", { name: "Ã‰quipement & Inventaire" }).click();
+
+      await page.locator('[data-sell="iron-sword"]').click();
+      let saved = await getSave(page);
+      expect(saved.run.inventory["iron-sword"]).toBe(1);
+      expect(saved.run.equipment.main).toBe("iron-sword");
+
+      await page.locator('[data-sell="iron-sword"]').click();
+      saved = await getSave(page);
+      expect(saved.run.inventory["iron-sword"]).toBeUndefined();
+      expect(saved.run.equipment.main).toBeUndefined();
+      await expect(page.locator("#tab-content")).not.toContainText("Ã‰pÃ©e de fer");
+    });
   });
-  await page.reload();
-  await page.locator('input[name="class"][value="fireMage"]').check();
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
+}
 
-  const directFireMage = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
-  expect(directFireMage.classId).toBe("fireMage");
-  expect(directFireMage.classHistory).toEqual(["fireMage"]);
-  expect(directFireMage.learned).toContain("punch");
-  expect(directFireMage.learned).toContain("fire-sphere");
-  expect(directFireMage.learned).not.toContain("mana-sphere");
-  expect(directFireMage.equipment.main).toBeUndefined();
 
-  // Combat UI shows mana-sphere as locked by class
-  await page.getByRole("button", { name: "Combat", exact: true }).click();
-  await page.locator("[data-combat-zone]").first().click();
-  await expect(page.locator('[data-locked-attack="mana-sphere"]')).toContainText("Classe requise : Mage");
+================================================
+FILE: tests/suites/classes-jobs.js
+================================================
+import { expect, test } from "@playwright/test";
+import { getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
 
-  // Part B: Starting as Mage and evolving to Fire Mage retains mana-sphere AND unlocks fire-sphere without duplicates
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    save.run = null;
-    localStorage.setItem(key, JSON.stringify(save));
+export function registerClassesJobsTests() {
+  test.describe("Classes, Ã‰volutions & MÃ©tiers", () => {
+    test("evolves a mage into an unlocked fire mage", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.classId = "mage";
+        save.run.elementMastery.fire.xp = 8;
+        save.legacy.unlockedClasses.push("fireMage");
+      });
+      await page.getByRole("button", { name: "Classes / mÃ©tiers" }).click();
+      await page.locator('[data-select-class="fireMage"]').click();
+
+      const saved = await getSave(page);
+      expect(saved.run.classId).toBe("fireMage");
+      expect(saved.run.learned).toContain("fire-sphere");
+      expect(saved.run.equippedAttacks).toContain("fire-sphere");
+    });
+
+    test("keeps wind and earth mages as mage evolutions", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.classId = "mage";
+        save.legacy.unlockedClasses.push("mage", "windMage", "earthMage");
+      });
+      await page.getByRole("button", { name: "Classes / mÃ©tiers" }).click();
+      await page.locator('[data-select-class="windMage"]').click();
+      await page.getByRole("button", { name: "Classes / mÃ©tiers" }).click();
+
+      await expect(page.locator('[data-select-class="earthMage"]')).toHaveCount(0);
+    });
+
+    test("enforces parent class prerequisites for classUnlock items and ignores classWeapon for evolution", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run = {
+          ...save.run,
+          classId: "none",
+          stats: { ...save.run.stats, magic: 10 },
+          inventory: {
+            "primal-heart": 1,
+            "flame-scepter": 1
+          },
+          equipment: {}
+        };
+      });
+
+      await page.getByRole("button", { name: "Ã‰quipement & Inventaire" }).click();
+
+      const blockedBtn = page.getByRole("button", { name: "PrÃ©requis : Mage" });
+      await expect(blockedBtn).toBeVisible();
+      await expect(blockedBtn).toBeDisabled();
+      await expect(page.getByRole("button", { name: "Ã‰voluer vers Mage de feu" })).toHaveCount(0);
+
+      await patchSave(page, save => {
+        save.run.classId = "mage";
+      });
+      await page.getByRole("button", { name: "Ã‰quipement & Inventaire" }).click();
+      await page.getByRole("button", { name: "Utiliser" }).click();
+
+      const saved = await getSave(page);
+      expect(saved.run.classId).toBe("primordial");
+    });
+
+    test("shows unlocked jobs as selectable options during a run", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.legacy.unlockedJobs.push("farmer");
+      });
+      await page.getByRole("button", { name: "Classes / mÃ©tiers" }).click();
+      await expect(page.locator('[data-select-job="farmer"]')).toHaveCount(1);
+      await page.locator('[data-select-job="farmer"]').click();
+
+      const saved = await getSave(page);
+      expect(saved.run.jobId).toBe("farmer");
+    });
+
+    test("each created class receives and auto-equips its starting equipment without duplicating on reload", async ({ page }) => {
+      const withStarter = [
+        { classId: "lancer", itemId: "wooden-spear", slot: "main" },
+        { classId: "reaver", itemId: "wood-axe", slot: "main" },
+        { classId: "hammerer", itemId: "mallet-hammer", slot: "main" },
+        { classId: "archer", itemId: "short-bow", slot: "main" },
+        { classId: "rogue", itemId: "iron-dagger", slot: "main" },
+        { classId: "evoker", itemId: "oak-staff", slot: "main" }
+      ];
+      const withoutStarter = ["mage", "fireMage", "iceMage", "windMage", "earthMage", "primordial"];
+
+      for (const c of withStarter) {
+        await patchSave(
+          page,
+          (save, id) => {
+            save.run = null;
+            if (!save.legacy.unlockedClasses.includes(id)) save.legacy.unlockedClasses.push(id);
+          },
+          c.classId
+        );
+        await startNewRun(page, { classId: c.classId });
+
+        const createdRun = (await getSave(page)).run;
+        expect(createdRun.inventory[c.itemId]).toBe(1);
+        expect(createdRun.equipment[c.slot]).toBe(c.itemId);
+
+        await page.reload();
+        const afterReload = (await getSave(page)).run;
+        expect(afterReload.inventory[c.itemId]).toBe(1);
+        expect(afterReload.equipment[c.slot]).toBe(c.itemId);
+      }
+
+      for (const classId of withoutStarter) {
+        await patchSave(
+          page,
+          (save, id) => {
+            save.run = null;
+            if (!save.legacy.unlockedClasses.includes(id)) save.legacy.unlockedClasses.push(id);
+          },
+          classId
+        );
+        await startNewRun(page, { classId });
+
+        const createdRun = (await getSave(page)).run;
+        expect(createdRun.equipment.main).toBeUndefined();
+        expect(Object.keys(createdRun.inventory)).toEqual(["health-potion"]);
+      }
+    });
+
+    test("class evolution preserves parent attacks and direct advanced class creation inherit parent attacks", async ({ page }) => {
+      await patchSave(page, save => {
+        save.legacy.unlockedClasses.push("mage", "fireMage");
+      });
+      await startNewRun(page, { classId: "fireMage" });
+
+      const directFireMage = (await getSave(page)).run;
+      expect(directFireMage.classId).toBe("fireMage");
+      expect(directFireMage.classHistory).toEqual(["mage", "fireMage"]);
+      expect(directFireMage.learned).toContain("punch");
+      expect(directFireMage.learned).toContain("fire-sphere");
+      expect(directFireMage.learned).toContain("mana-sphere");
+
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator("[data-combat-zone]").first().click();
+      await expect(page.locator('[data-attack="mana-sphere"]')).toBeVisible();
+      await expect(page.locator('[data-attack="fire-sphere"]')).toBeVisible();
+
+      await patchSave(page, save => {
+        save.run = null;
+      });
+      await startNewRun(page, { classId: "mage" });
+      await page.getByRole("button", { name: "Classes / mÃ©tiers" }).click();
+      await page.locator('[data-select-class="fireMage"]').click();
+
+      const evolvedFireMage = (await getSave(page)).run;
+      expect(evolvedFireMage.classId).toBe("fireMage");
+      expect(evolvedFireMage.classHistory).toEqual(["mage", "fireMage"]);
+      expect(evolvedFireMage.learned).toContain("punch");
+      expect(evolvedFireMage.learned).toContain("mana-sphere");
+      expect(evolvedFireMage.learned).toContain("fire-sphere");
+      expect(evolvedFireMage.equipment.main).toBeUndefined();
+      expect(new Set(evolvedFireMage.learned).size).toBe(evolvedFireMage.learned.length);
+
+      await page.reload();
+      const afterReload = (await getSave(page)).run;
+      expect(afterReload.classHistory).toEqual(["mage", "fireMage"]);
+      expect(afterReload.learned).toEqual(evolvedFireMage.learned);
+      expect(afterReload.equipment.main).toBeUndefined();
+    });
   });
-  await page.reload();
-  await page.locator('input[name="class"][value="mage"]').check();
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.getByRole("button", { name: "Classes / mÃ©tiers" }).click();
-  await page.locator('[data-select-class="fireMage"]').click();
+}
 
-  const evolvedFireMage = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
-  expect(evolvedFireMage.classId).toBe("fireMage");
-  expect(evolvedFireMage.classHistory).toEqual(["mage", "fireMage"]);
-  expect(evolvedFireMage.learned).toContain("punch");
-  expect(evolvedFireMage.learned).toContain("mana-sphere");
-  expect(evolvedFireMage.learned).toContain("fire-sphere");
-  expect(evolvedFireMage.equipment.main).toBeUndefined();
-  expect(new Set(evolvedFireMage.learned).size).toBe(evolvedFireMage.learned.length);
 
-  // Reload preserves history, equipment, and unlocked attacks
-  await page.reload();
-  const afterReload = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
-  expect(afterReload.classHistory).toEqual(["mage", "fireMage"]);
-  expect(afterReload.learned).toEqual(evolvedFireMage.learned);
-  expect(afterReload.equipment.main).toBeUndefined();
-});
+================================================
+FILE: tests/suites/combat-statuses.js
+================================================
+import { expect, test } from "@playwright/test";
+import { getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
 
-test("legacy saves without classHistory remain compatible and preserve existing gear and attacks", async ({ page }) => {
-  await page.getByRole("button", { name: "Commencer Ã  16 ans" }).click();
-  await page.evaluate(() => {
-    const key = "retry-rpg-save-v2";
-    const save = JSON.parse(localStorage.getItem(key));
-    delete save.run.classHistory;
-    save.run.classId = "knight";
-    save.run.classXPById = { warrior: 10, knight: 4 };
-    save.run.learned = ["punch", "warrior-strike", "knight-slash"];
-    save.run.equippedAttacks = ["punch", "warrior-strike", "knight-slash", null];
-    save.run.equipment = { main: "warrior-blade" };
-    save.run.inventory = { "warrior-blade": 1, "health-potion": 1 };
-    save.run.statuses = ["guard"];
-    localStorage.setItem(key, JSON.stringify(save));
+export function registerCombatStatusesTests() {
+  test.describe("Combat & AltÃ©rations d'Ã©tat", () => {
+    test("can remove the only equipped punch and still use punch in combat", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.equippedAttacks = ["punch", null, null, null];
+      });
+      await page.getByRole("button", { name: "Stats combat" }).click();
+      await page.locator('[data-remove-attack-slot="0"]').click();
+      expect((await getSave(page)).run.equippedAttacks.every(value => value === null)).toBe(true);
+
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator("[data-combat-zone]").first().click();
+      await expect(page.locator('[data-attack="punch"]')).toBeVisible();
+    });
+
+    test("supports four attack slots with drag and drop removal", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.learned = ["punch", "mana-sphere", "fire"];
+        save.run.equippedAttacks = ["punch", null, null, null];
+      });
+      await page.getByRole("button", { name: "Stats combat" }).click();
+      await page.evaluate(() => {
+        const move = (attack, slot) => {
+          const transfer = new DataTransfer();
+          const source = document.querySelector(`[data-drag-attack="${attack}"]`);
+          const target = document.querySelector(`[data-attack-slot="${slot}"]`);
+          source.dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer: transfer }));
+          target.dispatchEvent(new DragEvent("dragover", { bubbles: true, dataTransfer: transfer }));
+          target.dispatchEvent(new DragEvent("drop", { bubbles: true, dataTransfer: transfer }));
+        };
+        move("mana-sphere", 1);
+        move("fire", 2);
+      });
+      const equipped = (await getSave(page)).run.equippedAttacks;
+
+      expect(equipped).toEqual(["punch", "mana-sphere", "fire", null]);
+      await page.locator('[data-remove-attack-slot="1"]').click();
+      await expect(page.locator('[data-attack-slot="1"]')).toContainText("Emplacement vide");
+    });
+
+    test("launches combat from the Combat menu instead of exploration", async ({ page }) => {
+      await startNewRun(page);
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+
+      await expect(page.locator("[data-combat-zone]")).toHaveCount(20);
+      await page.locator("[data-combat-zone]").first().click();
+      await expect(page.locator("#tab-content")).toContainText("Choisir une attaque");
+      await expect(page.locator("#tab-content")).toContainText("Coup de poing");
+    });
+
+    test("enemy status application assigns status without duplicates and respects chance", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.learned = ["punch", "ice"];
+        save.run.equippedAttacks = ["punch", "ice", null, null];
+        save.run.mana = 100;
+      });
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.evaluate(() => {
+        Math.random = () => 0.5;
+      });
+      await page.locator("[data-combat-zone]").first().click();
+
+      await page.locator('[data-attack="ice"]').click();
+      await expect(page.locator(".enemy-statuses")).toContainText("Ralentissement");
+      await expect(page.locator(".battle-log")).toContainText("Effet appliquÃ© : Ralentissement (2 tours)");
+
+      const afterFirst = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        return state.combat.enemy.statuses.map(s => ({ ...s }));
+      });
+      expect(afterFirst).toEqual([{ id: "slow", duration: 1 }]);
+
+      await page.locator('[data-attack="ice"]').click();
+      await expect(page.locator(".battle-log")).toContainText("Effet prolongÃ© : Ralentissement (2 tours)");
+
+      const chanceCheck = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        const combatMod = await import("/src/combat.js");
+        const e = state.combat.enemy;
+        const beforeLen = e.statuses.length;
+
+        Math.random = () => 0.9;
+        combatMod.applyEnemyStatuses(e, [{ id: "burn", chance: 0.25 }]);
+        const afterMiss = e.statuses.map(s => ({ ...s }));
+
+        Math.random = () => 0.1;
+        combatMod.applyEnemyStatuses(e, ["burn", "burn"]);
+        const afterHit = e.statuses.map(s => ({ ...s }));
+
+        return { beforeLen, afterMiss, afterHit };
+      });
+      expect(chanceCheck.afterMiss.length).toBe(chanceCheck.beforeLen);
+      expect(chanceCheck.afterHit.filter(s => s.id === "burn")).toHaveLength(1);
+    });
+
+    test("enemy damage-over-time statuses burn and poison deal expected HP damage", async ({ page }) => {
+      await startNewRun(page);
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator("[data-combat-zone]").first().click();
+
+      const result = await page.evaluate(async () => {
+        Math.random = () => 0.5;
+        const state = await import("/src/state.js");
+        const combatMod = await import("/src/combat.js");
+        const r = state.save.run;
+        r.hp = 500;
+        r.maxHp = 500;
+        r.mana = 100;
+
+        const e = state.combat.enemy;
+        e.maxHp = 60;
+        e.hp = 60;
+
+        combatMod.applyEnemyStatuses(e, ["burn"]);
+        combatMod.resolveRound({ id: "heal", name: "Soin", type: "heal", power: 0, accuracy: 100, mana: 0 });
+        const hpAfterBurn = e.hp;
+        const burnLog = state.combat.log.find(l => l.includes("BrÃ»lure)"));
+
+        e.statuses = [];
+        e.hp = 60;
+        combatMod.applyEnemyStatuses(e, ["poison"]);
+        combatMod.resolveRound({ id: "heal", name: "Soin", type: "heal", power: 0, accuracy: 100, mana: 0 });
+        const hpAfterPoison = e.hp;
+        const poisonLog = state.combat.log.find(l => l.includes("Poison)"));
+
+        return { hpAfterBurn, burnLog, hpAfterPoison, poisonLog };
+      });
+
+      expect(result.hpAfterBurn).toBe(55);
+      expect(result.burnLog).toContain("subit 5 dÃ©gÃ¢ts (BrÃ»lure)");
+      expect(result.hpAfterPoison).toBe(56);
+      expect(result.poisonLog).toContain("subit 4 dÃ©gÃ¢ts (Poison)");
+    });
+
+    test("enemy status duration decreases each round and removes the status on expiration", async ({ page }) => {
+      await startNewRun(page);
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator("[data-combat-zone]").first().click();
+
+      const rounds = await page.evaluate(async () => {
+        Math.random = () => 0.5;
+        const state = await import("/src/state.js");
+        const combatMod = await import("/src/combat.js");
+        const r = state.save.run;
+        r.hp = 500;
+        r.maxHp = 500;
+        r.mana = 100;
+
+        const e = state.combat.enemy;
+        e.maxHp = 60;
+        e.hp = 60;
+        combatMod.applyEnemyStatuses(e, ["burn"]);
+
+        const snapshots = [];
+        const healAction = { id: "heal", name: "Soin", type: "heal", power: 0, accuracy: 100, mana: 0 };
+        for (let i = 0; i < 3; i++) {
+          combatMod.resolveRound(healAction);
+          snapshots.push({
+            hp: e.hp,
+            statuses: e.statuses.map(s => ({ ...s })),
+            topLogs: state.combat.log.slice(0, 4)
+          });
+        }
+        return snapshots;
+      });
+
+      expect(rounds[0].hp).toBe(55);
+      expect(rounds[0].statuses).toEqual([{ id: "burn", duration: 2 }]);
+      expect(rounds[1].hp).toBe(50);
+      expect(rounds[1].statuses).toEqual([{ id: "burn", duration: 1 }]);
+      expect(rounds[2].hp).toBe(45);
+      expect(rounds[2].statuses).toEqual([]);
+      expect(rounds[2].topLogs.some(l => l.includes("Effet expirÃ©") && l.includes("BrÃ»lure"))).toBe(true);
+    });
+
+    test("stun prevents enemy action for its duration then allows enemy to act again", async ({ page }) => {
+      await startNewRun(page);
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator("[data-combat-zone]").first().click();
+
+      const res = await page.evaluate(async () => {
+        Math.random = () => 0.5;
+        const state = await import("/src/state.js");
+        const combatMod = await import("/src/combat.js");
+        const r = state.save.run;
+        r.hp = 100;
+        r.maxHp = 100;
+        r.mana = 100;
+
+        const e = state.combat.enemy;
+        e.maxHp = 100;
+        e.hp = 100;
+
+        combatMod.resolveRound({ id: "stun-hit", name: "Coup Ã©tourdissant", type: "physical", damage: "blunt", power: 1, accuracy: 100, mana: 0, status: ["stun"] });
+        const hpAfterStunRound = r.hp;
+        const stunStatusesAfterR1 = e.statuses.map(s => ({ ...s }));
+        const stunLog = state.combat.log.find(l => l.includes("Ã©tourdi"));
+
+        combatMod.resolveRound({ id: "heal", name: "Soin", type: "heal", power: 0, accuracy: 100, mana: 0 });
+        const hpAfterNormalRound = r.hp;
+        const attackLog = state.combat.log[0];
+
+        return { hpAfterStunRound, stunStatusesAfterR1, stunLog, hpAfterNormalRound, attackLog };
+      });
+
+      expect(res.hpAfterStunRound).toBe(100);
+      expect(res.stunStatusesAfterR1).toEqual([]);
+      expect(res.stunLog).toContain("est Ã©tourdi et ne peut pas agir ce tour");
+      expect(res.hpAfterNormalRound).toBeLessThan(100);
+      expect(res.attackLog).toContain("inflige");
+    });
+
+    test("expired statuses no longer deal damage, slow enemy attacks, or boost player damage", async ({ page }) => {
+      await startNewRun(page);
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator("[data-combat-zone]").first().click();
+
+      const res = await page.evaluate(async () => {
+        Math.random = () => 0.5;
+        const state = await import("/src/state.js");
+        const combatMod = await import("/src/combat.js");
+        const r = state.save.run;
+        r.stats.strength = 10;
+        r.stats.constitution = 3;
+        r.hp = 500;
+        r.maxHp = 500;
+
+        const e = state.combat.enemy;
+        e.maxHp = 200;
+        e.hp = 200;
+        e.res.blunt = 0;
+
+        const punch = { id: "punch", name: "Coup de poing", type: "physical", damage: "blunt", power: 5, accuracy: 100, mana: 0 };
+        const heal = { id: "heal", name: "Soin", type: "heal", power: 0, accuracy: 100, mana: 0 };
+
+        combatMod.applyEnemyStatuses(e, [
+          { id: "burn", duration: 1 },
+          { id: "slow", duration: 1 }
+        ]);
+        combatMod.resolveRound({ ...punch, status: [{ id: "defenseDown", duration: 1 }] });
+        const burnExpiredAfterR1 = !e.statuses.some(s => s.id === "burn");
+        const slowExpiredAfterR1 = !e.statuses.some(s => s.id === "slow");
+        const defDownActiveAfterR1 = e.statuses.find(s => s.id === "defenseDown");
+        const slowedEnemyDmg = 500 - r.hp;
+
+        const enemyHpBeforeR2 = e.hp;
+        r.hp = 500;
+        combatMod.resolveRound(punch);
+        const boostedPlayerDmg = enemyHpBeforeR2 - e.hp;
+        const normalEnemyDmg = 500 - r.hp;
+        const defDownExpiredAfterR2 = !e.statuses.some(s => s.id === "defenseDown");
+
+        const enemyHpBeforeR3 = e.hp;
+        combatMod.resolveRound(punch);
+        const normalPlayerDmg = enemyHpBeforeR3 - e.hp;
+
+        const enemyHpBeforeR4 = e.hp;
+        combatMod.resolveRound(heal);
+        const enemyHpAfterHealR4 = e.hp;
+
+        return {
+          burnExpiredAfterR1,
+          slowExpiredAfterR1,
+          defDownActiveAfterR1,
+          slowedEnemyDmg,
+          normalEnemyDmg,
+          boostedPlayerDmg,
+          normalPlayerDmg,
+          defDownExpiredAfterR2,
+          enemyHpBeforeR4,
+          enemyHpAfterHealR4
+        };
+      });
+
+      expect(res.burnExpiredAfterR1).toBe(true);
+      expect(res.slowExpiredAfterR1).toBe(true);
+      expect(res.defDownActiveAfterR1).toEqual({ id: "defenseDown", duration: 1 });
+      expect(res.slowedEnemyDmg).toBeLessThan(res.normalEnemyDmg);
+      expect(res.boostedPlayerDmg).toBeGreaterThan(res.normalPlayerDmg);
+      expect(res.defDownExpiredAfterR2).toBe(true);
+      expect(res.enemyHpAfterHealR4).toBe(res.enemyHpBeforeR4);
+    });
+
+    test("enemy death from status damage terminates combat once without enemy acting", async ({ page }) => {
+      await startNewRun(page);
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator("[data-combat-zone]").first().click();
+
+      const res = await page.evaluate(async () => {
+        Math.random = () => 0.5;
+        const state = await import("/src/state.js");
+        const combatMod = await import("/src/combat.js");
+        const r = state.save.run;
+        r.hp = 80;
+        r.maxHp = 100;
+        const startAge = r.age;
+        const startItemsFound = r.itemsFound;
+
+        const combatRef = state.combat;
+        const e = combatRef.enemy;
+        e.maxHp = 60;
+        e.hp = 4;
+        combatMod.applyEnemyStatuses(e, ["burn"]);
+
+        combatMod.resolveRound({ id: "heal", name: "Soin", type: "heal", power: 0, accuracy: 100, mana: 0 });
+        combatMod.finishCombat(true);
+
+        return {
+          combatAfter: state.combat,
+          combatFinished: combatRef.finished,
+          enemyHp: e.hp,
+          enemyStatusesAfter: e.statuses,
+          playerHp: r.hp,
+          ageDelta: r.age - startAge,
+          itemsFoundDelta: r.itemsFound - startItemsFound,
+          combatLog: combatRef.log,
+          runLog: r.log
+        };
+      });
+
+      expect(res.combatAfter).toBeNull();
+      expect(res.combatFinished).toBe(true);
+      expect(res.enemyHp).toBe(0);
+      expect(res.enemyStatusesAfter).toEqual([]);
+      expect(res.playerHp).toBeGreaterThanOrEqual(96);
+      expect(res.ageDelta).toBe(1);
+      expect(res.itemsFoundDelta).toBe(1);
+      expect(res.combatLog.some(l => l.includes("succombe Ã  ses effets de statut"))).toBe(true);
+      expect(res.combatLog.filter(l => l.includes("Victoire dans"))).toHaveLength(1);
+      expect(res.combatLog.some(l => l.includes("inflige"))).toBe(false);
+    });
+
+    test("multiple enemy statuses process together without interfering", async ({ page }) => {
+      await startNewRun(page);
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator("[data-combat-zone]").first().click();
+
+      const res = await page.evaluate(async () => {
+        Math.random = () => 0.5;
+        const state = await import("/src/state.js");
+        const combatMod = await import("/src/combat.js");
+        const r = state.save.run;
+        r.hp = 200;
+        r.maxHp = 200;
+
+        const e = state.combat.enemy;
+        e.maxHp = 60;
+        e.hp = 60;
+        combatMod.applyEnemyStatuses(e, ["burn", "poison", "stun"]);
+
+        const heal = { id: "heal", name: "Soin", type: "heal", power: 0, accuracy: 100, mana: 0 };
+        combatMod.resolveRound(heal);
+        const afterR1 = {
+          enemyHp: e.hp,
+          playerHp: r.hp,
+          statuses: e.statuses.map(s => ({ ...s }))
+        };
+
+        combatMod.resolveRound(heal);
+        const afterR2 = {
+          enemyHp: e.hp,
+          playerHp: r.hp,
+          statuses: e.statuses.map(s => ({ ...s }))
+        };
+
+        return { afterR1, afterR2 };
+      });
+
+      expect(res.afterR1.enemyHp).toBe(51);
+      expect(res.afterR1.playerHp).toBe(200);
+      expect(res.afterR1.statuses).toEqual([
+        { id: "burn", duration: 2 },
+        { id: "poison", duration: 3 }
+      ]);
+
+      expect(res.afterR2.enemyHp).toBe(42);
+      expect(res.afterR2.playerHp).toBeLessThan(200);
+      expect(res.afterR2.statuses).toEqual([
+        { id: "burn", duration: 1 },
+        { id: "poison", duration: 2 }
+      ]);
+    });
+
+    test("normal combat without enemy statuses and player guard behave without regression", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.learned = ["punch", "guard"];
+        save.run.equippedAttacks = ["punch", "guard", null, null];
+        save.run.stats.strength = 8;
+        save.run.stats.constitution = 3;
+        save.run.hp = 100;
+        save.run.maxHp = 100;
+        save.run.mana = 30;
+      });
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.evaluate(() => {
+        Math.random = () => 0.5;
+      });
+      await page.locator("[data-combat-zone]").first().click();
+
+      await expect(page.locator(".enemy-statuses")).toContainText("Statuts : Aucun");
+
+      await page.locator('[data-attack="punch"]').click();
+      const afterPunch = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        return {
+          enemyHp: state.combat.enemy.hp,
+          enemyMaxHp: state.combat.enemy.maxHp,
+          enemyStatuses: state.combat.enemy.statuses,
+          playerHp: state.save.run.hp
+        };
+      });
+      expect(afterPunch.enemyStatuses).toEqual([]);
+      expect(afterPunch.enemyHp).toBeLessThan(afterPunch.enemyMaxHp);
+      const unguardedDamage = 100 - afterPunch.playerHp;
+      expect(unguardedDamage).toBeGreaterThan(0);
+
+      await page.locator('[data-attack="guard"]').click();
+      const afterGuard = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        return {
+          playerStatuses: state.save.run.statuses,
+          playerHp: state.save.run.hp
+        };
+      });
+      expect(afterGuard.playerStatuses).toEqual([{ id: "guard", duration: 1 }]);
+      const guardedDamage = afterPunch.playerHp - afterGuard.playerHp;
+      expect(guardedDamage).toBeLessThan(unguardedDamage);
+    });
+
+    test("centralized enemy status configuration exposes expected defaults and supports configurable damage, duration, and multipliers", async ({ page }) => {
+      await startNewRun(page);
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator("[data-combat-zone]").first().click();
+
+      const res = await page.evaluate(async () => {
+        Math.random = () => 0.5;
+        const cfg = await import("/src/status-config.js");
+        const state = await import("/src/state.js");
+        const combatMod = await import("/src/combat.js");
+
+        const defaultsSnapshot = {
+          BURN_DURATION: cfg.BURN_DURATION,
+          BURN_DMG_PERCENT: cfg.BURN_DMG_PERCENT,
+          BURN_MIN_DMG: cfg.BURN_MIN_DMG,
+          BURN_DMG: cfg.BURN_DMG,
+          POISON_DURATION: cfg.POISON_DURATION,
+          POISON_DMG_PERCENT: cfg.POISON_DMG_PERCENT,
+          POISON_MIN_DMG: cfg.POISON_MIN_DMG,
+          POISON_DMG: cfg.POISON_DMG,
+          STUN_DURATION: cfg.STUN_DURATION,
+          SLOW_DURATION: cfg.SLOW_DURATION,
+          SLOW_DAMAGE_MULTIPLIER: cfg.SLOW_DAMAGE_MULTIPLIER,
+          DEFENSE_DOWN_DURATION: cfg.DEFENSE_DOWN_DURATION,
+          DEFENSE_DOWN_DAMAGE_MULTIPLIER: cfg.DEFENSE_DOWN_DAMAGE_MULTIPLIER
+        };
+
+        const r = state.save.run;
+        r.stats.strength = 10;
+        r.stats.constitution = 3;
+        r.hp = 500;
+        r.maxHp = 500;
+
+        const e = state.combat.enemy;
+        e.maxHp = 100;
+        e.hp = 100;
+        e.res.blunt = 0;
+
+        const heal = { id: "heal", name: "Soin", type: "heal", power: 0, accuracy: 100, mana: 0 };
+        const punch = { id: "punch", name: "Coup de poing", type: "physical", damage: "blunt", power: 5, accuracy: 100, mana: 0 };
+
+        const origBurn = { ...cfg.ENEMY_STATUS_EFFECTS.burn };
+        const origPoison = { ...cfg.ENEMY_STATUS_EFFECTS.poison };
+        const origStun = { ...cfg.ENEMY_STATUS_EFFECTS.stun };
+        const origSlow = { ...cfg.ENEMY_STATUS_EFFECTS.slow };
+        const origDefDown = { ...cfg.ENEMY_STATUS_EFFECTS.defenseDown };
+
+        try {
+          const defaultPoisonDmg = combatMod.calculateStatusDotDamage(e, cfg.ENEMY_STATUS_EFFECTS.poison);
+
+          cfg.ENEMY_STATUS_EFFECTS.poison.damage = 14;
+          e.statuses = [];
+          e.hp = 100;
+          combatMod.applyEnemyStatuses(e, ["poison"]);
+          combatMod.resolveRound(heal);
+          const hpAfterStaticPoison = e.hp;
+
+          cfg.ENEMY_STATUS_EFFECTS.poison.damage = null;
+          cfg.ENEMY_STATUS_EFFECTS.poison.damagePercent = 0.01;
+          cfg.ENEMY_STATUS_EFFECTS.poison.minDamage = 9;
+          e.statuses = [];
+          e.hp = 100;
+          combatMod.applyEnemyStatuses(e, ["poison"]);
+          combatMod.resolveRound(heal);
+          const hpAfterMinPoison = e.hp;
+
+          cfg.ENEMY_STATUS_EFFECTS.stun.duration = 2;
+          e.statuses = [];
+          r.hp = 500;
+          combatMod.applyEnemyStatuses(e, ["stun"]);
+          combatMod.resolveRound(heal);
+          const hpAfterStunR1 = r.hp;
+          const stunRemAfterR1 = e.statuses.find(s => s.id === "stun")?.duration;
+          combatMod.resolveRound(heal);
+          const hpAfterStunR2 = r.hp;
+          const stunRemAfterR2 = e.statuses.find(s => s.id === "stun");
+
+          e.statuses = [];
+          r.hp = 500;
+          combatMod.resolveRound(heal);
+          const baselineEnemyDmg = 500 - r.hp;
+
+          cfg.ENEMY_STATUS_EFFECTS.slow.damageMultiplier = 0.5;
+          r.hp = 500;
+          combatMod.applyEnemyStatuses(e, ["slow"]);
+          combatMod.resolveRound(heal);
+          const halvedSlowEnemyDmg = 500 - r.hp;
+
+          e.statuses = [];
+          e.hp = 100;
+          combatMod.resolveRound(punch);
+          const baselinePunchDmg = 100 - e.hp;
+
+          cfg.ENEMY_STATUS_EFFECTS.defenseDown.damageMultiplier = 2.0;
+          e.hp = 100;
+          e.statuses = [{ id: "defenseDown", duration: 1 }];
+          combatMod.resolveRound(punch);
+          const doubledPunchDmg = 100 - e.hp;
+
+          return {
+            defaultsSnapshot,
+            defaultPoisonDmg,
+            hpAfterStaticPoison,
+            hpAfterMinPoison,
+            hpAfterStunR1,
+            stunRemAfterR1,
+            hpAfterStunR2,
+            stunRemAfterR2,
+            baselineEnemyDmg,
+            halvedSlowEnemyDmg,
+            baselinePunchDmg,
+            doubledPunchDmg
+          };
+        } finally {
+          Object.assign(cfg.ENEMY_STATUS_EFFECTS.burn, origBurn);
+          Object.assign(cfg.ENEMY_STATUS_EFFECTS.poison, origPoison);
+          Object.assign(cfg.ENEMY_STATUS_EFFECTS.stun, origStun);
+          Object.assign(cfg.ENEMY_STATUS_EFFECTS.slow, origSlow);
+          Object.assign(cfg.ENEMY_STATUS_EFFECTS.defenseDown, origDefDown);
+        }
+      });
+
+      expect(res.defaultsSnapshot).toEqual({
+        BURN_DURATION: 3,
+        BURN_DMG_PERCENT: 0.08,
+        BURN_MIN_DMG: 3,
+        BURN_DMG: null,
+        POISON_DURATION: 4,
+        POISON_DMG_PERCENT: 0.06,
+        POISON_MIN_DMG: 2,
+        POISON_DMG: null,
+        STUN_DURATION: 1,
+        SLOW_DURATION: 2,
+        SLOW_DAMAGE_MULTIPLIER: 0.75,
+        DEFENSE_DOWN_DURATION: 2,
+        DEFENSE_DOWN_DAMAGE_MULTIPLIER: 1.25
+      });
+      expect(res.defaultPoisonDmg).toBe(6);
+      expect(res.hpAfterStaticPoison).toBe(86);
+      expect(res.hpAfterMinPoison).toBe(91);
+      expect(res.hpAfterStunR1).toBe(500);
+      expect(res.stunRemAfterR1).toBe(1);
+      expect(res.hpAfterStunR2).toBe(500);
+      expect(res.stunRemAfterR2).toBeUndefined();
+      expect(res.halvedSlowEnemyDmg).toBe(Math.max(1, Math.round(res.baselineEnemyDmg * 0.5)));
+      expect(res.doubledPunchDmg).toBe(res.baselinePunchDmg * 2);
+    });
+
+    test("guard has finite duration, refreshes predictably without stacking, expires cleanly, and clears on combat end", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.learned = ["punch", "guard"];
+        save.run.equippedAttacks = ["punch", "guard", null, null];
+        save.run.stats.strength = 4;
+        save.run.stats.constitution = 3;
+        save.run.hp = 200;
+        save.run.maxHp = 200;
+        save.run.mana = 50;
+      });
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.evaluate(() => {
+        Math.random = () => 0.5;
+      });
+      await page.locator("[data-combat-zone]").first().click();
+
+      await page.locator('[data-attack="guard"]').click();
+      await expect(page.locator(".player-statuses")).toContainText("Protection (1 t.)");
+
+      const r1 = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        state.combat.enemy.hp = 200;
+        state.combat.enemy.maxHp = 200;
+        return {
+          hp: state.save.run.hp,
+          statuses: state.save.run.statuses.map(s => ({ ...s }))
+        };
+      });
+      expect(r1.statuses).toEqual([{ id: "guard", duration: 1 }]);
+      const dmgTurn1 = 200 - r1.hp;
+
+      await page.locator('[data-attack="guard"]').click();
+      const afterRefresh = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        return state.save.run.statuses.map(s => ({ ...s }));
+      });
+      expect(afterRefresh).toEqual([{ id: "guard", duration: 1 }]);
+
+      await page.locator('[data-attack="punch"]').click();
+      await expect(page.locator(".player-statuses")).toContainText("Statuts : Aucun");
+      await expect(page.locator(".battle-log")).toContainText("Effet expirÃ©");
+
+      const hpBeforeUnguarded = await page.evaluate(async () => (await import("/src/state.js")).save.run.hp);
+      await page.locator('[data-attack="punch"]').click();
+      const hpAfterUnguarded = await page.evaluate(async () => (await import("/src/state.js")).save.run.hp);
+      const unguardedDmg = hpBeforeUnguarded - hpAfterUnguarded;
+      expect(unguardedDmg).toBeGreaterThan(dmgTurn1);
+
+      await page.locator('[data-attack="guard"]').click();
+      await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        state.combat.enemy.hp = 1;
+      });
+      await page.locator('[data-attack="punch"]').click();
+      const afterCombat = await page.evaluate(async () => (await import("/src/state.js")).save.run.statuses);
+      expect(afterCombat).toEqual([]);
+    });
+
+    test("weapon attacks require an equipped compatible weapon, block inventory-only usage, and consume neither mana nor turn", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.classId = "knight";
+        save.run.classHistory = ["warrior", "knight"];
+        save.run.stats.strength = 8;
+        save.run.mana = 25;
+        save.run.inventory["iron-sword"] = 1;
+        save.run.equipment = {};
+        save.run.learned = ["punch", "slash", "knight-slash"];
+        save.run.equippedAttacks = ["punch", "slash", "knight-slash", null];
+      });
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.evaluate(() => {
+        Math.random = () => 0.5;
+      });
+      await page.locator("[data-combat-zone]").first().click();
+
+      await expect(page.locator('[data-attack-card="knight-slash"]')).toContainText("Arme requise : Ã‰pÃ©es");
+      await expect(page.locator('[data-attack="knight-slash"]')).toBeDisabled();
+      await expect(page.locator('[data-attack="slash"]')).toBeDisabled();
+      await expect(page.locator('[data-attack="punch"]')).toBeEnabled();
+
+      const blockedCheck = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        const combatMod = await import("/src/combat.js");
+        const beforeMana = state.save.run.mana;
+        const beforeTurn = state.combat.turn;
+        const beforeEnemyHp = state.combat.enemy.hp;
+        const beforePlayerHp = state.save.run.hp;
+
+        combatMod.chooseAttack("knight-slash");
+
+        return {
+          manaUnchanged: state.save.run.mana === beforeMana,
+          turnUnchanged: state.combat.turn === beforeTurn,
+          enemyHpUnchanged: state.combat.enemy.hp === beforeEnemyHp,
+          playerHpUnchanged: state.save.run.hp === beforePlayerHp,
+          toastText: document.querySelector("#toast").textContent
+        };
+      });
+
+      expect(blockedCheck.manaUnchanged).toBe(true);
+      expect(blockedCheck.turnUnchanged).toBe(true);
+      expect(blockedCheck.enemyHpUnchanged).toBe(true);
+      expect(blockedCheck.playerHpUnchanged).toBe(true);
+      expect(blockedCheck.toastText).toContain("Arme requise : Ã‰pÃ©es");
+
+      await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        const ui = await import("/src/ui.js");
+        state.save.run.equipment.main = "iron-sword";
+        ui.renderGame();
+      });
+      await expect(page.locator('[data-attack="knight-slash"]')).toBeEnabled();
+      await page.locator('[data-attack="knight-slash"]').click();
+
+      const afterSwordAttack = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        return {
+          mana: state.save.run.mana,
+          turn: state.combat.turn,
+          enemyHp: state.combat.enemy.hp,
+          enemyMaxHp: state.combat.enemy.maxHp
+        };
+      });
+      expect(afterSwordAttack.mana).toBe(22);
+      expect(afterSwordAttack.turn).toBe(2);
+      expect(afterSwordAttack.enemyHp).toBeLessThan(afterSwordAttack.enemyMaxHp);
+    });
+
+    test("scales victory class XP with zone difficulty", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.classId = "warrior";
+        save.run.classXP = 0;
+      });
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator('[data-combat-zone="forest"]').click();
+
+      await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        const combatMod = await import("/src/combat.js");
+        state.combat.enemy.hp = 1;
+        combatMod.resolveRound({ id: "punch", name: "Coup de poing", type: "physical", damage: "blunt", power: 10, accuracy: 100, mana: 0 });
+      });
+
+      const saved = await getSave(page);
+      expect(saved.run.classXP).toBe(0.75);
+    });
   });
-  await page.reload();
-
-  const migrated = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
-  expect(migrated.classHistory).toEqual(expect.arrayContaining(["warrior", "knight"]));
-  expect(migrated.equipment.main).toBe("warrior-blade");
-  expect(migrated.learned).toEqual(["punch", "warrior-strike", "knight-slash"]);
-  expect(migrated.inventory["warrior-blade"]).toBe(1);
-});
+}
 
 
+================================================
+FILE: tests/suites/lifecycle-ui.js
+================================================
+import { expect, test } from "@playwright/test";
+import { getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
+
+export function registerLifecycleUiTests() {
+  test.describe("Cycle de vie & Interface", () => {
+    test("loads the creation screen without runtime errors", async ({ page }) => {
+      const pageErrors = [];
+      page.on("pageerror", error => pageErrors.push(error.message));
+
+      await page.reload();
+
+      await expect(page.locator("#create-screen")).toBeVisible();
+      await expect(page.locator("#class-options input")).toHaveCount(5);
+      await expect(page.locator("#job-options input")).toHaveCount(7);
+      expect(pageErrors).toEqual([]);
+    });
+
+    test("creates a life and persists the selected character", async ({ page }) => {
+      await startNewRun(page, { name: "Mira", classId: "none", jobId: "none" });
+
+      await expect(page.locator("#game-screen")).toBeVisible();
+      await expect(page.locator("#tab-content")).toContainText("Mira");
+
+      const saved = await getSave(page);
+      expect(saved.run).toMatchObject({ name: "Mira", age: 16, classId: "none", jobId: "none" });
+    });
+
+    test("turns Terminer sa vie into a voluntary death", async ({ page }) => {
+      await startNewRun(page, { name: "Mira" });
+      page.once("dialog", dialog => dialog.accept());
+      await page.getByRole("button", { name: "Terminer sa vie" }).click();
+
+      const saved = await getSave(page);
+      expect(saved.run).toBeNull();
+      expect(saved.legacy.deaths).toBe(1);
+      expect(saved.legacy.abandoned).toBe(0);
+      expect(saved.legacy.characters[0]).toMatchObject({
+        name: "Mira",
+        reason: "Personnage tuÃ© volontairement pour commencer une nouvelle vie."
+      });
+    });
+
+    test("rounds displayed floating-point values to two decimals", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.stats.magic = 3.125;
+        save.run.jobXP = 2.345;
+      });
+
+      await expect(page.locator("#tab-content")).toContainText("3.13");
+      await expect(page.locator("#tab-content")).toContainText("2.35 XP");
+      await expect(page.locator("#tab-content")).not.toContainText("3.125");
+    });
+
+    test("uses a random name when the name is empty and shows the complete summary", async ({ page }) => {
+      await startNewRun(page);
+
+      const saved = await getSave(page);
+      expect(saved.run.name).toMatch(/^[A-Za-zÃ€-Ã¿-]+$/);
+      await expect(page.locator("#tab-content")).toContainText("Classe : Sans classe");
+      await expect(page.locator("#tab-content")).toContainText("MÃ©tier : Sans mÃ©tier");
+      await expect(page.locator("#tab-content")).toContainText("PV");
+      await expect(page.locator("#tab-content")).toContainText("Mana");
+      await expect(page.locator("#event-log")).toContainText("Naissance");
+    });
+
+    test("shows equipment stat contributions separately in the summary", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.stats.luck = 3;
+        save.run.equipment.accessory1 = "luck-charm";
+      });
+
+      await expect(page.locator("#tab-content")).toContainText("Chance 5 (2)");
+    });
+
+    test("initializes mana at maximum and allows stats above twenty", async ({ page }) => {
+      await startNewRun(page);
+      const initial = (await getSave(page)).run;
+      expect(initial.mana).toBe(25 + initial.stats.magic * 4 + initial.stats.knowledge * 2);
+
+      await patchSave(page, save => {
+        save.run.stats.strength = 20;
+      });
+      await page.evaluate(() => {
+        Math.random = () => 0.99;
+      });
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "EntraÃ®nement" }).click();
+      await page.locator('[data-action="train:physical"]').click();
+
+      const after = (await getSave(page)).run;
+      expect(after.stats.strength).toBeGreaterThan(20);
+    });
+
+    test("shows the life journal in summary instead of inherited passives", async ({ page }) => {
+      await startNewRun(page);
+      await expect(page.locator("#tab-content")).not.toContainText("Passifs hÃ©ritÃ©s");
+      await expect(page.locator("#tab-content")).toContainText("Journal de vie");
+      await expect(page.locator("#summary-event-log")).toContainText("Naissance");
+    });
+
+    test("an action advances the age and writes to the life log", async ({ page }) => {
+      await startNewRun(page, { name: "Nora" });
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.locator('[data-action="study:general"]').click();
+
+      await expect(page.locator("#event-log")).toContainText("Ã‰tude accomplie");
+      const saved = await getSave(page);
+      expect(saved.run.age).toBe(17);
+    });
+
+    test("restores an existing life after a reload", async ({ page }) => {
+      await startNewRun(page, { name: "Iris" });
+      await page.reload();
+
+      await expect(page.locator("#game-screen")).toBeVisible();
+      await expect(page.locator("#tab-content")).toContainText("Iris");
+      await expect(page.locator("#event-log")).toContainText("Naissance");
+    });
+  });
+}
 
 
+================================================
+FILE: tests/suites/progression-legacy.js
+================================================
+import { expect, test } from "@playwright/test";
+import { getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
 
+export function registerProgressionLegacyTests() {
+  test.describe("HÃ©ritage & Progression historique", () => {
+    test("only displays inherited domains above beginner with their best character and effect", async ({ page }) => {
+      await startNewRun(page, { name: "Nora" });
+      await patchSave(page, save => {
+        save.legacy.heritageDomains.sword.lastLevel = 0;
+        save.legacy.heritageDomains.mage.lastLevel = 1;
+        save.legacy.heritageDomains.mage.lastCharacter = "Mira";
+        save.legacy.heritageDomains.mage.permanent = { lifeExpectancy: 1 };
+      });
+      await page.getByRole("button", { name: "HÃ©ritage" }).click();
+
+      await expect(page.locator("#tab-content")).toContainText("Mage");
+      await expect(page.locator("#tab-content")).toContainText("Meilleur rang atteint : Apprenti Â· par Mira");
+      await expect(page.locator("#tab-content")).toContainText("Effets : +0.5 ans d'espÃ©rance de vie");
+      await expect(page.locator("#tab-content")).not.toContainText("Ã‰pÃ©es");
+    });
+
+    test("uses previous best levels for growth experience and life expectancy", async ({ page }) => {
+      await startNewRun(page, { name: "Iris" });
+      await patchSave(page, save => {
+        save.run.classId = "mage";
+        save.run.jobId = "farmer";
+        save.run.classXP = 0;
+        save.run.jobXP = 0;
+        save.legacy.heritageDomains.warrior.lastLevel = 1;
+        save.legacy.heritageDomains.mage.lastLevel = 2;
+        save.legacy.heritageDomains.farmer.lastLevel = 1;
+        save.legacy.heritageDomains.merchant.lastLevel = 3;
+      });
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Travailler" }).click();
+      await page.locator('[data-action="work"]').click();
+      const after = (await getSave(page)).run;
+
+      expect(after.jobXP).toBe(1);
+      expect(after.classXP).toBe(0);
+      await page.locator('[data-tab="summary"]').click();
+      await expect(page.locator("#tab-content")).toContainText("EspÃ©rance de vie : 33.5 ans");
+      await expect(page.locator("#tab-content")).not.toContainText("Potentiel de classe");
+    });
+
+    test("uses the historical class level when gaining class experience", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.classId = "mage";
+        save.run.classXP = 0;
+        save.run.learned = ["punch", "mana-sphere"];
+        save.run.equippedAttacks = ["punch", "mana-sphere", null, null];
+        save.legacy.heritageDomains.mage.lastLevel = 2;
+      });
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator("[data-combat-zone]").first().click();
+      await page.locator('[data-attack="mana-sphere"]').click();
+
+      const saved = await getSave(page);
+      expect(saved.run.classXP).toBe(1.25);
+    });
+
+    test("includes primary stats and class/job levels in character history", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.legacy.characters = [
+          {
+            name: "Mira",
+            stats: { strength: 7, magic: 4, agility: 5, constitution: 6, knowledge: 3, luck: 2 },
+            classId: "warrior",
+            jobId: "farmer",
+            age: 24,
+            classLevel: "Apprenti (8 XP)",
+            jobLevel: "InitiÃ© (24 XP)"
+          }
+        ];
+      });
+      await page.getByRole("button", { name: "HÃ©ritage" }).click();
+      await expect(page.locator("#tab-content")).toContainText("Mira");
+      await expect(page.locator("#tab-content")).toContainText("Force 7");
+      await expect(page.locator("#tab-content")).toContainText("Classe : Guerrier (Apprenti (8 XP))");
+      await expect(page.locator("#tab-content")).toContainText("MÃ©tier : Fermier (InitiÃ© (24 XP))");
+    });
+
+    test("legacy saves without classHistory remain compatible and preserve existing gear and attacks", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        delete save.run.classHistory;
+        save.run.classId = "knight";
+        save.run.classXPById = { warrior: 10, knight: 4 };
+        save.run.learned = ["punch", "warrior-strike", "knight-slash"];
+        save.run.equippedAttacks = ["punch", "warrior-strike", "knight-slash", null];
+        save.run.equipment = { main: "warrior-blade" };
+        save.run.inventory = { "warrior-blade": 1, "health-potion": 1 };
+        save.run.statuses = ["guard"];
+      });
+
+      const migrated = (await getSave(page)).run;
+      expect(migrated.classHistory).toEqual(expect.arrayContaining(["warrior", "knight"]));
+      expect(migrated.equipment.main).toBe("warrior-blade");
+      expect(migrated.learned).toEqual(["punch", "warrior-strike", "knight-slash"]);
+      expect(migrated.inventory["warrior-blade"]).toBe(1);
+    });
+  });
+}
+
+
+================================================
+FILE: tests/suites/unlocks-all.js
+================================================
+import { expect, test } from "@playwright/test";
+import { disableRandomEvents, getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
+
+export function registerAllUnlocksTests() {
+  test.describe("DÃ©blocage de toutes les classes et mÃ©tiers", () => {
+    test("unlocks gambler after 20 explorations and luckyman at 6 live luck via UI", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.stats.strength = 500;
+        save.run.stats.luck = 1;
+        save.legacy.heritageDomains.warrior.lastLevel = 20;
+      });
+      await disableRandomEvents(page);
+
+      let saved = await getSave(page);
+      expect(saved.run.explorations).toBe(0);
+
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      for (let i = 0; i < 20; i++) {
+        await page.locator("[data-explore-zone]").first().click();
+      }
+
+      saved = await getSave(page);
+      expect(saved.run.explorations).toBe(20);
+      expect(saved.legacy.unlockedJobs).toContain("gambler");
+      expect(saved.legacy.unlockedClasses).not.toContain("luckyman");
+
+      await page.getByRole("button", { name: "Classes / mÃ©tiers" }).click();
+      await expect(page.locator('[data-select-job="gambler"]')).toBeVisible();
+      await expect(page.locator('[data-select-class="luckyman"]')).toHaveCount(0);
+
+      // Passe la Chance Ã  5.9 puis effectue une exploration (+0.15 Chance) pour dÃ©clencher unlockChecks()
+      await patchSave(page, save => {
+        save.run.stats.luck = 5.9;
+      });
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator("[data-explore-zone]").first().click();
+
+      saved = await getSave(page);
+      expect(saved.run.stats.luck).toBeGreaterThanOrEqual(6);
+      expect(saved.legacy.unlockedClasses).toContain("luckyman");
+
+      await page.getByRole("button", { name: "Classes / mÃ©tiers" }).click();
+      await expect(page.locator('[data-select-class="luckyman"]')).toBeVisible();
+    });
+
+    test("verifies unlock conditions for all base and hidden classes", async ({ page }) => {
+      await startNewRun(page);
+
+      const results = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        const actions = await import("/src/actions.js");
+        const data = await import("/src/game-data.js");
+
+        const baseState = () => {
+          state.save.legacy.unlockedClasses = ["none"];
+          state.save.legacy.primalHeart = false;
+          state.save.run.classId = "none";
+          state.save.run.inventory = { "health-potion": 1 };
+          state.save.run.stats = { strength: 3, magic: 3, agility: 3, constitution: 3, knowledge: 3, luck: 3 };
+          state.save.run.maxStats = { ...state.save.run.stats };
+          state.save.run.explorations = 0;
+          state.save.run.goldSpent = 0;
+          state.save.run.discoveredZones = [];
+          state.save.run.clearedZones = [];
+          state.save.run.itemsFound = 0;
+          Object.keys(state.save.run.weaponMastery).forEach(k => (state.save.run.weaponMastery[k].xp = 0));
+          Object.keys(state.save.run.elementMastery).forEach(k => (state.save.run.elementMastery[k].xp = 0));
+        };
+
+        const cfg = data.GAME_CONFIG;
+        const scenarios = [
+          { id: "warrior", setup: () => { state.save.run.stats.strength = cfg.STAT_UNLOCK; state.save.run.maxStats.strength = cfg.STAT_UNLOCK; } },
+          { id: "mage", setup: () => { state.save.run.stats.magic = cfg.STAT_UNLOCK; state.save.run.maxStats.magic = cfg.STAT_UNLOCK; } },
+          { id: "ranger", setup: () => { state.save.run.stats.agility = cfg.STAT_UNLOCK; state.save.run.maxStats.agility = cfg.STAT_UNLOCK; } },
+          {
+            id: "luckyman",
+            setupBefore: () => { state.save.run.maxStats.luck = cfg.STAT_UNLOCK; state.save.run.stats.luck = 3; },
+            setup: () => { state.save.run.stats.luck = cfg.STAT_UNLOCK; }
+          },
+          { id: "knight", wrongClass: "mage", setup: () => { state.save.run.classId = "warrior"; state.save.run.weaponMastery.sword.xp = cfg.EXP_UNLOCK; } },
+          { id: "lancer", wrongClass: "mage", setup: () => { state.save.run.classId = "warrior"; state.save.run.weaponMastery.spear.xp = cfg.EXP_UNLOCK; } },
+          { id: "hammerer", wrongClass: "mage", setup: () => { state.save.run.classId = "warrior"; state.save.run.weaponMastery.hammer.xp = cfg.EXP_UNLOCK; } },
+          { id: "reaver", wrongClass: "mage", setup: () => { state.save.run.classId = "warrior"; state.save.run.weaponMastery.axe.xp = cfg.EXP_UNLOCK; } },
+          { id: "fireMage", wrongClass: "warrior", setup: () => { state.save.run.classId = "mage"; state.save.run.elementMastery.fire.xp = cfg.EXP_UNLOCK; } },
+          { id: "iceMage", wrongClass: "warrior", setup: () => { state.save.run.classId = "mage"; state.save.run.elementMastery.ice.xp = cfg.EXP_UNLOCK; } },
+          { id: "windMage", wrongClass: "warrior", setup: () => { state.save.run.classId = "mage"; state.save.run.elementMastery.wind.xp = cfg.EXP_UNLOCK; } },
+          { id: "earthMage", wrongClass: "warrior", setup: () => { state.save.run.classId = "mage"; state.save.run.elementMastery.earth.xp = cfg.EXP_UNLOCK; } },
+          { id: "evoker", wrongClass: "warrior", setup: () => { state.save.run.classId = "mage"; state.save.run.weaponMastery.catalyst.xp = cfg.EXP_UNLOCK; } },
+          {
+            id: "primordial",
+            wrongClass: "warrior",
+            setup: () => {
+              state.save.run.classId = "mage";
+              state.save.run.inventory["primal-heart"] = 1;
+            },
+            trigger: () => {
+              actions.useItem("primal-heart");
+            }
+          },
+          { id: "archer", wrongClass: "warrior", setup: () => { state.save.run.classId = "ranger"; state.save.run.weaponMastery.bow.xp = cfg.EXP_UNLOCK; } },
+          { id: "rogue", wrongClass: "warrior", setup: () => { state.save.run.classId = "ranger"; state.save.run.weaponMastery.dagger.xp = cfg.EXP_UNLOCK; } },
+          {
+            id: "relicHunter",
+            wrongClass: "warrior",
+            setup: () => {
+              state.save.run.classId = "ranger";
+              state.save.run.discoveredZones = ["forest", "ruins", "canyon", "crypt", "catacombs"];
+              state.save.run.itemsFound = 8;
+            }
+          },
+          { id: "richman", wrongClass: "warrior", setup: () => { state.save.run.classId = "luckyman"; state.save.run.goldSpent = cfg.GOLD_SPENT_UNLOCK; } },
+          { id: "fateProdigy", wrongClass: "warrior", setup: () => { state.save.run.classId = "luckyman"; state.save.run.clearedZones = ["catacombs"]; } }
+        ];
+
+        const allClassIds = Object.keys(data.CLASSES).filter(id => id !== "none");
+        const report = [];
+
+        for (const sc of scenarios) {
+          baseState();
+          if (sc.setupBefore) sc.setupBefore();
+          actions.unlockChecks();
+          const unlockedBefore = state.save.legacy.unlockedClasses.includes(sc.id);
+
+          let unlockedBeforeTrigger = false;
+          if (sc.trigger) {
+            baseState();
+            sc.setup();
+            actions.unlockChecks();
+            unlockedBeforeTrigger = state.save.legacy.unlockedClasses.includes(sc.id);
+          }
+
+          let blockedWithWrongParent = true;
+          if (sc.wrongClass) {
+            baseState();
+            sc.setup();
+            state.save.run.classId = sc.wrongClass;
+            if (sc.trigger) sc.trigger();
+            actions.unlockChecks();
+            blockedWithWrongParent = !state.save.legacy.unlockedClasses.includes(sc.id);
+          }
+
+          baseState();
+          sc.setup();
+          if (sc.trigger) sc.trigger();
+          actions.unlockChecks();
+          const unlockedAfter = state.save.legacy.unlockedClasses.includes(sc.id);
+
+          report.push({
+            id: sc.id,
+            unlockedBefore: unlockedBefore || unlockedBeforeTrigger,
+            blockedWithWrongParent,
+            unlockedAfter,
+            unlockFn: data.CLASSES[sc.id]?.unlock?.toString()
+          });
+        }
+
+        return {
+          coveredCount: scenarios.length,
+          totalCount: allClassIds.length,
+          report
+        };
+      });
+
+      expect(results.coveredCount).toBe(results.totalCount);
+      for (const entry of results.report) {
+        expect(entry.unlockedBefore, `${entry.id} should stay locked until requirements are used/met (${entry.unlockFn})`).toBe(false);
+        expect(entry.blockedWithWrongParent, `${entry.id} should require parent class (${entry.unlockFn})`).toBe(true);
+        expect(entry.unlockedAfter, `${entry.id} should unlock when requirements are met (${entry.unlockFn})`).toBe(true);
+      }
+    });
+
+    test("verifies unlock conditions for all jobs", async ({ page }) => {
+      await startNewRun(page);
+
+      const results = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        const actions = await import("/src/actions.js");
+        const data = await import("/src/game-data.js");
+
+        const baseState = () => {
+          state.save.legacy.unlockedJobs = ["none"];
+          state.save.legacy.goldEarned = 0;
+          state.save.run.stats = { strength: 3, magic: 3, agility: 3, constitution: 3, knowledge: 3, luck: 3 };
+          state.save.run.maxStats = { ...state.save.run.stats };
+          state.save.run.explorations = 0;
+          state.save.run.workActions = 0;
+          state.save.run.studyActions = 0;
+          state.save.run.materials = 0;
+          state.save.run.ingredients = 0;
+        };
+
+        const cfg = data.GAME_CONFIG;
+        const scenarios = [
+          { id: "farmer", setup: () => { state.save.run.workActions = cfg.JOB_ACTION_UNLOCK; } },
+          { id: "merchant", setup: () => { state.save.legacy.goldEarned = 200; } },
+          { id: "gambler", setup: () => { state.save.run.explorations = cfg.EXPLORE_UNLOCK; } },
+          { id: "scholar", setup: () => { state.save.run.studyActions = cfg.JOB_ACTION_UNLOCK; } },
+          { id: "blacksmith", setup: () => { state.save.run.materials = cfg.JOB_RESOURCE_UNLOCK; } },
+          { id: "alchemist", setup: () => { state.save.run.ingredients = cfg.JOB_RESOURCE_UNLOCK; } }
+        ];
+
+        const allJobIds = Object.keys(data.JOBS).filter(id => id !== "none");
+        const report = [];
+
+        for (const sc of scenarios) {
+          baseState();
+          actions.unlockChecks();
+          const unlockedBefore = state.save.legacy.unlockedJobs.includes(sc.id);
+
+          sc.setup();
+          actions.unlockChecks();
+          const unlockedAfter = state.save.legacy.unlockedJobs.includes(sc.id);
+          report.push({
+            id: sc.id,
+            unlockedBefore,
+            unlockedAfter,
+            unlockFn: data.JOBS[sc.id]?.unlock?.toString()
+          });
+        }
+
+        return {
+          coveredCount: scenarios.length,
+          totalCount: allJobIds.length,
+          report
+        };
+      });
+
+      expect(results.coveredCount).toBe(results.totalCount);
+      for (const entry of results.report) {
+        expect(entry.unlockedBefore, `${entry.id} should start locked`).toBe(false);
+        expect(entry.unlockedAfter, `${entry.id} should unlock when requirements are met (${entry.unlockFn})`).toBe(true);
+      }
+    });
+  });
+}
 
 
 ================================================
