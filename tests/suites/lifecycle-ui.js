@@ -120,3 +120,25 @@ export function registerLifecycleUiTests() {
     });
   });
 }
+test("spawns a new character with current mana equal to effective maxMana", async ({ page }) => {
+      await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        state.save.legacy.unlockedClasses = ["none", "mage"];
+        state.save.legacy.heritageDomains.manaExpansion.lastLevel = 2; // +20 maxMana permanent
+        state.persist();
+      });
+      await page.reload();
+
+      await startNewRun(page, { classId: "mage" });
+
+      const spawnState = await page.evaluate(async () => {
+        const formulas = await import("/src/formulas.js");
+        const state = await import("/src/state.js");
+        return {
+          mana: state.save.run.mana,
+          maxMana: formulas.totals().maxMana
+        };
+      });
+
+      expect(spawnState.mana).toBe(spawnState.maxMana);
+    });

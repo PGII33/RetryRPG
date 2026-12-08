@@ -678,9 +678,7 @@ export function startLife(e) {
   const enteredName = String(data.get("name") || "").trim();
   r.name = enteredName || RANDOM_NAMES[Math.floor(Math.random() * RANDOM_NAMES.length)];
   r.maxStats = { ...r.stats };
-  save.legacy.talents.filter(t => !t.classId || t.classId === r.classId).forEach(t => {
-    r.stats[t.stat] += t.amount;
-  });
+  save.legacy.talents.filter(t => !t.classId || t.classId === r.classId).forEach(t => { r.stats[t.stat] += t.amount; });
   r.talents = [...save.legacy.talents];
   const classStatBonus = save.legacy.classStatBonuses[r.classId];
   if (classStatBonus && CLASSES[r.classId].stat) r.stats[CLASSES[r.classId].stat] += classStatBonus;
@@ -694,14 +692,14 @@ export function startLife(e) {
   if (cls.stat) r.stats[cls.stat]++;
   if (job.stat) r.stats[job.stat]++;
   r.maxStats = { ...r.stats };
-  r.mana = 25 + r.stats.magic * 4 + r.stats.knowledge * 2;
   r.classHistory = r.classId && r.classId !== "none" ? classLineage(r.classId) : [];
   ensureClassAttack(r);
   const starterItem = grantStartingEquipment(r);
   setSaveRun(r);
+  r.mana = totals().maxMana;
   log("Naissance. Les héritages accélèrent l'apprentissage de cette génération.");
   if (starterItem) {
-    log(`Équipement de départ obtenu : ${itemName(starterItem.id)}.`);
+    log(`Équipement de départ obtenu : ${starterItem.name}.`);
   }
   unlockChecks();
   persist();

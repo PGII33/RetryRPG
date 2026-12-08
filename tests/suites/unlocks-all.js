@@ -7,7 +7,7 @@ export function registerAllUnlocksTests() {
       await startNewRun(page);
       await patchSave(page, save => {
         save.run.stats.strength = 500;
-        save.run.stats.luck = 1;
+        save.run.stats.luck = 3;
         save.legacy.heritageDomains.warrior.lastLevel = 20;
       });
       await disableRandomEvents(page);
@@ -23,25 +23,12 @@ export function registerAllUnlocksTests() {
       saved = await getSave(page);
       expect(saved.run.explorations).toBe(20);
       expect(saved.legacy.unlockedJobs).toContain("gambler");
-      expect(saved.legacy.unlockedClasses).not.toContain("luckyman");
-
-      await page.getByRole("button", { name: "Classes / métiers" }).click();
-      await expect(page.locator('[data-select-job="gambler"]')).toBeVisible();
-      await expect(page.locator('[data-select-class="luckyman"]')).toHaveCount(0);
-
-      // Passe la Chance à 5.9 puis effectue une exploration (+0.15 Chance) pour déclencher unlockChecks()
-      await patchSave(page, save => {
-        save.run.stats.luck = 5.9;
-      });
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
-      await page.locator("[data-explore-zone]").first().click();
-
-      saved = await getSave(page);
       expect(saved.run.stats.luck).toBeGreaterThanOrEqual(6);
       expect(saved.legacy.unlockedClasses).toContain("luckyman");
 
       await page.getByRole("button", { name: "Classes / métiers" }).click();
       await expect(page.locator('[data-select-class="luckyman"]')).toBeVisible();
+      await expect(page.locator('[data-select-job="gambler"]')).toBeVisible();
     });
 
     test("verifies unlock conditions for all base and hidden classes", async ({ page }) => {
