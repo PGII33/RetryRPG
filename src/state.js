@@ -255,7 +255,12 @@ export function addItem(id, amount = 1) {
 export function removeItem(id, amount = 1) {
   if (!save.run) return;
   save.run.inventory[id] = Math.max(0, qty(id) - amount);
-  if (!save.run.inventory[id]) delete save.run.inventory[id];
+  if (!save.run.inventory[id]) {
+    delete save.run.inventory[id];
+    Object.entries(save.run.equipment || {}).forEach(([slot, eqId]) => {
+      if (eqId === id) delete save.run.equipment[slot];
+    });
+  }
 }
 
 export function equippedBonuses() {

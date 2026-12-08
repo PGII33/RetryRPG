@@ -1488,4 +1488,35 @@ test("blacksmith permanently upgrades equipment by itemId across lives without l
   await expect(page.locator("#event-log")).toContainText("Épée de fer +12");
 });
 
+test("unequips an equipped item when its last copy is removed or sold", async ({ page }) => {
+  await page.getByRole("button", { name: "Commencer à 16 ans" }).click();
 
+  await page.evaluate(() => {
+    const save = JSON.parse(localStorage.getItem("retry-rpg-save-v2"));
+    save.run.inventory = {
+      ...save.run.inventory,
+      "iron-sword": 2
+    };
+    save.run.equipment = {
+      ...save.run.equipment,
+      main: "iron-sword"
+    };
+    localStorage.setItem("retry-rpg-save-v2", JSON.stringify(save));
+  });
+
+  await page.reload();
+  await page.getByRole("button", { name: "Équipement & Inventaire" }).click();
+
+  // Vendre 1 exemplaire sur 2 : il en reste 1, donc l'épée reste équipée
+  await page.locator('[data-sell="iron-sword"]').click();
+  let savedRun = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
+  expect(savedRun.inventory["iron-sword"]).toBe(1);
+  expect(savedRun.equipment.main).toBe("iron-sword");
+
+  // Vendre le dernier exemplaire : l'épée doit être automatiquement déséquipée
+  await page.locator('[data-sell="iron-sword"]').click();
+  savedRun = await page.evaluate(() => JSON.parse(localStorage.getItem("retry-rpg-save-v2")).run);
+  expect(savedRun.inventory["iron-sword"]).toBeUndefined();
+  expect(savedRun.equipment.main).toBeUndefined();
+  await expect(page.locator("#tab-content")).not.toContainText("Épée de fer");
+});
