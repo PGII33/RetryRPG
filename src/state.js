@@ -1,5 +1,5 @@
 import {
-  STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, ATTACKS, CLASSES, ITEMS, emptyMastery
+  STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, ATTACKS, CLASSES, ITEMS, COMPANIONS, emptyMastery
 } from "./game-data.js";
 import { loadSave, saveGame } from "./storage.js";
 import { heritageProgress, ensureClassAttack } from "./progression.js";
@@ -62,6 +62,7 @@ export function newRun() {
     shopStock: ["iron-sword", "leather-hood", "health-potion", "old-gem"],
     learned: ["punch"],
     equippedAttacks: ["punch", null, null, null],
+    unlockedCompanions: [],
     selectedCompanions: [],
     allyAutoModes: { player: false },
     log: []
@@ -130,7 +131,12 @@ export function normalizeRun(r) {
   r.learned = [...new Set(r.learned)];
   if (!r.learned.includes("punch")) r.learned.unshift("punch");
   r.equippedAttacks ||= ["punch", null, null, null];
-  r.selectedCompanions = Array.isArray(r.selectedCompanions) ? [...new Set(r.selectedCompanions)].slice(0, 2) : [];
+  r.unlockedCompanions = Array.isArray(r.unlockedCompanions)
+    ? [...new Set(r.unlockedCompanions.filter(id => COMPANIONS.some(c => c.id === id)))]
+    : [];
+  r.selectedCompanions = Array.isArray(r.selectedCompanions)
+    ? [...new Set(r.selectedCompanions.filter(id => r.unlockedCompanions.includes(id)))].slice(0, 2)
+    : [];
   if (!r.allyAutoModes || typeof r.allyAutoModes !== "object") r.allyAutoModes = {};
   if (typeof r.allyAutoModes.player !== "boolean") r.allyAutoModes.player = false;
   r.shopStock ||= ["iron-sword", "leather-hood", "health-potion", "old-gem"];

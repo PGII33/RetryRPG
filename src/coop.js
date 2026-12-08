@@ -25,7 +25,7 @@ const handlers = {
   onState: null,
   onGuestAction: null,
   onGuestToggleAuto: null,
-  onReward: null,
+  onFinish: null,
   onStatusChange: null
 };
 
@@ -155,7 +155,7 @@ export function createPlayerSnapshot() {
     equippedAttacks: attackList,
     attackDetails,
     equippedWeapons,
-    auto: Boolean(r.allyAutoModes?.["player-2"])
+    auto: Boolean(r.allyAutoModes?.guest)
   };
 }
 
@@ -341,13 +341,13 @@ export function sendCoopMessage(msg) {
 }
 
 export function sendCoopState(combatObj) {
-  if (coopState.role !== "host" || !isCoopConnected()) return false;
+  if (!combatObj?.isCoop || coopState.role !== "host" || !isCoopConnected()) return false;
   return sendCoopMessage({ type: "STATE", combat: combatObj });
 }
 
-export function sendCoopReward(rewardInfo) {
+export function sendCoopFinish(finishInfo) {
   if (coopState.role !== "host" || !isCoopConnected()) return false;
-  return sendCoopMessage({ type: "REWARD", ...rewardInfo });
+  return sendCoopMessage({ type: "COOP_FINISH", ...finishInfo });
 }
 
 export function handleCoopMessage(rawOrObj) {
@@ -370,8 +370,8 @@ export function handleCoopMessage(rawOrObj) {
     handlers.onGuestToggleAuto(msg);
     return;
   }
-  if (msg.type === "REWARD" && typeof handlers.onReward === "function") {
-    handlers.onReward(msg);
+  if (msg.type === "COOP_FINISH" && typeof handlers.onFinish === "function") {
+    handlers.onFinish(msg);
   }
 }
 

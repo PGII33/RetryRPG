@@ -1,12 +1,24 @@
-import { CLASSES, SLOTS } from "./game-data.js";
-import { fmtBonuses, fmtNumber, item, itemName, itemBonuses, statName } from "./game-helpers.js";
+import { CLASSES, SLOTS, COMPANIONS } from "./game-data.js";
+import { esc, fmtBonuses, fmtNumber, item, itemName, itemBonuses, statName } from "./game-helpers.js";
 import { save, qty } from "./state.js";
 import { totals } from "./formulas.js";
 import { canUseClassItem } from "./activities.js";
 
 export function marketMarkup() {
   const r = save.run;
-  return `<div class="panel"><h2>Commerce</h2><p class="muted">Or en poche : <b>${fmtNumber(r.gold || 0)} po</b> · Stock actuel · renouvellement à ${r.age % 5 === 0 ? "présent" : `${5 - r.age % 5} an(s)`}. Les quantités sont cumulables.</p><div class="item-grid">${r.shopStock.map(id => marketCard(item(id))).join("")}</div></div>`;
+  const unlocked = r.unlockedCompanions || [];
+  const contracts = COMPANIONS.map(c => {
+    const hired = unlocked.includes(c.id);
+    const cantAfford = (r.gold || 0) < c.unlockCost;
+    return `<article class="item-card">
+      <header><strong>${esc(c.name)}</strong><span class="price">${fmtNumber(c.unlockCost)} or</span></header>
+      <small class="muted">${esc(c.role)} · PV ${c.maxHp} · Mana ${c.maxMana} · Vit. ${c.speed} · Déf. ${c.defense}</small>
+      <p class="muted">${esc(c.description)}</p>
+      <small class="muted">Coût par combat : <b>${fmtNumber(c.combatCost)} po</b></small>
+      <button class="mini-button" data-buy-companion="${c.id}" ${hired || cantAfford ? "disabled" : ""}>${hired ? "Engagé pour la vie" : `Recruter (${c.unlockCost} or)`}</button>
+    </article>`;
+  }).join("");
+  return `<div class="panel"><h2>Commerce</h2><p class="muted">Or en poche : <b>${fmtNumber(r.gold || 0)} po</b> · Stock actuel · renouvellement à ${r.age % 5 === 0 ? "présent" : `${5 - r.age % 5} an(s)`}. Les quantités sont cumulables.</p><div class="item-grid">${r.shopStock.map(id => marketCard(item(id))).join("")}</div></div><div class="panel"><h2>Contrats de mercenaires</h2><p class="muted">Engagez un mercenaire pour toute la vie en cours. Il prélève ensuite un salaire en or à chaque combat.</p><div class="item-grid">${contracts}</div></div>`;
 }
 
 export function marketCard(i) {

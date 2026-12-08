@@ -3,7 +3,7 @@ import {
 } from "./src/state.js";
 import { renderCreate, renderGame } from "./src/ui.js";
 import {
-  doAction, buy, sell, useItem, equip, exploreZone, setAttack,
+  doAction, buy, buyCompanion, sell, useItem, equip, exploreZone, setAttack,
   removeAttackFromSlot, equipAttackToSlot, chooseClass, chooseJob,
   startLife, abandonLife
 } from "./src/actions.js";
@@ -51,6 +51,9 @@ function handleGameClick(e) {
 
   const buyBtn = e.target.closest("[data-buy]");
   if (buyBtn) return buy(buyBtn.dataset.buy);
+
+  const buyCompanionBtn = e.target.closest("[data-buy-companion]");
+  if (buyCompanionBtn) return buyCompanion(buyCompanionBtn.dataset.buyCompanion);
 
   const sellBtn = e.target.closest("[data-sell]");
   if (sellBtn) return sell(sellBtn.dataset.sell);

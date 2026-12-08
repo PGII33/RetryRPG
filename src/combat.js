@@ -9,7 +9,10 @@ import { totals, inheritedBonuses, inheritedDomainBonuses } from "./formulas.js"
 import { classLineage } from "./activities.js";
 import { attackAvailability, classProgressionHistory, attackMasteryStats } from "./progression.js";
 import { gainClassXp, gainMastery, advanceYear, die, log, refreshShop, completeAction, spendGold } from "./actions.js";
-import { coopState, registerCoopHandlers, sendCoopMessage, sendCoopState, sendCoopReward, isCoopConnected } from "./coop.js";
+import {
+  coopState, registerCoopHandlers, createPlayerSnapshot,
+  sendCoopMessage, sendCoopState, sendCoopFinish, isCoopConnected
+} from "./coop.js";
 import { renderGame } from "./ui.js";
 
 export { ENEMY_STATUS_EFFECTS, PLAYER_STATUS_EFFECTS };
@@ -434,6 +437,19 @@ function syncRunFromPlayerAlly(c) {
   r.hp = p.hp;
   r.mana = p.mana;
   r.statuses = p.statuses;
+}
+
+function syncGuestRunFromRemoteCombat(remoteCombat) {
+  const r = save.run;
+  const guestAlly = remoteCombat?.allies?.[1];
+  if (!r || !guestAlly) return;
+  r.hp = Math.max(0, Math.min(r.maxHp, guestAlly.hp));
+  r.mana = Math.max(0, guestAlly.mana);
+  r.statuses = Array.isArray(guestAlly.statuses)
+    ? guestAlly.statuses.map(s => (typeof s === "object" ? { ...s } : s))
+    : [];
+  r.allyAutoModes ||= { player: false };
+  r.allyAutoModes.guest = Boolean(guestAlly.auto);
 }
 
 function effectiveUnitSpeed(unit, side) {
@@ -963,7 +979,6 @@ function advanceTurnQueue(fromManualAction = false) {
     }
 
     if (entry.side === "ally" && !unit.auto) {
-      // Check start-of-turn statuses (e.g. stun/DoT) before handing control
       syncPlayerAllyFromRun(c);
       const statusTurn = processEnemyTurnStatuses(unit);
       if (unit.isPlayer) syncRunFromPlayerAlly(c);
@@ -1032,6 +1047,21 @@ export function startCombat(zoneId, force = false) {
   if (!z) return;
   const r = runState();
   const s = totals();
+
+  const unlocked = r.unlockedCompanions || [];
+  const validSelectedIds = (r.selectedCompanions || [])
+    .filter(cid => unlocked.includes(cid))
+    .slice(0, 2);
+  r.selectedCompanions = validSelectedIds;
+  const selectedConfigs = validSelectedIds
+    .map(cid => COMPANIONS.find(c => c.id === cid))
+    .filter(Boolean);
+  const totalMercenaryCost = selectedConfigs.reduce((sum, c) => sum + (c.combatCost || 0), 0);
+
+  if (force && (r.gold || 0) < totalMercenaryCost) {
+    return notify(`Or insuffisant pour payer la solde de vos mercenaires (${totalMercenaryCost} po requis, ${r.gold || 0} po disponibles).`);
+  }
+
   if (!r.discoveredZones.includes(z.id)) {
     r.discoveredZones.push(z.id);
     save.legacy.discoveries = [...new Set([...(save.legacy.discoveries || []), z.id])];
@@ -1053,12 +1083,36 @@ export function startCombat(zoneId, force = false) {
     return completeAction(result, { agility: 0.2, luck: 0.15 });
   }
 
+  const paidCompanions = [];
+  const unpaidNames = [];
+  let paidTotal = 0;
+  for (const comp of selectedConfigs) {
+    const cost = comp.combatCost || 0;
+    if ((r.gold || 0) >= cost) {
+      spendGold(cost);
+      paidTotal += cost;
+      paidCompanions.push(comp);
+    } else {
+      unpaidNames.push(`${comp.name} (${cost} po)`);
+    }
+  }
+
   const enemies = enemiesForZone(z);
-  const companions = (r.selectedCompanions || [])
-    .slice(0, 2)
-    .map((cid, idx) => buildCompanionAlly(cid, idx + 1, r))
+  const companions = paidCompanions
+    .map((comp, idx) => buildCompanionAlly(comp.id, idx + 1, r))
     .filter(Boolean);
   const allies = [buildPlayerAlly(r), ...companions];
+
+  const initialLogs = [
+    `Entrée dans ${z.name}. Rencontre contre ${enemies.map(e => e.name).join(", ")} (${Math.round(chance * 100)}%).`
+  ];
+  if (paidTotal > 0) {
+    initialLogs.unshift(`Solde des mercenaires versée : -${paidTotal} po.`);
+    log(`Solde des mercenaires versée pour ${z.name} : -${paidTotal} po.`);
+  }
+  if (unpaidNames.length) {
+    initialLogs.unshift(`Solde impayée : ${unpaidNames.join(", ")} refuse(nt) de combattre.`);
+  }
 
   const combatObj = attachCombatGetters({
     zone: z,
@@ -1075,7 +1129,7 @@ export function startCombat(zoneId, force = false) {
     stepDelayMs: 500,
     actingId: null,
     lastTargetId: null,
-    log: [`Entrée dans ${z.name}. Rencontre contre ${enemies.map(e => e.name).join(", ")} (${Math.round(chance * 100)}%).`],
+    log: initialLogs,
     finished: false
   });
   buildTurnQueue(combatObj);
@@ -1129,7 +1183,11 @@ export function selectTarget(index) {
 export function toggleCompanion(companionId) {
   if (combat) return;
   const r = runState();
-  if (!r || !COMPANIONS.some(c => c.id === companionId)) return;
+  const comp = COMPANIONS.find(c => c.id === companionId);
+  if (!r || !comp) return;
+  if (!(r.unlockedCompanions || []).includes(companionId)) {
+    return notify("Vous devez d'abord engager ce mercenaire dans le Commerce.");
+  }
   r.selectedCompanions ||= [];
   if (r.selectedCompanions.includes(companionId)) {
     r.selectedCompanions = r.selectedCompanions.filter(id => id !== companionId);
@@ -1206,8 +1264,17 @@ export function chooseAttack(id, targetIndex = null) {
 }
 
 export function autoTurn() {
-  if (!combat || combat.finished) return;
+  if (!combat || combat.finished || combat.isStepping) return;
+  if (coopState.role === "guest" && combat.isCoop) {
+    if (combat.waitingForAllyIndex !== 1) return;
+    const { attack, targetIndex } = chooseAutoAttackForAlly(1);
+    const atk = attack || ATTACKS[0];
+    const tIdx = Number.isInteger(targetIndex) ? targetIndex : (combat.selectedTarget ?? firstLivingEnemyIndex(combat));
+    sendCoopMessage({ type: "ACTION", attackId: atk.id, targetIndex: tIdx });
+    return;
+  }
   const activeIdx = Number.isInteger(combat.waitingForAllyIndex) ? combat.waitingForAllyIndex : 0;
+  if (combat.isCoop && activeIdx !== 0) return;
   const { attack, targetIndex } = chooseAutoAttackForAlly(activeIdx);
   if (Number.isInteger(targetIndex)) combat.selectedTarget = targetIndex;
   resolveRound(attack || ATTACKS[0], activeIdx);
@@ -1256,7 +1323,7 @@ export function finishCombat(win) {
     log(`Défaite dans ${z.name} contre ${enemyNames}.`);
     if (c.isCoop) {
       sendCoopState(c);
-      sendCoopReward({ win: false, encounterName: z.name, items: [], classXp: 0 });
+      sendCoopFinish({ win: false, encounterName: z.name, items: [], classXp: 0 });
     }
     return die("Vos blessures de combat sont mortelles.");
   }
@@ -1282,7 +1349,7 @@ export function finishCombat(win) {
   log(`Combat remporté dans ${z.name} contre ${enemyNames} : ${gained.join(", ")}${classXp ? ` ; +${classXp} XP de classe` : ""}.`);
   if (c.isCoop) {
     sendCoopState(c);
-    sendCoopReward({ win: true, encounterName: z.name, items: reward ? [reward] : [], classXp: baseClassXp });
+    sendCoopFinish({ win: true, encounterName: z.name, items: reward ? [reward] : [], classXp: baseClassXp });
   }
   advanceYear();
   if (!save.run) return;
@@ -1293,9 +1360,14 @@ export function finishCombat(win) {
 
 registerCoopHandlers({
   onState(remoteCombat) {
-    if (coopState.role !== "guest") return;
+    if (coopState.role !== "guest" || !remoteCombat) return;
+    syncGuestRunFromRemoteCombat(remoteCombat);
+    if (combat?.isCoop && Number.isInteger(combat.selectedTarget) && remoteCombat.enemies?.[combat.selectedTarget]?.hp > 0) {
+      remoteCombat.selectedTarget = combat.selectedTarget;
+    }
     attachCombatGetters(remoteCombat);
     setCombat(remoteCombat);
+    persist();
     renderGame();
   },
   onGuestAction(msg) {
@@ -1325,11 +1397,12 @@ registerCoopHandlers({
       }
     }
   },
-  onReward(info) {
+  onFinish(info) {
     if (coopState.role !== "guest") return;
     const r = save.run;
     if (!r) return;
     if (info.win) {
+      r.statuses = [];
       (info.items || []).forEach(id => {
         addItem(id);
         r.itemsFound++;
@@ -1340,13 +1413,15 @@ registerCoopHandlers({
       const xp = info.classXp ? gainClassXp(info.classXp) : 0;
       log(`Coop 2v2 remportée (${info.encounterName}) : ${gainedNames}${xp ? ` ; +${xp} XP de classe` : ""}.`);
       notify(`Victoire Coop ! ${gainedNames}`);
+      const updatedSnap = createPlayerSnapshot();
+      if (updatedSnap) sendCoopMessage({ type: "HELLO", snapshot: updatedSnap });
+      setCombat(null);
+      persist();
+      renderGame();
     } else {
-      log(`Défaite Coop 2v2 (${info.encounterName}).`);
-      notify("Défaite en Coop 2v2.");
+      setCombat(null);
+      return die(`Défaite mortelle en Coop 2v2 (${info.encounterName}).`);
     }
-    setCombat(null);
-    persist();
-    renderGame();
   },
   onStatusChange() {
     if (!combat) renderGame();

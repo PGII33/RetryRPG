@@ -11,18 +11,32 @@ import { zoneCard, effectiveAttackCost, attackTagsMarkup, formatAttackDetails } 
 
 function companionSelectorMarkup() {
   const r = save.run;
-  const selected = r.selectedCompanions || [];
+  const unlocked = r.unlockedCompanions || [];
+  const hiredCompanions = COMPANIONS.filter(c => unlocked.includes(c.id));
+  const selected = (r.selectedCompanions || []).filter(id => unlocked.includes(id));
+  const totalUpkeep = selected.reduce((sum, id) => {
+    const comp = COMPANIONS.find(c => c.id === id);
+    return sum + (comp?.combatCost || 0);
+  }, 0);
+
+  if (!hiredCompanions.length) {
+    return `<div class="panel">
+      <h2>Mercenaires engagés (0/2)</h2>
+      <p class="muted">Aucun mercenaire engagé pour cette vie. Rendez-vous dans l'onglet <b>Commerce</b> pour signer un contrat de mercenaire.</p>
+    </div>`;
+  }
+
   return `<div class="panel">
-    <h2>Alliés disponibles (${selected.length}/2)</h2>
-    <p class="muted">Recrutez jusqu'à 2 compagnons pour combattre à vos côtés. Chaque allié possède son propre mode Auto/Manuel.</p>
-    <div class="zone-grid">${COMPANIONS.map(c => {
+    <h2>Mercenaires engagés (${selected.length}/2)</h2>
+    <p class="muted">Sélectionnez jusqu'à 2 mercenaires engagés pour combattre à vos côtés. Solde par combat : <b>${fmtNumber(totalUpkeep)} po</b> (Or en poche : <b>${fmtNumber(r.gold || 0)} po</b>).</p>
+    <div class="zone-grid">${hiredCompanions.map(c => {
       const isSelected = selected.includes(c.id);
       const isAuto = typeof r.allyAutoModes?.[c.id] === "boolean" ? r.allyAutoModes[c.id] : c.auto;
       return `<article class="zone-card${isSelected ? " selected-card" : ""}">
         <header><strong>${esc(c.name)}</strong><span class="tag">${esc(c.role)} · Vit. ${c.speed}</span></header>
-        <p>${esc(c.description)}<br><small class="muted">PV ${c.maxHp} · Mana ${c.maxMana} · Déf. ${c.defense}</small></p>
+        <p>${esc(c.description)}<br><small class="muted">PV ${c.maxHp} · Mana ${c.maxMana} · Déf. ${c.defense} · Solde : <b>${fmtNumber(c.combatCost)} po/combat</b></small></p>
         <div class="inline-actions">
-          <button class="mini-button" data-toggle-companion="${c.id}" ${!isSelected && selected.length >= 2 ? "disabled" : ""}>${isSelected ? "Retirer" : "Recruter"}</button>
+          <button class="mini-button" data-toggle-companion="${c.id}" ${!isSelected && selected.length >= 2 ? "disabled" : ""}>${isSelected ? "Retirer" : "Embarquer"}</button>
           <button class="secondary-button mini-button" data-toggle-ally-auto="${c.id}">Auto : ${isAuto ? "ON" : "OFF"}</button>
         </div>
       </article>`;

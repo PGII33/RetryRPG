@@ -320,10 +320,10 @@ export const CREATURES = {
 };
 
 export const COMPANIONS = [
-  { id: "lyra", name: "Lyra l'Herboriste", role: "Soutien", hp: 90, maxHp: 90, mana: 55, maxMana: 55, speed: 11, defense: 5, power: 8, magicPower: 14, attacks: ["heal", "wind", "ice"], auto: true, description: "Soigne les alliés blessés et ralentit les ennemis." },
-  { id: "kael", name: "Kael le Rempart", role: "Avant-garde", hp: 135, maxHp: 135, mana: 30, maxMana: 30, speed: 8, defense: 12, power: 14, magicPower: 2, attacks: ["smash", "guard", "hammerer-smash"], auto: true, description: "Encaisse les coups et assène des dégâts contondants." },
-  { id: "sylva", name: "Sylva la Pisteur", role: "Tireuse", hp: 92, maxHp: 92, mana: 35, maxMana: 35, speed: 16, defense: 6, power: 13, magicPower: 4, attacks: ["pierce", "shot", "rogue-strike"], auto: true, description: "Très rapide, excelle contre les cibles vulnérables au perçant." },
-  { id: "ignis", name: "Ignis le Pyromancien", role: "Mage", hp: 85, maxHp: 85, mana: 65, maxMana: 65, speed: 12, defense: 4, power: 10, magicPower: 18, attacks: ["fire", "fire-sphere", "slash"], auto: true, description: "Inflige de lourds dégâts de feu et des brûlures." }
+  { id: "lyra", name: "Lyra l'Herboriste", role: "Soutien", hp: 90, maxHp: 90, mana: 55, maxMana: 55, speed: 11, defense: 5, power: 8, magicPower: 14, attacks: ["heal", "wind", "ice"], auto: true, unlockCost: 150, combatCost: 20, description: "Soigne les alliés blessés et ralentit les ennemis." },
+  { id: "kael", name: "Kael le Rempart", role: "Avant-garde", hp: 135, maxHp: 135, mana: 30, maxMana: 30, speed: 8, defense: 12, power: 14, magicPower: 2, attacks: ["smash", "guard", "hammerer-smash"], auto: true, unlockCost: 220, combatCost: 30, description: "Encaisse les coups et assène des dégâts contondants." },
+  { id: "sylva", name: "Sylva la Pisteur", role: "Tireuse", hp: 92, maxHp: 92, mana: 35, maxMana: 35, speed: 16, defense: 6, power: 13, magicPower: 4, attacks: ["pierce", "shot", "rogue-strike"], auto: true, unlockCost: 280, combatCost: 40, description: "Très rapide, excelle contre les cibles vulnérables au perçant." },
+  { id: "ignis", name: "Ignis le Pyromancien", role: "Mage", hp: 85, maxHp: 85, mana: 65, maxMana: 65, speed: 12, defense: 4, power: 10, magicPower: 18, attacks: ["fire", "fire-sphere", "slash"], auto: true, unlockCost: 360, combatCost: 55, description: "Inflige de lourds dégâts de feu et des brûlures." }
 ];
 
 export const COOP_ENCOUNTERS = [

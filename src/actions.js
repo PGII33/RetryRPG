@@ -1,6 +1,6 @@
 import {
   CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, ITEMS, ATTACKS, RANDOM_NAMES, ZONES, MASTERY_DOMAINS,
-  BASE_JOB_XP, BASE_TRAIN_XP, GAMBLER_BETS
+  COMPANIONS, BASE_JOB_XP, BASE_TRAIN_XP, GAMBLER_BETS
 } from "./game-data.js";
 import { notify, statName, fmtBonuses, item, itemName, gamblerBetAmount, countAlchemistIngredients, estimatedAlchemistHarvest } from "./game-helpers.js";
 import {
@@ -485,6 +485,25 @@ export function buy(id) {
   if (i.kind === "material") save.run.materials = (save.run.materials || 0) + 1;
   if (i.kind === "ingredient") save.run.ingredients = (save.run.ingredients || 0) + 1;
   log(`Achat : ${itemName(id)} x1.`);
+  persist();
+  renderGame();
+}
+
+export function buyCompanion(id) {
+  if (combat) return notify("Impossible d'engager un mercenaire pendant un combat.");
+  const r = runState();
+  const comp = COMPANIONS.find(c => c.id === id);
+  if (!r || !comp) return;
+  r.unlockedCompanions ||= [];
+  if (r.unlockedCompanions.includes(id)) {
+    return notify(`${comp.name} est déjà engagé pour cette vie.`);
+  }
+  if ((r.gold || 0) < comp.unlockCost) {
+    return notify(`Or insuffisant (${comp.unlockCost} po requis).`);
+  }
+  spendGold(comp.unlockCost);
+  r.unlockedCompanions.push(id);
+  log(`Contrat signé : ${comp.name} rejoint vos alliés (-${comp.unlockCost} or, ${comp.combatCost} po/combat).`);
   persist();
   renderGame();
 }
