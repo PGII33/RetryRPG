@@ -452,12 +452,11 @@ export function exploreZone(zoneId) {
   if (locked) return notify("Cette zone n'est pas encore accessible.");
   if (!r.discoveredZones.includes(z.id)) {
     if (r.classId === "relicHunter" && Math.random() < 0.25) {
-    addItem("old-gem");
-    r.itemsFound++;
-    if (item(found).kind === "material") r.materials = (r.materials || 0) + 1;
-    if (item(found).kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
-    log("Instinct du Chasseur de reliques : Gemme ancienne supplémentaire déterrée !");
-  }
+      addItem("old-gem");
+      r.itemsFound++;
+      if (item("old-gem").kind === "material") r.materials = (r.materials || 0) + 1;
+      if (item("old-gem").kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
+    }
     r.discoveredZones.push(z.id);
     save.legacy.discoveries = [...new Set([...(save.legacy.discoveries || []), z.id])];
     refreshShop(false);

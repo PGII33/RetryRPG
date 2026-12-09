@@ -802,7 +802,7 @@ export function registerCombatStatusesTests() {
       expect(res.magicDmg).toBeGreaterThan(res.slashDmg);
     });
 
-    test("speed-based turn order executes faster enemies sequentially before manual player and supports free multi-target selection", async ({ page }) => {
+test("speed-based turn order executes faster enemies sequentially before manual player and supports free multi-target selection", async ({ page }) => {
       await startNewRun(page);
       await patchSave(page, save => {
         save.run.stats.agility = 5;
@@ -810,7 +810,11 @@ export function registerCombatStatusesTests() {
         save.run.hp = 200;
         save.run.maxHp = 200;
         save.run.mana = 50;
+        save.run.gold = 200;
+        save.run.discoveredZones = ["forest", "canyon"];
+        save.run.unlockedCompanions = ["lyra", "kael", "sylva"];
       });
+
       await page.getByRole("button", { name: "Combat", exact: true }).click();
 
       // Recruit 2 companions and verify max 2 cap
@@ -875,6 +879,11 @@ export function registerCombatStatusesTests() {
         save.run.maxHp = 150;
         save.run.mana = 50;
       });
+
+      await patchSave(page, (save) => {
+        save.run.unlockedCompanions = ["lyra", "kael", "sylva"];
+      });
+
       await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator('[data-toggle-companion="sylva"]').click();
 

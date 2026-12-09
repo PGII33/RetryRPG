@@ -119,8 +119,8 @@ export function registerLifecycleUiTests() {
       await expect(page.locator("#event-log")).toContainText("Naissance");
     });
   });
-}
-test("spawns a new character with current mana equal to effective maxMana", async ({ page }) => {
+
+  test("spawns a new character with current mana equal to effective maxMana", async ({ page }) => {
       await page.evaluate(async () => {
         const state = await import("/src/state.js");
         state.save.legacy.unlockedClasses = ["none", "mage"];
@@ -142,3 +142,5 @@ test("spawns a new character with current mana equal to effective maxMana", asyn
 
       expect(spawnState.mana).toBe(spawnState.maxMana);
     });
+
+}

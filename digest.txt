@@ -5,13 +5,13 @@ Directory structure:
     ├── app.js
     ├── index.html
     ├── LICENSE
-    ├── package.json
     ├── playwright.config.js
     ├── styles.css
     ├── src/
     │   ├── actions.js
     │   ├── activities.js
     │   ├── combat.js
+    │   ├── coop.js
     │   ├── formulas.js
     │   ├── game-data.js
     │   ├── game-helpers.js
@@ -44,7 +44,7 @@ FILE: README.md
 ================================================
 # Retry RPG
 
-**Retry RPG** est un RPG textuel incrÃ©mental et roguelite jouable directement dans un navigateur moderne, sans service externe. Une gÃ©nÃ©ration commence Ã  **16 ans** et chaque activitÃ© principale fait avancer l'Ã¢ge d'une annÃ©e exactement. La progression est sauvegardÃ©e automatiquement dans `localStorage` sous la clÃ© `retry-rpg-save-v2`.
+**Retry RPG** est un RPG textuel incrÃ©mental et roguelite jouable directement dans un navigateur moderne, sans service externe. Une gÃ©nÃ©ration commence Ã  **16 ans** et chaque activitÃ© principale fait avancer l'Ã¢ge d'une annÃ©e exactement (Ã  l'exception des actions instantanÃ©es comme la forge ou les prÃ©parations alchimiques Ã  base d'ingrÃ©dients). La progression est sauvegardÃ©e automatiquement dans `localStorage` sous la clÃ© `retry-rpg-save-v2`.
 
 ---
 
@@ -68,23 +68,23 @@ Les hÃ©ritages augmentent les statistiques initiales ou accÃ©lÃ¨rent l'app
 | **Guerrier** | Force | Atteindre **6 Force** |
 | **Mage** | Magie | Atteindre **6 Magie** |
 | **RÃ´deur** | AgilitÃ© | Atteindre **6 AgilitÃ©** |
-| **Fortuneur** | Chance | Effectuer **20 explorations** |
+| **Fortuneur** | Chance | Atteindre **6 Chance** |
 
 ### Classes cachÃ©es (Ã©volutions)
-Une classe de base choisie peut Ã©voluer pendant la run vers une classe cachÃ©e dÃ©bloquÃ©e. Les classes cachÃ©es dÃ©couvertes sont conservÃ©es pour les gÃ©nÃ©rations suivantes.
+Une classe de base choisie peut Ã©voluer pendant la run vers une classe cachÃ©e dÃ©bloquÃ©e tout en conservant les attaques de sa classe parente. Les classes cachÃ©es dÃ©couvertes sont conservÃ©es pour les gÃ©nÃ©rations suivantes, et certaines octroient une arme de dÃ©part adaptÃ©e.
 
 | Classe | Branche | Condition de dÃ©couverte |
 | :--- | :--- | :--- |
-| **Chevalier** | Guerrier | **20 XP d'Ã©pÃ©es** |
-| **Lancier** | Guerrier | **20 XP de lances** |
-| **Marteleur** | Guerrier | **20 XP de masses et marteaux** |
-| **Hacheur** | Guerrier | **20 XP de haches** |
-| **Mage de feu** | Mage | **20 XP d'affinitÃ© du feu** |
-| **Mage de glace** | Mage | **20 XP d'affinitÃ© de la glace** |
-| **Mage de vent** | Mage | **20 XP d'affinitÃ© du vent** |
-| **Mage de terre** | Mage | **20 XP d'affinitÃ© de la terre** |
-| **Ã‰vocateur** | Mage | **20 XP de catalyseurs** |
-| **Arcaniste primordial** | Mage | Obtenir un **CÅ“ur primordial** |
+| **Chevalier** | Guerrier | Guerrier + **20 XP d'Ã©pÃ©es** |
+| **Lancier** | Guerrier | Guerrier + **20 XP de lances** |
+| **Marteleur** | Guerrier | Guerrier + **20 XP de masses et marteaux** |
+| **Hacheur** | Guerrier | Guerrier + **20 XP de haches** |
+| **Mage de feu** | Mage | Mage + **20 XP d'affinitÃ© du feu** |
+| **Mage de glace** | Mage | Mage + **20 XP d'affinitÃ© de la glace** |
+| **Mage de vent** | Mage | Mage + **20 XP d'affinitÃ© du vent** |
+| **Mage de terre** | Mage | Mage + **20 XP d'affinitÃ© de la terre** |
+| **Ã‰vocateur** | Mage | Mage + **20 XP de catalyseurs** |
+| **Arcaniste primordial** | Mage | Mage + utiliser un **CÅ“ur primordial** |
 | **Archer** | RÃ´deur | RÃ´deur + **20 XP d'arcs et arbalÃ¨tes** |
 | **Voleur** | RÃ´deur | RÃ´deur + **20 XP de dagues** |
 | **Chasseur de reliques** | RÃ´deur | RÃ´deur + **5 zones dÃ©couvertes** et **8 objets trouvÃ©s** |
@@ -100,12 +100,12 @@ Les mÃ©tiers sont accessibles une fois dÃ©bloquÃ©s et ne possÃ¨dent pas 
 | MÃ©tier | Statistique | Condition de dÃ©couverte | SpÃ©cificitÃ©s de travail |
 | :--- | :--- | :--- | :--- |
 | **Sans mÃ©tier** | Aucune | Toujours disponible | Travail simple Ã  faible rendement |
-| **Fermier** | Constitution | Effectuer **10 travaux** | Production de pain rÃ©gÃ©nÃ©rant les PV |
+| **Fermier** | Constitution | Effectuer **10 travaux** | Production de pain rÃ©gÃ©nÃ©rant les PV (+20 PV) |
 | **Marchand** | Chance | Gagner **200 or** avec la lignÃ©e | NÃ©goce de marchandises et bonus Ã  la revente (+10 %) |
-| **Parieur** | Chance | Atteindre **6 Chance** | Paris risquÃ©s Ã  gains et XP multipliÃ©s |
+| **Parieur** | Chance | Effectuer **20 explorations** | Petites combines ou paris risquÃ©s Ã  gains et XP multipliÃ©s |
 | **Ã‰rudit** | Savoir | Effectuer **10 Ã©tudes** | Lecture d'archives arcaniques (*Expansion de mana*) |
-| **Forgeron** | Force | Trouver **15 matÃ©riaux** | AmÃ©lioration permanente par objet d'Ã©quipement (+10 % de bonus par niveau, hÃ©ritÃ©e entre les vies, contre matÃ©riaux et or) |
-| **Alchimiste** | Savoir | Trouver **15 ingrÃ©dients** | RÃ©colte d'ingrÃ©dients, remÃ¨des et Ã©lixirs avancÃ©s |
+| **Forgeron** | Force | Trouver **15 matÃ©riaux** | Prospection de matÃ©riaux et amÃ©lioration permanente et instantanÃ©e par objet d'Ã©quipement (+10 % de bonus par niveau, hÃ©ritÃ©e entre les vies, contre matÃ©riaux et or, sans limite de niveau) |
+| **Alchimiste** | Savoir | Trouver **15 ingrÃ©dients** | RÃ©colte d'ingrÃ©dients, remÃ¨des (en 1 an contre 25 po ou instantanÃ©ment contre 1 ingrÃ©dient) et Ã©lixirs avancÃ©s instantanÃ©s |
 
 ---
 
@@ -116,11 +116,11 @@ Toutes les activitÃ©s sont regroupÃ©es dans l'onglet principal **Actions**, 
 * **Ã‰tudes** :
   * *Ã‰tudes gÃ©nÃ©rales* (tous) : augmente Savoir et Magie.
   * *Ã‰tude sur le mana* (voies magiques) : augmente Magie et Savoir.
-  * *Ã‰tudes Ã©lÃ©mentaires* (Mage et Ã©volutions) : dÃ©veloppe l'affinitÃ© choisie (Feu, Glace, Vent, Terre).
+  * *Ã‰tudes Ã©lÃ©mentaires* (Mage et Ã©volutions) : dÃ©veloppe l'affinitÃ© choisie (Feu, Glace, Vent, Terre) avec un gain accru pour l'Ã©lÃ©ment de spÃ©cialisation.
 * **EntraÃ®nement** :
   * *DÃ©veloppement physique* : augmente Force, AgilitÃ© et Constitution.
-  * *Techniques de combat par arme* : rÃ©servÃ©es aux branches correspondantes (Guerrier, RÃ´deur, Mage) Ã  condition de possÃ©der une arme du type visÃ©.
-  * *Concentration de mana* : technique magique augmentant durablement la rÃ©gÃ©nÃ©ration de mana.
+  * *Techniques de combat par arme* : rÃ©servÃ©es aux branches correspondantes (**Guerrier** pour Ã©pÃ©es, haches, masses et lances ; **RÃ´deur** pour arcs et dagues ; **Mage** pour catalyseurs) Ã  condition de possÃ©der une arme du type visÃ© dans l'inventaire.
+  * *Concentration de mana* (Mage et Ã©volutions) : technique magique augmentant durablement la rÃ©gÃ©nÃ©ration et l'efficacitÃ© du mana.
 * **Travailler** : rapporte de l'or selon le mÃ©tier et sa maÃ®trise, et donne accÃ¨s aux actions spÃ©cialisÃ©es du mÃ©tier choisi.
 * **Se reposer** : restaure PV et mana, avec une chance de guÃ©rir une maladie active.
 
@@ -130,8 +130,9 @@ Toutes les activitÃ©s sont regroupÃ©es dans l'onglet principal **Actions**, 
 
 * **20 zones progressives** : de la *ForÃªt ancienne* (difficultÃ© 1) jusqu'au *PanthÃ©on de l'Ã©ternitÃ©* (difficultÃ© 15), avec prÃ©requis de statistiques ou d'affinitÃ©s Ã©lÃ©mentaires.
 * **Exploration vs Combat** : explorer une zone permet de la dÃ©couvrir et de rÃ©colter des ressources sans lancer d'affrontement ; les combats se lancent directement depuis le menu **Combat**.
-* **Combat au tour par tour** : jouable en mode **Manuel** ou **Automatique**. Un combat compte pour **une seule annÃ©e** quelle que soit sa durÃ©e en tours. Les techniques utilisent du mana (ou de l'or pour *Pluie d'or*) et gagnent en puissance et prÃ©cision avec la maÃ®trise associÃ©e.
-* **Commerce et Ã©quipement** : le stock marchand se renouvelle tous les **5 ans** (4 objets de base + 1 par zone dÃ©couverte). L'Ã©quipement couvre **9 emplacements** soumis Ã  des prÃ©requis statistiques.
+* **Combat au tour par tour** : jouable en mode **Manuel** ou **Automatique**, avec **4 emplacements d'attaques** personnalisables dans *Stats combat* (par glisser-dÃ©poser ou sÃ©lection). Un combat compte pour **une seule annÃ©e** quelle que soit sa durÃ©e en tours.
+* **Techniques et altÃ©rations d'Ã©tat** : les attaques liÃ©es Ã  une arme exigent que celle-ci soit Ã©quipÃ©e ; les techniques gagnent en puissance (+25 % par rang) et prÃ©cision (+1 % par rang) avec la maÃ®trise associÃ©e. Les combats gÃ¨rent six altÃ©rations d'Ã©tat (*BrÃ»lure*, *Poison*, *Ralentissement*, *Ã‰tourdissement*, *DÃ©fense rÃ©duite* et *Protection*).
+* **Commerce et Ã©quipement** : le stock marchand se renouvelle tous les **5 ans** (4 objets de base + 1 par zone dÃ©couverte). L'Ã©quipement couvre **9 emplacements** soumis Ã  des prÃ©requis statistiques, et les amÃ©liorations de forge (`+1`, `+2`, â€¦) s'appliquent durablement Ã  l'objet Ã  travers toutes les gÃ©nÃ©rations.
 
 ---
 
@@ -139,7 +140,7 @@ Toutes les activitÃ©s sont regroupÃ©es dans l'onglet principal **Actions**, 
 
 Chaque maÃ®trise d'arme, affinitÃ© Ã©lÃ©mentaire, classe, mÃ©tier et technique conserve le **meilleur rang atteint** au cours des vies passÃ©es. Chaque niveau historique au-dessus de *DÃ©butant* dans une classe ou un mÃ©tier ajoute **+0,5 an d'espÃ©rance de vie**.
 
-Une mort (vieillissement, maladie ou combat) clÃ´t la gÃ©nÃ©ration et archive le personnage dans l'historique. Le bouton **Nouvelle vie** permet d'abandonner volontairement la gÃ©nÃ©ration en cours.
+Une mort (vieillissement, maladie ou combat) clÃ´t la gÃ©nÃ©ration et archive le personnage dans l'historique. Le bouton **Terminer sa vie** permet de mettre fin volontairement Ã  la gÃ©nÃ©ration en cours pour en dÃ©marrer une nouvelle.
 
 ---
 
@@ -172,25 +173,36 @@ Le workflow `.github/workflows/pages.yml` exÃ©cute les tests sur chaque *pull 
 ## Organisation du code
 
 ```text
-â”œâ”€â”€ index.html              # Point d'entrÃ©e HTML et structure des Ã©crans
-â”œâ”€â”€ styles.css              # Feuille de styles globale
-â”œâ”€â”€ app.js                  # Point d'entrÃ©e JS, Ã©couteurs d'Ã©vÃ©nements et dÃ©marrage
-â””â”€â”€ src/
-    â”œâ”€â”€ game-data.js        # Catalogue statique (classes, mÃ©tiers, objets, attaques, zones)
-    â”œâ”€â”€ game-helpers.js     # Utilitaires purs (formatage, recherche d'objets, notifications)
-    â”œâ”€â”€ status-config.js    # Configuration des altÃ©rations d'Ã©tat en combat
-    â”œâ”€â”€ storage.js          # Persistance localStorage et gestion d'erreurs
-    â”œâ”€â”€ state.js            # Ã‰tat global (save, combat, onglets) et normalisation des sauvegardes
-    â”œâ”€â”€ progression.js      # Calculs de rangs, maÃ®trises, hÃ©ritage et disponibilitÃ© des attaques
-    â”œâ”€â”€ formulas.js         # Statistiques totales, espÃ©rance de vie et rendement du travail
-    â”œâ”€â”€ activities.js       # Filtrage des Ã©tudes, entraÃ®nements et activitÃ©s de mÃ©tier
-    â”œâ”€â”€ actions.js          # Logique des actions, vieillissement, commerce, inventaire et mort
-    â”œâ”€â”€ combat.js           # RÃ©solution des tours de combat, IA automatique et rÃ©compenses
-    â”œâ”€â”€ ui.js               # Orchestration du rendu global, onglets RÃ©sumÃ© et HÃ©ritage
-    â”œâ”€â”€ ui-shared.js        # Composants HTML rÃ©utilisables (cartes d'action, zones, attaques)
-    â”œâ”€â”€ ui-actions.js       # Rendu des onglets Actions et Classes / mÃ©tiers
-    â”œâ”€â”€ ui-inventory.js     # Rendu des onglets Commerce et Ã‰quipement & Inventaire
-    â””â”€â”€ ui-combat.js        # Rendu des onglets Combat et Stats combat
+â”œâ”€â”€ index.html                  # Point d'entrÃ©e HTML et structure des Ã©crans
+â”œâ”€â”€ styles.css                  # Feuille de styles globale
+â”œâ”€â”€ app.js                      # Point d'entrÃ©e JS, Ã©couteurs d'Ã©vÃ©nements et dÃ©marrage
+â”œâ”€â”€ src/
+â”‚   â”œâ”€â”€ game-data.js            # Catalogue statique (classes, mÃ©tiers, objets, attaques, zones)
+â”‚   â”œâ”€â”€ game-helpers.js         # Utilitaires purs et lecture des amÃ©liorations/inventaire
+â”‚   â”œâ”€â”€ status-config.js        # Configuration des altÃ©rations d'Ã©tat en combat
+â”‚   â”œâ”€â”€ storage.js              # Persistance localStorage et gestion d'erreurs
+â”‚   â”œâ”€â”€ state.js                # Ã‰tat global (save, combat, onglets) et normalisation des sauvegardes
+â”‚   â”œâ”€â”€ progression.js          # Calculs de rangs, maÃ®trises, hÃ©ritage et disponibilitÃ© des attaques
+â”‚   â”œâ”€â”€ formulas.js             # Statistiques totales, espÃ©rance de vie et rendement du travail
+â”‚   â”œâ”€â”€ activities.js           # Filtrage des Ã©tudes, entraÃ®nements et activitÃ©s de mÃ©tier
+â”‚   â”œâ”€â”€ actions.js              # Logique des actions, vieillissement, commerce, inventaire et mort
+â”‚   â”œâ”€â”€ combat.js               # RÃ©solution des tours de combat, IA automatique et rÃ©compenses
+â”‚   â”œâ”€â”€ ui.js                   # Orchestration du rendu global, onglets RÃ©sumÃ© et HÃ©ritage
+â”‚   â”œâ”€â”€ ui-shared.js            # Composants HTML rÃ©utilisables (cartes d'action, zones, attaques)
+â”‚   â”œâ”€â”€ ui-actions.js           # Rendu des onglets Actions et Classes / mÃ©tiers
+â”‚   â”œâ”€â”€ ui-inventory.js         # Rendu des onglets Commerce et Ã‰quipement & Inventaire
+â”‚   â””â”€â”€ ui-combat.js            # Rendu des onglets Combat et Stats combat
+â””â”€â”€ tests/
+    â”œâ”€â”€ game.spec.js            # Point d'entrÃ©e de la suite Playwright
+    â”œâ”€â”€ helpers/
+    â”‚   â””â”€â”€ test-utils.js       # Utilitaires de test (reset, patchSave, startNewRun)
+    â””â”€â”€ suites/
+        â”œâ”€â”€ actions-economy.js  # Tests actions, entraÃ®nements, forgeron et inventaire
+        â”œâ”€â”€ classes-jobs.js     # Tests classes, Ã©volutions, Ã©quipements de dÃ©part et mÃ©tiers
+        â”œâ”€â”€ combat-statuses.js  # Tests combat, emplacements d'attaques et altÃ©rations d'Ã©tat
+        â”œâ”€â”€ lifecycle-ui.js     # Tests cycle de vie, sauvegarde et rendu UI
+        â”œâ”€â”€ progression-legacy.js # Tests hÃ©ritage, progression historique et migration
+        â””â”€â”€ unlocks-all.js      # VÃ©rification exhaustive de tous les dÃ©blocages
 ```
 
 
@@ -207,12 +219,12 @@ Ce document dÃ©finit l'architecture, les conventions de code et les rÃ¨gles 
 
 * **Langage** : JavaScript moderne (ES Modules natifs, sans bundler ni transpilation).
 * **Interface** : HTML5 + CSS3 vanilla (`index.html`, `styles.css`). Aucun framework frontend.
-* **Tests** : Playwright (`npm test` via `playwright.config.js`).
+* **Tests** : Playwright (`npm test` via `playwright.config.js`), organisÃ©s dans `tests/game.spec.js`, `tests/helpers/test-utils.js` et `tests/suites/*.js`.
 * **HÃ©bergement** : GitHub Pages (`.github/workflows/pages.yml`).
 * **Contraintes strictes** :
-  * Tous les imports internes doivent Ãªtre **relatifs** (`./src/...`) avec l'extension `.js` explicite.
+  * Tous les imports internes doivent Ãªtre **relatifs** (`./src/...` ou `./...`) avec l'extension `.js` explicite.
   * Aucun service externe ou appel rÃ©seau requis au runtime.
-  * Le workflow GitHub Pages copie uniquement `index.html`, `app.js`, `styles.css` et le dossier `src/` vers `_site/`. Tout nouveau fichier JS doit Ãªtre placÃ© dans `src/`.
+  * Le workflow GitHub Pages copie uniquement `index.html`, `app.js`, `styles.css` et le dossier `src/` vers `_site/`. Tout nouveau fichier JS applicatif doit Ãªtre placÃ© dans `src/`.
 
 ---
 
@@ -221,27 +233,25 @@ Ce document dÃ©finit l'architecture, les conventions de code et les rÃ¨gles 
 L'architecture est strictement stratifiÃ©e pour Ã©viter toute dÃ©pendance circulaire :
 
 1. **Couche DonnÃ©es & Config (aucune dÃ©pendance interne)**
-   * `src/game-data.js` : Constantes et catalogues (`STATS`, `ELEMENTS`, `WEAPONS`, `SLOTS`, `CLASSES`, `JOBS`, `ITEMS`, `ATTACKS`, `ZONES`, `STATUS`, `MASTERY_DOMAINS`).
-   * `src/status-config.js` : ParamÃ¨tres des effets de statut joueur et ennemi.
+   * `src/game-data.js` : Constantes (`GAME_CONFIG`, `UNLOCK`, `BASE_*`) et catalogues (`STATS`, `ELEMENTS`, `WEAPONS`, `SLOTS`, `CLASSES`, `JOBS`, `ITEMS`, `ATTACKS`, `ZONES`, `STATUS`, `MASTERY_DOMAINS`, `GAMBLER_BETS`).
+   * `src/status-config.js` : ParamÃ¨tres centralisÃ©s des effets de statut joueur et ennemi.
    * `src/storage.js` : Lecture/Ã©criture `localStorage` (`retry-rpg-save-v2`).
 
-2. **Couche Helpers purs**
-   * `src/game-helpers.js` : DÃ©pend uniquement de `game-data.js`. Fonctions pures (`esc`, `fmtNumber`, `fmtBonuses`, `item`, `statName`, `notify`).
+2. **Couche Ã‰tat & Helpers**
+   * `src/game-helpers.js` : DÃ©pend de `game-data.js` et `state.js` (`qty`, `save`). Utilitaires de formatage (`esc`, `fmtNumber`, `fmtBonuses`, `statName`, `notify`) et rÃ©solution d'objets/amÃ©liorations (`item`, `itemUpgradeLevel`, `itemName`, `itemBonuses`, `countPlayerRelics`, `countAlchemistIngredients`).
+   * `src/progression.js` : DÃ©pend de `game-data.js` et `game-helpers.js`. Rangs de maÃ®trise (`level`), calcul des passifs d'hÃ©ritage (`heritageAcquired`), historique de classe (`classProgressionHistory`), prÃ©requis et puissance effective des attaques (`attackAvailability`, `attackMasteryStats`, `effectiveAttackPower`).
+   * `src/state.js` : DÃ©pend de `game-data.js`, `storage.js` et `progression.js`. Ã‰tat mutable (`save`, `combat`, `activeTab`, `activeActionTab`), mutators (`setSaveRun`, `setCombat`, `addItem`, `removeItem`) et normalisation (`normalizeRun`, `normalizeHeritage`, `ensureSaveShape`).
+   * `src/formulas.js` : Calcul des statistiques effectives (`totals`), espÃ©rance de vie (`lifeExpectancy`), rendement du travail (`estimatedWork`) et enregistrement de l'hÃ©ritage (`recordLegacyMasteries`).
+   * `src/activities.js` : DisponibilitÃ© des Ã©tudes, entraÃ®nements, Ã©volutions (`canChangeClass`, `canUseClassItem`) et actions de mÃ©tier (`availableWorkActivities`).
 
-3. **Couche Logique & Ã‰tat**
-   * `src/progression.js` : Rangs de maÃ®trise (`level`), calcul des passifs d'hÃ©ritage (`heritageAcquired`), prÃ©requis d'attaques (`attackAvailability`).
-   * `src/state.js` : Ã‰tat mutable (`save`, `combat`, `activeTab`, `activeActionTab`), mutators (`setSaveRun`, `setCombat`, `addItem`, `removeItem`) et normalisation (`normalizeRun`, `ensureSaveShape`).
-   * `src/formulas.js` : Calcul des statistiques effectives (`totals`), espÃ©rance de vie (`lifeExpectancy`), rendement du travail (`estimatedWork`).
-   * `src/activities.js` : DisponibilitÃ© des Ã©tudes, entraÃ®nements et actions de mÃ©tier.
+3. **Couche MÃ©tier & Combat**
+   * `src/actions.js` : ExÃ©cution des actions (`doAction` via `ACTION_HANDLERS`), passage du temps (`advanceYear`), gestion Ã©conomique (`spendGold`, `buy`, `sell`), gestion de l'Ã©quipement/attaques (`equip`, `setAttack`, `equipAttackToSlot`) et fin de vie (`die`, `startLife`).
+   * `src/combat.js` : Boucle de combat (`startCombat`, `resolveRound`, `autoTurn`, `finishCombat`) et gestion des statuts joueur/ennemi.
 
-4. **Couche MÃ©tier & Combat**
-   * `src/actions.js` : ExÃ©cution des actions (`doAction` via `ACTION_HANDLERS`), passage du temps (`advanceYear`), gestion Ã©conomique (`spendGold`, `buy`, `sell`), fin de vie (`die`, `startLife`).
-   * `src/combat.js` : Boucle de combat (`startCombat`, `resolveRound`, `runAutoTurn`, `finishCombat`).
-
-5. **Couche PrÃ©sentation (UI)**
+4. **Couche PrÃ©sentation (UI)**
    * `src/ui-shared.js`, `src/ui-actions.js`, `src/ui-inventory.js`, `src/ui-combat.js` : GÃ©nÃ©ration de templates HTML par domaine.
    * `src/ui.js` : Point d'entrÃ©e UI (`renderCreate`, `renderGame`), rÃ©-exporte les 4 sous-modules UI.
-   * `app.js` : DÃ©lÃ©gation d'Ã©vÃ©nements DOM et initialisation.
+   * `app.js` : DÃ©lÃ©gation d'Ã©vÃ©nements DOM (clics, sÃ©lecteurs, glisser-dÃ©poser des attaques) et initialisation.
 
 > **RÃ¨gle d'or** : Ne jamais importer `actions.js`, `combat.js` ou `ui*.js` depuis `game-data.js`, `game-helpers.js`, `progression.js`, `state.js` ou `formulas.js`.
 
@@ -250,43 +260,57 @@ L'architecture est strictement stratifiÃ©e pour Ã©viter toute dÃ©pendance 
 ## 3. Conventions de code et de style
 
 * **Format des donnÃ©es dans `src/game-data.js`** :
-  * Les entrÃ©es courtes des catalogues (`CLASSES`, `JOBS`, `ITEMS`, `ATTACKS`, `ZONES`) doivent Ãªtre Ã©crites sur **une seule ligne par entrÃ©e** pour prÃ©server la lisibilitÃ© verticale du fichier.
+  * Les entrÃ©es courtes des catalogues (`CLASSES`, `JOBS`, `ITEMS`, `ATTACKS`, `ZONES`, `GAMBLER_BETS`) doivent Ãªtre Ã©crites sur **une seule ligne par entrÃ©e** pour prÃ©server la lisibilitÃ© verticale du fichier.
+  * Utiliser `GAME_CONFIG` et les prÃ©dicats `UNLOCK` pour dÃ©finir les seuils de dÃ©blocage.
 * **Langue** :
   * Identifiants de code (variables, fonctions, IDs d'objets/classes/zones) en **anglais** (`camelCase` ou `kebab-case` pour les IDs d'objets/attaques).
   * Textes affichÃ©s Ã  l'utilisateur, descriptions et journaux en **franÃ§ais** soignÃ©.
 * **SÃ©curitÃ© XSS** :
   * Toujours Ã©chapper les chaÃ®nes saisies par l'utilisateur (nom du personnage) et les textes dynamiques via `esc()` dans les templates HTML.
-* **Ã‰conomie et dÃ©penses d'or** :
+* **Ã‰conomie, inventaire et amÃ©liorations d'objets** :
   * Toute dÃ©pense ou perte d'or du joueur (achats, forge, soins, paris perdus, coÃ»t d'attaque en or) **doit** passer par `spendGold(amount)` dans `src/actions.js` afin d'incrÃ©menter `save.run.goldSpent` (requis pour le dÃ©blocage de la classe *Plein aux as*).
+  * Toujours afficher le nom et les statistiques d'un objet via `itemName(id)` et `itemBonuses(id)` (`src/game-helpers.js`) pour intÃ©grer son niveau d'amÃ©lioration permanent (`save.legacy.itemUpgrades[id]`, +10 % par niveau).
+  * `removeItem(id)` (`src/state.js`) dÃ©sÃ©quipe automatiquement l'objet si sa quantitÃ© atteint `0`.
 
 ---
 
 ## 4. RÃ¨gles mÃ©tier critiques (Ã  ne pas casser)
 
 * **Distinction Classes vs MÃ©tiers** :
-  * **Alchimiste (`alchemist`)** et **Parieur (`gambler`)** sont exclusivement des **mÃ©tiers** (`JOBS`), jamais des classes (`CLASSES`).
-  * Le **Fortuneur (`luckyman`)** est une **classe** (`CLASSES`) qui Ã©volue vers **Plein aux as (`richman`)** ou **Prodige du destin (`fateProdigy`)**.
+  * **Alchimiste (`alchemist`)** et **Parieur (`gambler`)** (dÃ©bloquÃ© aprÃ¨s 20 explorations) sont exclusivement des **mÃ©tiers** (`JOBS`), jamais des classes (`CLASSES`).
+  * Le **Fortuneur (`luckyman`)** (dÃ©bloquÃ© Ã  `6` de Chance active) est une **classe** (`CLASSES`) qui Ã©volue vers **Plein aux as (`richman`)** ou **Prodige du destin (`fateProdigy`)**.
+* **Ã‰volutions de classes et objets de classe** :
+  * `save.run.classHistory` conserve la lignÃ©e complÃ¨te des classes incarnÃ©es durant la run afin de prÃ©server l'accÃ¨s aux attaques des classes parentes aprÃ¨s une Ã©volution.
+  * `classUnlock` sur un objet (ex. `primal-heart`) dÃ©clenche une Ã©volution en respectant strictement la classe parente (`canUseClassItem`), tandis que `classWeapon` dÃ©signe uniquement une arme spÃ©cialisÃ©e sans permettre d'Ã©voluer.
+* **PrÃ©requis d'attaques et d'entraÃ®nement** :
+  * S'entraÃ®ner au maniement d'une arme nÃ©cessite de possÃ©der une arme de ce type dans l'inventaire (`hasWeaponInInventory`).
+  * Utiliser une attaque liÃ©e Ã  une arme en combat exige que cette arme soit **Ã©quipÃ©e** (`hasEquippedWeapon`), pas simplement prÃ©sente dans l'inventaire.
 * **Gestion du temps (`advanceYear`)** :
   * Une action principale fait avancer l'Ã¢ge de **1 an**.
-  * Les actions marquÃ©es `instant: true` (ex. prÃ©parations alchimiques Ã  base d'ingrÃ©dients) appellent `completeAction(..., false)` et ne font pas vieillir le personnage.
+  * Les actions marquÃ©es `instant: true` (forge d'Ã©quipement `work:blacksmith:upgrade:*`, remÃ¨de alchimique par ingrÃ©dient `work:alchemist:cure:ingredients`, prÃ©paration d'Ã©lixirs `work:alchemist:potion:*`) appellent `completeAction(..., false)` et ne font pas vieillir le personnage.
   * Un combat entier (quel que soit le nombre de tours) ne fait avancer l'Ã¢ge que d'**1 an** Ã  sa conclusion.
-* **CompatibilitÃ© des sauvegardes** :
-  * Toute nouvelle propriÃ©tÃ© ajoutÃ©e Ã  `newRun()` dans `src/state.js` doit Ã©galement Ãªtre initialisÃ©e par dÃ©faut dans `normalizeRun(r)` afin de ne pas casser les sauvegardes existantes.
+* **CompatibilitÃ© et persistance des sauvegardes** :
+  * Toute nouvelle propriÃ©tÃ© ajoutÃ©e Ã  `newRun()` ou `newLegacy()` dans `src/state.js` doit Ã©galement Ãªtre initialisÃ©e par dÃ©faut dans `normalizeRun(r)` ou `ensureSaveShape()` (schÃ©ma v3).
+  * Les amÃ©liorations de forge (`save.legacy.itemUpgrades`) sont permanentes entre les gÃ©nÃ©rations et sans plafond de niveau.
 * **SÃ©paration Exploration / Combat** :
   * Explorer une zone (`exploreZone`) ne dÃ©clenche jamais de combat.
   * Combattre dans une zone (`startCombat`) n'augmente pas le compteur `explorations` mais marque la zone comme dÃ©couverte et, en cas de victoire, l'ajoute Ã  `clearedZones`.
 
 ---
 
-## 5. Checklist avant validation d'une tÃ¢che
+## 5. Tests et checklist avant validation d'une tÃ¢che
 
-1. VÃ©rifier qu'aucun import circulaire n'a Ã©tÃ© introduit.
-2. VÃ©rifier que les nouvelles propriÃ©tÃ©s d'Ã©tat sont gÃ©rÃ©es dans `normalizeRun()` (`src/state.js`).
-3. ExÃ©cuter la suite de tests complÃ¨te :
-   ```bash
-   npm test
-   ```
-4. Mettre Ã  jour `README.md` si des mÃ©caniques visibles par le joueur (classes, mÃ©tiers, zones, rÃ¨gles) ont Ã©tÃ© ajoutÃ©es ou modifiÃ©es.
+* **Organisation des tests** :
+  * `tests/game.spec.js` enregistre les suites dÃ©finies dans `tests/suites/` (`actions-economy.js`, `classes-jobs.js`, `combat-statuses.js`, `lifecycle-ui.js`, `progression-legacy.js`, `unlocks-all.js`) et utilise les helpers de `tests/helpers/test-utils.js`.
+  * Ajouter tout nouveau test dans la suite thÃ©matique correspondante.
+* **Checklist avant validation** :
+  1. VÃ©rifier qu'aucun import circulaire n'a Ã©tÃ© introduit.
+  2. VÃ©rifier que les nouvelles propriÃ©tÃ©s d'Ã©tat sont gÃ©rÃ©es dans `normalizeRun()` / `ensureSaveShape()` (`src/state.js`).
+  3. ExÃ©cuter la suite de tests complÃ¨te :
+     ```bash
+     npm test
+     ```
+  4. Mettre Ã  jour `README.md` et `AGENTS.md` si des mÃ©caniques visibles par le joueur ou des conventions d'architecture ont Ã©tÃ© modifiÃ©es.
 
 
 ================================================
@@ -297,16 +321,28 @@ import {
 } from "./src/state.js";
 import { renderCreate, renderGame } from "./src/ui.js";
 import {
-  doAction, buy, sell, useItem, equip, exploreZone, setAttack,
+  doAction, buy, buyCompanion, sell, useItem, equip, exploreZone, setAttack,
   removeAttackFromSlot, equipAttackToSlot, chooseClass, chooseJob,
   startLife, abandonLife
 } from "./src/actions.js";
-import { startCombat, chooseAttack, autoTurn } from "./src/combat.js";
+import {
+  startCombat, startCoopCombat, chooseAttack, autoTurn, selectTarget, toggleCompanion, toggleAllyAuto
+} from "./src/combat.js";
+import {
+  createHostSession, acceptGuestAnswer, joinHostSession, disconnectCoop
+} from "./src/coop.js";
+import { notify } from "./src/game-helpers.js";
 
 function handleGameClick(e) {
   if (combat) {
     const attackBtn = e.target.closest("[data-attack]");
     if (attackBtn) return chooseAttack(attackBtn.dataset.attack);
+
+    const targetBtn = e.target.closest("[data-select-target]");
+    if (targetBtn) return selectTarget(targetBtn.dataset.selectTarget);
+
+    const autoBtn = e.target.closest("[data-toggle-ally-auto]");
+    if (autoBtn) return toggleAllyAuto(autoBtn.dataset.toggleAllyAuto);
 
     if (e.target.closest("[data-auto-turn]")) return autoTurn();
 
@@ -334,6 +370,9 @@ function handleGameClick(e) {
   const buyBtn = e.target.closest("[data-buy]");
   if (buyBtn) return buy(buyBtn.dataset.buy);
 
+  const buyCompanionBtn = e.target.closest("[data-buy-companion]");
+  if (buyCompanionBtn) return buyCompanion(buyCompanionBtn.dataset.buyCompanion);
+
   const sellBtn = e.target.closest("[data-sell]");
   if (sellBtn) return sell(sellBtn.dataset.sell);
 
@@ -348,6 +387,39 @@ function handleGameClick(e) {
 
   const combatZoneBtn = e.target.closest("[data-combat-zone]");
   if (combatZoneBtn) return startCombat(combatZoneBtn.dataset.combatZone, true);
+
+  const companionBtn = e.target.closest("[data-toggle-companion]");
+  if (companionBtn) return toggleCompanion(companionBtn.dataset.toggleCompanion);
+
+  const allyAutoBtn = e.target.closest("[data-toggle-ally-auto]");
+  if (allyAutoBtn) return toggleAllyAuto(allyAutoBtn.dataset.toggleAllyAuto);
+
+  if (e.target.closest("[data-coop-create]")) {
+    createHostSession();
+    return;
+  }
+  if (e.target.closest("[data-coop-copy]")) {
+    const code = document.querySelector("#coop-local-code")?.value || "";
+    if (code) {
+      navigator.clipboard?.writeText(code).catch(() => {});
+      notify("Code Coop copiÃ©.");
+    }
+    return;
+  }
+  if (e.target.closest("[data-coop-accept]")) {
+    const code = document.querySelector("#coop-answer-input")?.value || "";
+    acceptGuestAnswer(code).catch(err => notify(err?.message || "Code rÃ©ponse invalide."));
+    return;
+  }
+  if (e.target.closest("[data-coop-join]")) {
+    const code = document.querySelector("#coop-offer-input")?.value || "";
+    joinHostSession(code).catch(err => notify(err?.message || "Code d'offre invalide."));
+    return;
+  }
+  if (e.target.closest("[data-coop-disconnect]")) return disconnectCoop();
+
+  const coopCombatBtn = e.target.closest("[data-coop-combat]");
+  if (coopCombatBtn) return startCoopCombat(coopCombatBtn.dataset.coopCombat);
 
   const attackBtn = e.target.closest("[data-attack]");
   if (attackBtn) return chooseAttack(attackBtn.dataset.attack);
@@ -409,7 +481,6 @@ ensureSaveShape();
 setupEventListeners();
 persist();
 renderCreate();
-
 
 
 ================================================
@@ -1133,22 +1204,6 @@ Public License instead of this License.  But first, please read
 
 
 ================================================
-FILE: package.json
-================================================
-{
-  "name": "retry-rpg",
-  "private": true,
-  "scripts": {
-    "test": "playwright test"
-  },
-  "devDependencies": {
-    "@playwright/test": "^1.65.1"
-  }
-}
-
-
-
-================================================
 FILE: playwright.config.js
 ================================================
 import { defineConfig } from "@playwright/test";
@@ -1182,6 +1237,21 @@ FILE: styles.css
 .item-stats{color:var(--accent)!important;font-size:.84rem}
 #tab-content > .panel + .panel {margin-top: 18px;}
 .legacy-create-section {display: grid;gap: 18px;}
+.combat-status-bar {display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--line);}
+.combat-side {display:flex;flex-direction:column;gap:10px;}
+.combat-units {display:grid;gap:10px;}
+.combat-unit-card {background:var(--bg);border:1px solid var(--line);border-radius:11px;padding:12px;display:flex;flex-direction:column;gap:6px;transition:border-color .15s ease,box-shadow .15s ease;}
+.combat-unit-card header {display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.combat-unit-card.is-selected {border-color:var(--gold);box-shadow:0 0 0 1px rgba(242,197,107,.35);}
+.combat-unit-card.unit-acting {border-color:var(--accent);box-shadow:0 0 0 2px rgba(115,213,178,.35);}
+.combat-unit-card.unit-targeted {border-color:var(--danger);box-shadow:0 0 0 2px rgba(241,125,134,.35);}
+.combat-unit-card.unit-active-turn {border-color:var(--accent);}
+.combat-unit-card.unit-down {opacity:.45;}
+.selected-card {border-color:var(--accent);}
+.coop-panel summary {cursor:pointer;list-style:none;}
+.coop-body {margin-top:12px;display:grid;gap:12px;}
+.coop-columns {display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;}
+.coop-flow,.coop-connected {display:grid;gap:12px;}
 
 
 ================================================
@@ -1189,7 +1259,7 @@ FILE: src/actions.js
 ================================================
 import {
   CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, ITEMS, ATTACKS, RANDOM_NAMES, ZONES, MASTERY_DOMAINS,
-  BASE_JOB_XP, BASE_TRAIN_XP, GAMBLER_BETS
+  COMPANIONS, BASE_JOB_XP, BASE_TRAIN_XP, GAMBLER_BETS
 } from "./game-data.js";
 import { notify, statName, fmtBonuses, item, itemName, gamblerBetAmount, countAlchemistIngredients, estimatedAlchemistHarvest } from "./game-helpers.js";
 import {
@@ -1678,6 +1748,25 @@ export function buy(id) {
   renderGame();
 }
 
+export function buyCompanion(id) {
+  if (combat) return notify("Impossible d'engager un mercenaire pendant un combat.");
+  const r = runState();
+  const comp = COMPANIONS.find(c => c.id === id);
+  if (!r || !comp) return;
+  r.unlockedCompanions ||= [];
+  if (r.unlockedCompanions.includes(id)) {
+    return notify(`${comp.name} est dÃ©jÃ  engagÃ© pour cette vie.`);
+  }
+  if ((r.gold || 0) < comp.unlockCost) {
+    return notify(`Or insuffisant (${comp.unlockCost} po requis).`);
+  }
+  spendGold(comp.unlockCost);
+  r.unlockedCompanions.push(id);
+  log(`Contrat signÃ© : ${comp.name} rejoint vos alliÃ©s (-${comp.unlockCost} or, ${comp.combatCost} po/combat).`);
+  persist();
+  renderGame();
+}
+
 export function sell(id) {
   if (combat) return;
   const i = item(id);
@@ -1867,9 +1956,7 @@ export function startLife(e) {
   const enteredName = String(data.get("name") || "").trim();
   r.name = enteredName || RANDOM_NAMES[Math.floor(Math.random() * RANDOM_NAMES.length)];
   r.maxStats = { ...r.stats };
-  save.legacy.talents.filter(t => !t.classId || t.classId === r.classId).forEach(t => {
-    r.stats[t.stat] += t.amount;
-  });
+  save.legacy.talents.filter(t => !t.classId || t.classId === r.classId).forEach(t => { r.stats[t.stat] += t.amount; });
   r.talents = [...save.legacy.talents];
   const classStatBonus = save.legacy.classStatBonuses[r.classId];
   if (classStatBonus && CLASSES[r.classId].stat) r.stats[CLASSES[r.classId].stat] += classStatBonus;
@@ -1883,14 +1970,14 @@ export function startLife(e) {
   if (cls.stat) r.stats[cls.stat]++;
   if (job.stat) r.stats[job.stat]++;
   r.maxStats = { ...r.stats };
-  r.mana = 25 + r.stats.magic * 4 + r.stats.knowledge * 2;
   r.classHistory = r.classId && r.classId !== "none" ? classLineage(r.classId) : [];
   ensureClassAttack(r);
   const starterItem = grantStartingEquipment(r);
   setSaveRun(r);
+  r.mana = totals().maxMana;
   log("Naissance. Les hÃ©ritages accÃ©lÃ¨rent l'apprentissage de cette gÃ©nÃ©ration.");
   if (starterItem) {
-    log(`Ã‰quipement de dÃ©part obtenu : ${itemName(starterItem.id)}.`);
+    log(`Ã‰quipement de dÃ©part obtenu : ${starterItem.name}.`);
   }
   unlockChecks();
   persist();
@@ -2289,37 +2376,69 @@ if (jobId === "gambler") {
 FILE: src/combat.js
 ================================================
 import {
-  WEAPONS, CLASSES, ATTACKS, STATUS, ZONES, ITEMS, BASE_WEAPON_XP, BASE_WIN_XP, BASE_DIFFICULTY_BONUS_XP
+  WEAPONS, CLASSES, ATTACKS, ENEMY_ATTACKS, CREATURES, COMPANIONS, COOP_ENCOUNTERS,
+  STATUS, ZONES, RES_KEYS, BASE_WEAPON_XP, BASE_WIN_XP, BASE_DIFFICULTY_BONUS_XP
 } from "./game-data.js";
 import { ENEMY_STATUS_EFFECTS, PLAYER_STATUS_EFFECTS } from "./status-config.js";
-import { notify, item, itemName, esc, fmtNumber, statName, countPlayerRelics } from "./game-helpers.js";
+import { notify, item, itemName, countPlayerRelics } from "./game-helpers.js";
 import { save, combat, setCombat, persist, runState, addItem } from "./state.js";
 import { totals, inheritedBonuses, inheritedDomainBonuses } from "./formulas.js";
 import { classLineage } from "./activities.js";
 import { attackAvailability, classProgressionHistory, attackMasteryStats } from "./progression.js";
 import { gainClassXp, gainMastery, advanceYear, die, log, refreshShop, completeAction, spendGold } from "./actions.js";
+import {
+  coopState, registerCoopHandlers, createPlayerSnapshot,
+  sendCoopMessage, sendCoopState, sendCoopFinish, isCoopConnected
+} from "./coop.js";
 import { renderGame } from "./ui.js";
 
 export { ENEMY_STATUS_EFFECTS, PLAYER_STATUS_EFFECTS };
 
+let stepTimer = null;
+
+function clearStepTimer() {
+  if (stepTimer) {
+    clearTimeout(stepTimer);
+    stepTimer = null;
+  }
+}
+
+export function attachCombatGetters(c) {
+  if (!c || typeof c !== "object") return c;
+  if (!Object.getOwnPropertyDescriptor(c, "enemy")) {
+    Object.defineProperty(c, "enemy", {
+      get() {
+        return this.enemies?.[0] || null;
+      },
+      enumerable: false,
+      configurable: true
+    });
+  }
+  return c;
+}
+
+function statusConfig(id) {
+  return PLAYER_STATUS_EFFECTS[id] || ENEMY_STATUS_EFFECTS[id] || null;
+}
+
 /**
  * Calculates damage-over-time for a status using static damage if configured,
- * otherwise percentage of enemy maxHp clamped to configured minimum damage.
+ * otherwise percentage of unit maxHp clamped to configured minimum damage.
  */
-export function calculateStatusDotDamage(enemy, config) {
-  if (!enemy || !config) return 0;
+export function calculateStatusDotDamage(unit, config) {
+  if (!unit || !config) return 0;
   if (Number.isFinite(config.damage)) {
     return Math.max(0, Math.round(config.damage));
   }
   if (Number.isFinite(config.damagePercent)) {
     const minDamage = Number.isFinite(config.minDamage) ? config.minDamage : 0;
-    return Math.max(minDamage, Math.round(enemy.maxHp * config.damagePercent));
+    return Math.max(minDamage, Math.round(unit.maxHp * config.damagePercent));
   }
   return 0;
 }
 
 /**
- * Normalizes player combat status entries into `{ id, duration, appliedThisTurn? }` objects.
+ * Normalizes player/ally combat status entries into `{ id, duration, appliedThisTurn? }` objects.
  */
 export function normalizePlayerStatuses(run) {
   if (!run) return [];
@@ -2331,7 +2450,7 @@ export function normalizePlayerStatuses(run) {
   const seen = new Set();
   for (const entry of run.statuses) {
     const id = typeof entry === "string" ? entry : entry?.id;
-    const config = PLAYER_STATUS_EFFECTS[id];
+    const config = statusConfig(id);
     if (!id || !config || seen.has(id)) continue;
     const duration = typeof entry === "object" && Number.isFinite(entry.duration)
       ? Math.max(0, Math.floor(entry.duration))
@@ -2353,17 +2472,23 @@ export function hasPlayerStatus(run, statusId) {
 }
 
 /**
- * Applies or refreshes status effects on the player without stacking duplicates.
+ * Applies or refreshes status effects on the player/ally without stacking duplicates.
  */
-export function applyPlayerStatuses(run, statusIds) {
+export function applyPlayerStatuses(run, statusIds, defaultChance = 1) {
   if (!run || !statusIds?.length) return [];
   const statuses = normalizePlayerStatuses(run);
   const messages = [];
 
-  for (const id of statusIds) {
-    const config = PLAYER_STATUS_EFFECTS[id];
-    if (!config) continue;
-    const duration = config.duration;
+  for (const spec of statusIds) {
+    const id = typeof spec === "string" ? spec : spec?.id;
+    const config = statusConfig(id);
+    if (!id || !config) continue;
+    const chance = typeof spec === "object" && Number.isFinite(spec.chance) ? spec.chance : defaultChance;
+    if (chance < 1 && Math.random() >= chance) continue;
+
+    const duration = typeof spec === "object" && Number.isFinite(spec.duration)
+      ? Math.max(1, Math.floor(spec.duration))
+      : config.duration;
     const label = STATUS[id] || id;
     const existing = statuses.find(entry => entry.id === id);
 
@@ -2382,7 +2507,7 @@ export function applyPlayerStatuses(run, statusIds) {
 }
 
 /**
- * Decrements player combat status durations at the end of a round and removes expired effects.
+ * Decrements player/ally combat status durations at the end of a round and removes expired effects.
  */
 export function tickPlayerStatuses(run) {
   const statuses = normalizePlayerStatuses(run);
@@ -2418,7 +2543,7 @@ export function normalizeEnemyStatuses(enemy) {
   const seen = new Set();
   for (const entry of enemy.statuses) {
     const id = typeof entry === "string" ? entry : entry?.id;
-    const config = ENEMY_STATUS_EFFECTS[id];
+    const config = statusConfig(id);
     if (!id || !config || seen.has(id)) continue;
     const duration = typeof entry === "object" && Number.isFinite(entry.duration)
       ? Math.max(0, Math.floor(entry.duration))
@@ -2450,7 +2575,7 @@ export function applyEnemyStatuses(enemy, statusSpecs, defaultChance = 1) {
 
   for (const spec of statusSpecs) {
     const id = typeof spec === "string" ? spec : spec?.id;
-    const config = ENEMY_STATUS_EFFECTS[id];
+    const config = statusConfig(id);
     if (!id || !config || appliedIds.has(id)) continue;
     appliedIds.add(id);
 
@@ -2479,22 +2604,22 @@ export function applyEnemyStatuses(enemy, statusSpecs, defaultChance = 1) {
 }
 
 /**
- * Processes start-of-enemy-turn status effects (DoT damage and action prevention).
+ * Processes start-of-turn status effects (DoT damage and action prevention) for an enemy or ally.
  */
-export function processEnemyTurnStatuses(enemy) {
-  const statuses = normalizeEnemyStatuses(enemy);
+export function processEnemyTurnStatuses(unit) {
+  const statuses = normalizeEnemyStatuses(unit);
   let stunned = false;
 
   for (const entry of statuses) {
-    const config = ENEMY_STATUS_EFFECTS[entry.id];
+    const config = statusConfig(entry.id);
     if (!config) continue;
 
     if (config.damage != null || config.damagePercent != null) {
-      const dmg = calculateStatusDotDamage(enemy, config);
-      enemy.hp = Math.max(0, enemy.hp - dmg);
-      combat.log.unshift(`${enemy.name} subit ${dmg} dÃ©gÃ¢ts (${STATUS[entry.id] || entry.id}).`);
-      if (enemy.hp <= 0) {
-        combat.log.unshift(`${enemy.name} succombe Ã  ses effets de statut.`);
+      const dmg = calculateStatusDotDamage(unit, config);
+      unit.hp = Math.max(0, unit.hp - dmg);
+      combat?.log.unshift(`${unit.name} subit ${dmg} dÃ©gÃ¢ts (${STATUS[entry.id] || entry.id}).`);
+      if (unit.hp <= 0) {
+        combat?.log.unshift(`${unit.name} succombe Ã  ses effets de statut.`);
         return { diedFromStatus: true, stunned };
       }
     }
@@ -2522,7 +2647,7 @@ export function tickEnemyStatuses(enemy) {
     }
     entry.duration -= 1;
     if (entry.duration <= 0) {
-      combat.log.unshift(`Effet expirÃ© sur ${enemy.name} : ${STATUS[entry.id] || entry.id}.`);
+      combat?.log.unshift(`Effet expirÃ© sur ${enemy.name} : ${STATUS[entry.id] || entry.id}.`);
     } else {
       remaining.push(entry);
     }
@@ -2531,14 +2656,55 @@ export function tickEnemyStatuses(enemy) {
   enemy.statuses = remaining;
 }
 
-export function enemyFor(zone) {
-  const hp = 42 + zone.difficulty * 18;
+export function instantiateCreature(creatureId, index = 0, hpScale = 1) {
+  const tpl = CREATURES[creatureId];
+  if (!tpl) {
+    return {
+      id: creatureId || "unknown",
+      uid: `enemy-${index}`,
+      name: creatureId || "CrÃ©ature",
+      hp: 55,
+      maxHp: 55,
+      defense: 4,
+      speed: 8,
+      power: 6,
+      res: { slash: 0, pierce: 0, blunt: 0, fire: 0, ice: 0, wind: 0, earth: 0, magic: 0 },
+      attacks: ["bite"],
+      statuses: []
+    };
+  }
+  const scaledHp = Math.round(tpl.hp * hpScale);
   return {
-    name: zone.enemy[Math.floor(Math.random() * zone.enemy.length)],
+    id: tpl.id,
+    uid: `enemy-${index}`,
+    name: tpl.name,
+    hp: scaledHp,
+    maxHp: scaledHp,
+    defense: tpl.defense,
+    speed: tpl.speed,
+    power: tpl.power,
+    res: { ...tpl.res },
+    attacks: [...tpl.attacks],
+    statuses: []
+  };
+}
+
+export function enemiesForZone(zone) {
+  if (Array.isArray(zone.encounters) && zone.encounters.length) {
+    const group = zone.encounters[Math.floor(Math.random() * zone.encounters.length)];
+    return group.map((cid, idx) => instantiateCreature(cid, idx));
+  }
+  const fallbackName = zone.enemy[Math.floor(Math.random() * zone.enemy.length)];
+  const hp = 42 + zone.difficulty * 18;
+  return [{
+    id: `zone-${zone.id}`,
+    uid: "enemy-0",
+    name: fallbackName,
     hp,
     maxHp: hp,
     defense: 4 + zone.difficulty * 2,
     speed: 8 + zone.difficulty,
+    power: 5 + zone.difficulty * 2,
     res: {
       slash: zone.difficulty * 2,
       pierce: zone.difficulty,
@@ -2549,8 +2715,707 @@ export function enemyFor(zone) {
       earth: zone.difficulty % 2 ? 18 : 4,
       magic: zone.difficulty * 2
     },
+    attacks: ["bite"],
+    statuses: []
+  }];
+}
+
+export function enemyFor(zone) {
+  return enemiesForZone(zone)[0];
+}
+
+function buildPlayerAlly(run) {
+  const tot = totals();
+  const auto = Boolean(run.allyAutoModes?.player);
+  return {
+    id: "player",
+    uid: "ally-0",
+    isPlayer: true,
+    name: run.name || "HÃ©ros",
+    hp: run.hp,
+    maxHp: run.maxHp,
+    mana: run.mana,
+    maxMana: Math.ceil(tot.maxMana),
+    speed: tot.attackSpeed,
+    defense: tot.defense,
+    power: tot.strength,
+    magicPower: tot.magicPower,
+    attacks: run.equippedAttacks,
+    auto,
+    statuses: normalizePlayerStatuses(run)
+  };
+}
+
+function buildCompanionAlly(compId, index, run) {
+  const c = COMPANIONS.find(x => x.id === compId);
+  if (!c) return null;
+  const savedAuto = run.allyAutoModes?.[c.id];
+  return {
+    id: c.id,
+    uid: `ally-${index}`,
+    isCompanion: true,
+    name: c.name,
+    role: c.role,
+    hp: c.hp,
+    maxHp: c.maxHp,
+    mana: c.mana,
+    maxMana: c.maxMana,
+    speed: c.speed,
+    defense: c.defense,
+    power: c.power,
+    magicPower: c.magicPower,
+    attacks: [...c.attacks],
+    auto: typeof savedAuto === "boolean" ? savedAuto : c.auto,
     statuses: []
   };
+}
+
+function buildGuestAlly(snapshot) {
+  return {
+    id: "player-2",
+    uid: "ally-1",
+    isGuest: true,
+    name: snapshot.name || "Joueur 2",
+    hp: snapshot.hp,
+    maxHp: snapshot.maxHp,
+    mana: snapshot.mana,
+    maxMana: snapshot.maxMana,
+    speed: snapshot.totals?.attackSpeed || 10,
+    defense: snapshot.totals?.defense || 5,
+    power: snapshot.totals?.strength || 8,
+    magicPower: snapshot.totals?.magicPower || 5,
+    attacks: snapshot.equippedAttacks?.length ? [...snapshot.equippedAttacks] : ["punch"],
+    auto: Boolean(snapshot.auto),
+    statuses: [],
+    snapshot
+  };
+}
+
+function syncPlayerAllyFromRun(c) {
+  const r = save.run;
+  const p = c?.allies?.[0];
+  if (!r || !p || !p.isPlayer) return;
+  const tot = totals();
+  p.hp = r.hp;
+  p.maxHp = r.maxHp;
+  p.mana = r.mana;
+  p.maxMana = Math.ceil(tot.maxMana);
+  p.speed = tot.attackSpeed;
+  p.defense = tot.defense;
+  p.power = tot.strength;
+  p.magicPower = tot.magicPower;
+  p.statuses = normalizePlayerStatuses(r);
+}
+
+function syncRunFromPlayerAlly(c) {
+  const r = save.run;
+  const p = c?.allies?.[0];
+  if (!r || !p || !p.isPlayer) return;
+  r.hp = p.hp;
+  r.mana = p.mana;
+  r.statuses = p.statuses;
+}
+
+function syncGuestRunFromRemoteCombat(remoteCombat) {
+  const r = save.run;
+  const guestAlly = remoteCombat?.allies?.[1];
+  if (!r || !guestAlly) return;
+  r.hp = Math.max(0, Math.min(r.maxHp, guestAlly.hp));
+  r.mana = Math.max(0, guestAlly.mana);
+  r.statuses = Array.isArray(guestAlly.statuses)
+    ? guestAlly.statuses.map(s => (typeof s === "object" ? { ...s } : s))
+    : [];
+  r.allyAutoModes ||= { player: false };
+  r.allyAutoModes.guest = Boolean(guestAlly.auto);
+}
+
+function effectiveUnitSpeed(unit, side) {
+  let spd = unit.speed || 8;
+  if (side === "ally" && unit.isPlayer) {
+    spd = totals().attackSpeed;
+  }
+  if (hasEnemyStatus(unit, "slow")) {
+    spd *= ENEMY_STATUS_EFFECTS.slow.speedMultiplier;
+  }
+  return spd;
+}
+
+export function buildTurnQueue(c) {
+  if (!c) return [];
+  syncPlayerAllyFromRun(c);
+  const entries = [];
+  (c.allies || []).forEach((ally, index) => {
+    if (ally.hp > 0) {
+      const spd = effectiveUnitSpeed(ally, "ally");
+      const jitter = (Math.random() - 0.5) * 0.25;
+      entries.push({ side: "ally", index, uid: ally.uid, speed: spd, sortKey: spd + jitter });
+    }
+  });
+  (c.enemies || []).forEach((enemy, index) => {
+    if (enemy.hp > 0) {
+      const spd = effectiveUnitSpeed(enemy, "enemy");
+      const jitter = (Math.random() - 0.5) * 0.25;
+      entries.push({ side: "enemy", index, uid: enemy.uid, speed: spd, sortKey: spd + jitter });
+    }
+  });
+  entries.sort((a, b) => {
+    if (b.sortKey !== a.sortKey) return b.sortKey - a.sortKey;
+    if (a.side !== b.side) return a.side === "ally" ? -1 : 1;
+    return a.index - b.index;
+  });
+  c.turnQueue = entries;
+  c.queueIndex = 0;
+  return entries;
+}
+
+function firstLivingEnemyIndex(c) {
+  const idx = (c?.enemies || []).findIndex(e => e.hp > 0);
+  return idx >= 0 ? idx : 0;
+}
+
+function ensureValidSelectedTarget(c) {
+  if (!c?.enemies?.length) return 0;
+  if (!c.enemies[c.selectedTarget] || c.enemies[c.selectedTarget].hp <= 0) {
+    c.selectedTarget = firstLivingEnemyIndex(c);
+  }
+  return c.selectedTarget;
+}
+
+function allEnemiesDead(c) {
+  return (c?.enemies || []).every(e => e.hp <= 0);
+}
+
+function allAlliesDead(c) {
+  return (c?.allies || []).every(a => a.hp <= 0);
+}
+
+function allyTotals(ally) {
+  if (ally.isPlayer) return totals();
+  if (ally.isGuest && ally.snapshot?.totals) return ally.snapshot.totals;
+  return {
+    strength: ally.power || 8,
+    magicPower: ally.magicPower || 4,
+    defense: ally.defense || 5,
+    attackSpeed: ally.speed || 10,
+    evasion: 6,
+    accuracy: 85,
+    crit: 5,
+    critDamage: 150,
+    luck: 3,
+    maxMana: ally.maxMana || 30,
+    slashRes: 0, pierceRes: 0, bluntRes: 0,
+    fireRes: 0, iceRes: 0, windRes: 0, earthRes: 0, magicResistance: 0
+  };
+}
+
+function computeAttackStatsForAlly(ally, a) {
+  if (ally.isPlayer) {
+    const r = save.run;
+    const inherited = inheritedBonuses();
+    const stats = attackMasteryStats(r, a);
+    const cost = Math.max(0, Math.ceil(stats.mana * (1 - (inherited.manaEfficiency || 0) / 100)));
+    return {
+      stats,
+      cost,
+      inherited,
+      weaponLegacy: inheritedDomainBonuses(a.weapon),
+      elementLegacy: inheritedDomainBonuses(a.element),
+      check: attackAvailability(r, a, cost)
+    };
+  }
+  if (ally.isGuest && ally.snapshot) {
+    const det = ally.snapshot.attackDetails?.[a.id] || {
+      power: a.power || 0,
+      accuracy: a.accuracy || 95,
+      mana: a.mana || 0,
+      levelLabel: "",
+      available: true
+    };
+    const weaponOk = !a.weapon || (ally.snapshot.equippedWeapons || []).includes(a.weapon);
+    const manaOk = ally.mana >= det.mana;
+    const reasons = [];
+    if (!weaponOk) reasons.push(`Arme requise : ${WEAPONS[a.weapon] || a.weapon}`);
+    if (!manaOk) reasons.push(`Mana insuffisant (${det.mana} requis)`);
+    return {
+      stats: { power: det.power, accuracy: det.accuracy, mana: det.mana, levelLabel: det.levelLabel || "" },
+      cost: det.mana,
+      inherited: { damage: ally.snapshot.inheritedDamage || 0, manaEfficiency: 0 },
+      weaponLegacy: {},
+      elementLegacy: {},
+      check: { available: weaponOk && manaOk, reasons }
+    };
+  }
+  // Companion
+  const cost = a.mana || 0;
+  const available = ally.mana >= cost;
+  return {
+    stats: { power: a.power || 0, accuracy: a.accuracy || 92, mana: cost, levelLabel: "" },
+    cost,
+    inherited: { damage: 0, manaEfficiency: 0 },
+    weaponLegacy: {},
+    elementLegacy: {},
+    check: { available, reasons: available ? [] : [`Mana insuffisant (${cost} requis)`] }
+  };
+}
+
+function executeAllyAttack(allyIndex, a, targetIndex) {
+  const c = combat;
+  if (!c || c.finished || !a) return false;
+  const ally = c.allies[allyIndex];
+  if (!ally || ally.hp <= 0) return false;
+  syncPlayerAllyFromRun(c);
+
+  const r = save.run;
+  const tot = allyTotals(ally);
+  const { stats, cost, inherited, weaponLegacy, elementLegacy, check } = computeAttackStatsForAlly(ally, a);
+  if (!check.available) {
+    if (ally.isPlayer) notify(check.reasons[0] || "Attaque indisponible.");
+    return false;
+  }
+
+  ally.mana = Math.max(0, ally.mana - cost);
+  if (ally.isPlayer) {
+    r.mana = ally.mana;
+  }
+
+  const levelTag = (ally.isPlayer && !a.classId && (a.weapon || a.element)) ? ` (${stats.levelLabel})` : "";
+  const actorPrefix = c.allies.length > 1 ? `${ally.name} Â· ` : "";
+  let line = `Tour ${c.turn} : ${actorPrefix}${a.name}${levelTag}.`;
+
+  if (a.goldCost && ally.isPlayer) {
+    spendGold(a.goldCost);
+    line += ` (-${a.goldCost} or)`;
+  }
+  if (ally.isPlayer && a.classId && (classLineage(r.classId).includes(a.classId) || classProgressionHistory(r).includes(a.classId))) {
+    const classXp = gainClassXp(0.25, classLineage(r.classId).includes(a.classId) ? null : a.classId);
+    line += ` +${classXp} XP de classe.`;
+    log(`Attaque de ${CLASSES[a.classId].name} : +${classXp} XP de classe.`);
+  }
+
+  c.actingId = ally.uid;
+
+  if (a.type === "heal") {
+    const livingAllies = c.allies.filter(u => u.hp > 0);
+    const targetAlly = livingAllies.slice().sort((x, y) => (x.hp / x.maxHp) - (y.hp / y.maxHp))[0] || ally;
+    const heal = 16 + (tot.magicPower || 0) * 0.4;
+    targetAlly.hp = Math.min(targetAlly.maxHp, targetAlly.hp + heal);
+    if (targetAlly.isPlayer) r.hp = targetAlly.hp;
+    c.lastTargetId = targetAlly.uid;
+    line += targetAlly.uid === ally.uid
+      ? ` Soin de ${Math.round(heal)} PV.`
+      : ` Soigne ${targetAlly.name} de ${Math.round(heal)} PV.`;
+  } else if (a.type === "buff") {
+    const msgs = applyPlayerStatuses(ally, ["guard"]);
+    if (ally.isPlayer) syncRunFromPlayerAlly(c);
+    c.lastTargetId = ally.uid;
+    line += ` ${msgs.length ? msgs.join(", ") : "Protection active"}.`;
+  } else {
+    const idx = Number.isInteger(targetIndex) && c.enemies[targetIndex]?.hp > 0
+      ? targetIndex
+      : ensureValidSelectedTarget(c);
+    const e = c.enemies[idx];
+    if (!e || e.hp <= 0) return false;
+    c.lastTargetId = e.uid;
+    normalizeEnemyStatuses(e);
+
+    if (Math.random() * 100 > stats.accuracy + ((tot.accuracy || 80) - 80) + (weaponLegacy.accuracy || 0)) {
+      line += ` ${e.name} esquive l'attaque.`;
+    } else {
+      const relicBonus = a.relicScaling
+        ? (ally.isPlayer ? countPlayerRelics(r) : (ally.snapshot?.relicsCount || 0)) * a.relicScaling
+        : 0;
+      const goldSource = ally.isPlayer ? (r.gold || 0) : (ally.snapshot?.gold || 0);
+      const goldBonus = a.goldScaling ? Math.min(40, goldSource * a.goldScaling) : 0;
+      let damage = stats.power +
+        (a.type === "magic" ? (tot.magicPower || 0) + (elementLegacy.magicPower || 0) : (tot.strength || 0) * 0.7) +
+        (a.luckScaling ? (tot.luck || 0) * a.luckScaling : 0) +
+        relicBonus +
+        goldBonus +
+        (weaponLegacy.damage || 0) +
+        (inherited.damage || 0);
+
+      if (ally.hp < ally.maxHp * 0.3) {
+        damage *= 1.15;
+        line += " Berserker augmente les dÃ©gÃ¢ts.";
+      }
+      if (hasEnemyStatus(ally, "slow")) {
+        damage *= ENEMY_STATUS_EFFECTS.slow.damageMultiplier;
+      }
+      if (e.hp < e.maxHp * 0.25) {
+        damage *= 1.12;
+        line += " PrÃ©dateur profite de la faiblesse.";
+      }
+      if (hasEnemyStatus(e, "defenseDown")) {
+        damage *= ENEMY_STATUS_EFFECTS.defenseDown.damageMultiplier;
+        line += " DÃ©fense rÃ©duite augmente les dÃ©gÃ¢ts.";
+      }
+      const resist = e.res?.[a.damage] || 0;
+      damage *= Math.max(0.1, 1 - resist / 100);
+      const critChance = (tot.crit || 0) + (a.luckCritBonus ? (tot.luck || 0) * 0.5 + a.luckCritBonus : 0);
+      const critical = Math.random() * 100 < critChance;
+      if (critical) damage *= (tot.critDamage || 150) / 100;
+      damage = Math.max(1, Math.round(damage));
+
+      const effectiveEnemySpeed = hasEnemyStatus(e, "slow")
+        ? e.speed * ENEMY_STATUS_EFFECTS.slow.speedMultiplier
+        : e.speed;
+      const doubleHitChance = Math.max(0, Math.min(0.45, ((tot.attackSpeed || 8) - effectiveEnemySpeed) * 0.025));
+      const doubleHit = Math.random() < doubleHitChance;
+      const bonusHitDamage = doubleHit ? Math.max(1, Math.round(damage * 0.5)) : 0;
+      const totalDamage = damage + bonusHitDamage;
+
+      e.hp = Math.max(0, e.hp - totalDamage);
+      const resLabel = resist < 0 ? `${resist}% vulnÃ©rabilitÃ©` : `${resist}% rÃ©sistance appliquÃ©e`;
+      line += ` ${e.name} subit ${damage} dÃ©gÃ¢ts${critical ? " critiques" : ""}${doubleHit ? ` + ${bonusHitDamage} (double frappe)` : ""} (${resLabel}).`;
+
+      if (ally.isPlayer && a.weapon) {
+        const masteryGain = gainMastery("weaponMastery", a.weapon, BASE_WEAPON_XP);
+        log(`Attaque avec ${WEAPONS[a.weapon]} : +${masteryGain} XP de compÃ©tence.`);
+      }
+      if (e.hp > 0 && a.status?.length) {
+        const statusMessages = applyEnemyStatuses(e, a.status, a.statusChance ?? 1);
+        if (statusMessages.length) line += ` ${statusMessages.join(", ")}.`;
+      }
+      if (e.hp > 0 && a.randomStatus?.length) {
+        const picked = a.randomStatus[Math.floor(Math.random() * a.randomStatus.length)];
+        const statusMessages = applyEnemyStatuses(e, [picked], a.statusChance ?? 1);
+        if (statusMessages.length) line += ` ${statusMessages.join(", ")}.`;
+      }
+      if (e.hp <= 0) {
+        line += ` ${e.name} est vaincu !`;
+        ensureValidSelectedTarget(c);
+      }
+    }
+  }
+
+  c.log.unshift(line);
+  if (ally.isPlayer) syncRunFromPlayerAlly(c);
+  if (allEnemiesDead(c)) {
+    finishCombat(true);
+    return true;
+  }
+  return true;
+}
+
+function chooseAutoAttackForAlly(allyIndex) {
+  const c = combat;
+  const ally = c.allies[allyIndex];
+  const livingEnemies = c.enemies.filter(e => e.hp > 0);
+  const target = c.enemies[c.selectedTarget]?.hp > 0
+    ? c.enemies[c.selectedTarget]
+    : (livingEnemies[0] || c.enemies[0]);
+
+  const rawIds = (ally.attacks || []).filter(Boolean);
+  const pool = rawIds.length ? rawIds : ["punch"];
+  const usable = pool
+    .map(id => ATTACKS.find(a => a.id === id))
+    .filter(a => a && computeAttackStatsForAlly(ally, a).check.available);
+
+  const someoneHurt = c.allies.some(u => u.hp > 0 && u.hp < u.maxHp * 0.45);
+  const healAtk = someoneHurt ? usable.find(x => x.type === "heal") : null;
+  if (healAtk) return { attack: healAtk, targetIndex: c.enemies.indexOf(target) };
+
+  const offensive = usable.filter(x => x.type !== "heal" && x.type !== "buff");
+  if (offensive.length && target) {
+    let best = { attack: offensive[0], targetIndex: c.enemies.indexOf(target), score: -Infinity };
+    for (const atk of offensive) {
+      const { stats } = computeAttackStatsForAlly(ally, atk);
+      for (const e of livingEnemies) {
+        const eIdx = c.enemies.indexOf(e);
+        const mult = Math.max(0.1, 1 - (e.res?.[atk.damage] || 0) / 100);
+        const score = stats.power * mult;
+        if (score > best.score) {
+          best = { attack: atk, targetIndex: eIdx, score };
+        }
+      }
+    }
+    return best;
+  }
+
+  return { attack: usable[0] || ATTACKS[0], targetIndex: c.enemies.indexOf(target) };
+}
+
+function executeEnemyTurn(enemyIndex) {
+  const c = combat;
+  if (!c || c.finished) return;
+  const e = c.enemies[enemyIndex];
+  if (!e || e.hp <= 0) return;
+
+  syncPlayerAllyFromRun(c);
+  normalizeEnemyStatuses(e);
+  c.actingId = e.uid;
+
+  const statusTurn = processEnemyTurnStatuses(e);
+  if (statusTurn.diedFromStatus) {
+    ensureValidSelectedTarget(c);
+    if (allEnemiesDead(c)) {
+      finishCombat(true);
+    }
+    return;
+  }
+  if (statusTurn.stunned) {
+    c.lastTargetId = e.uid;
+    c.log.unshift(`${e.name} est Ã©tourdi et ne peut pas agir ce tour.`);
+    return;
+  }
+
+  const attackPool = (e.attacks || [])
+    .map(id => ENEMY_ATTACKS[id])
+    .filter(Boolean);
+  const livingEnemies = c.enemies.filter(u => u.hp > 0);
+  const injuredEnemy = livingEnemies.find(u => u.hp < u.maxHp * 0.55);
+  const healCandidates = attackPool.filter(a => a.type === "heal");
+  let chosen = null;
+  if (injuredEnemy && healCandidates.length && Math.random() < 0.45) {
+    chosen = healCandidates[Math.floor(Math.random() * healCandidates.length)];
+  } else {
+    const nonHeal = attackPool.filter(a => a.type !== "heal");
+    const candidates = nonHeal.length ? nonHeal : attackPool;
+    chosen = candidates[Math.floor(Math.random() * candidates.length)] || ENEMY_ATTACKS.bite;
+  }
+
+  if (chosen.type === "heal") {
+    const targets = chosen.target === "all"
+      ? livingEnemies
+      : [livingEnemies.slice().sort((x, y) => (x.hp / x.maxHp) - (y.hp / y.maxHp))[0]];
+    const amount = chosen.power || 14;
+    targets.forEach(t => {
+      t.hp = Math.min(t.maxHp, t.hp + amount);
+    });
+    c.lastTargetId = targets[0]?.uid || e.uid;
+    c.log.unshift(`${e.name} utilise ${chosen.name} et restaure ${amount} PV.`);
+    return;
+  }
+
+  if (chosen.type === "buff") {
+    const targets = chosen.target === "all" ? livingEnemies : [e];
+    targets.forEach(t => applyEnemyStatuses(t, ["guard"]));
+    c.lastTargetId = targets[0]?.uid || e.uid;
+    c.log.unshift(`${e.name} utilise ${chosen.name} (Protection active).`);
+    return;
+  }
+
+  const livingAllies = c.allies.filter(a => a.hp > 0);
+  if (!livingAllies.length) return;
+  const targets = chosen.target === "all"
+    ? livingAllies
+    : [livingAllies[Math.floor(Math.random() * livingAllies.length)]];
+
+  const isSlowed = hasEnemyStatus(e, "slow");
+  const effectiveEnemySpeed = isSlowed ? e.speed * ENEMY_STATUS_EFFECTS.slow.speedMultiplier : e.speed;
+
+  for (const ally of targets) {
+    if (ally.hp <= 0) continue;
+    c.lastTargetId = ally.uid;
+    const tot = allyTotals(ally);
+
+    if (Math.random() * 100 > (chosen.accuracy ?? 92)) {
+      c.log.unshift(`${e.name} utilise ${chosen.name} sur ${ally.name}, mais Ã©choue !`);
+      continue;
+    }
+
+    const dodgeChance = Math.max(0.02, Math.min(0.65, ((tot.evasion || 6) - effectiveEnemySpeed * 0.5) / 100));
+    if (Math.random() < dodgeChance) {
+      c.log.unshift(`${ally.name} esquive ${chosen.name} de ${e.name} !`);
+      continue;
+    }
+
+    const rawBase = (e.power || (5 + (c.zone?.difficulty || 1) * 2)) + (chosen.power || 0);
+    let enemyDamage = Math.max(1, Math.round(rawBase - (tot.defense || 0) * 0.18));
+
+    const resKey = RES_KEYS[chosen.damage];
+    if (resKey && tot[resKey]) {
+      enemyDamage = Math.max(1, Math.round(enemyDamage * Math.max(0.2, 1 - tot[resKey] / 100)));
+    }
+    if (isSlowed) {
+      enemyDamage = Math.max(1, Math.round(enemyDamage * ENEMY_STATUS_EFFECTS.slow.damageMultiplier));
+    }
+    if (hasPlayerStatus(ally, "defenseDown")) {
+      enemyDamage = Math.max(1, Math.round(enemyDamage * ENEMY_STATUS_EFFECTS.defenseDown.damageMultiplier));
+    }
+    const isGuarded = hasPlayerStatus(ally, "guard");
+    const damageTaken = isGuarded
+      ? Math.max(1, Math.round(enemyDamage * PLAYER_STATUS_EFFECTS.guard.damageMultiplier))
+      : enemyDamage;
+
+    ally.hp -= damageTaken;
+    let statusMsg = "";
+    if (ally.hp > 0 && chosen.status?.length) {
+      const applied = applyPlayerStatuses(ally, chosen.status.map(id => ({ id, chance: chosen.statusChance ?? 1 })));
+      if (applied.length) statusMsg = ` (${applied.join(", ")})`;
+    }
+    const targetPrefix = c.allies.length > 1 ? ` Ã  ${ally.name}` : "";
+    c.log.unshift(`${e.name} (${chosen.name}) inflige ${damageTaken} dÃ©gÃ¢ts${targetPrefix}${isSlowed ? " (ralenti)" : ""}${isGuarded ? " (Garde)" : ""}${statusMsg}.`);
+
+    if (ally.isPlayer && ally.hp <= 0 && Math.random() < 0.12) {
+      ally.hp = 1;
+      c.log.unshift("Dernier souffle : vous survivez Ã  l'attaque mortelle.");
+    } else if (ally.hp <= 0) {
+      ally.hp = 0;
+      if (c.allies.length > 1) {
+        c.log.unshift(`${ally.name} est hors de combat !`);
+      }
+    }
+    if (ally.isPlayer) syncRunFromPlayerAlly(c);
+    if (allAlliesDead(c)) {
+      finishCombat(false);
+      return;
+    }
+  }
+}
+
+function tickAllRoundStatuses(c) {
+  (c.enemies || []).forEach(e => {
+    if (e.hp > 0) tickEnemyStatuses(e);
+  });
+  (c.allies || []).forEach(a => {
+    if (a.hp > 0) {
+      tickPlayerStatuses(a);
+      if (a.isPlayer) syncRunFromPlayerAlly(c);
+    }
+  });
+}
+
+function advanceRoundEnd(c) {
+  tickAllRoundStatuses(c);
+  c.turn += 1;
+  buildTurnQueue(c);
+}
+
+function isSimpleTrailingEnemy(c, fromManualAction) {
+  return Boolean(
+    fromManualAction &&
+    c.allies.length === 1 &&
+    c.enemies.length === 1 &&
+    c.queueIndex === 1 &&
+    c.turnQueue[0]?.side === "ally" &&
+    c.turnQueue[1]?.side === "enemy" &&
+    effectiveUnitSpeed(c.allies[0], "ally") >= effectiveUnitSpeed(c.enemies[0], "enemy")
+  );
+}
+
+function processSingleTurnEntry(entry) {
+  const c = combat;
+  if (!c || c.finished) return "finished";
+
+  if (entry.side === "enemy") {
+    const e = c.enemies[entry.index];
+    if (!e || e.hp <= 0) return "skip";
+    executeEnemyTurn(entry.index);
+    return c.finished ? "finished" : "acted";
+  }
+
+  const ally = c.allies[entry.index];
+  if (!ally || ally.hp <= 0) return "skip";
+  syncPlayerAllyFromRun(c);
+
+  const statusTurn = processEnemyTurnStatuses(ally);
+  if (ally.isPlayer) syncRunFromPlayerAlly(c);
+  if (statusTurn.diedFromStatus) {
+    if (allAlliesDead(c)) {
+      finishCombat(false);
+      return "finished";
+    }
+    return "acted";
+  }
+  if (statusTurn.stunned) {
+    c.actingId = ally.uid;
+    c.lastTargetId = ally.uid;
+    c.log.unshift(`${ally.name} est Ã©tourdi et ne peut pas agir ce tour.`);
+    return "acted";
+  }
+
+  if (ally.auto) {
+    const { attack, targetIndex } = chooseAutoAttackForAlly(entry.index);
+    executeAllyAttack(entry.index, attack, targetIndex);
+    return c.finished ? "finished" : "acted";
+  }
+
+  return "manual";
+}
+
+function advanceTurnQueue(fromManualAction = false) {
+  const c = combat;
+  if (!c || c.finished) return;
+  clearStepTimer();
+
+  const delay = Number.isFinite(c.stepDelayMs) ? c.stepDelayMs : 500;
+  const runSync = delay <= 0 || isSimpleTrailingEnemy(c, fromManualAction);
+
+  while (c && !c.finished) {
+    if (!c.turnQueue || c.queueIndex >= c.turnQueue.length) {
+      advanceRoundEnd(c);
+    }
+
+    const entry = c.turnQueue[c.queueIndex];
+    if (!entry) break;
+    const unit = entry.side === "ally" ? c.allies[entry.index] : c.enemies[entry.index];
+    if (!unit || unit.hp <= 0) {
+      c.queueIndex += 1;
+      continue;
+    }
+
+    if (entry.side === "ally" && !unit.auto) {
+      syncPlayerAllyFromRun(c);
+      const statusTurn = processEnemyTurnStatuses(unit);
+      if (unit.isPlayer) syncRunFromPlayerAlly(c);
+      if (statusTurn.diedFromStatus) {
+        if (allAlliesDead(c)) {
+          finishCombat(false);
+          return;
+        }
+        c.queueIndex += 1;
+        continue;
+      }
+      if (statusTurn.stunned) {
+        c.actingId = unit.uid;
+        c.lastTargetId = unit.uid;
+        c.log.unshift(`${unit.name} est Ã©tourdi et ne peut pas agir ce tour.`);
+        c.queueIndex += 1;
+        if (delay > 0 && !runSync) {
+          c.isStepping = true;
+          sendCoopState(c);
+          renderGame();
+          stepTimer = setTimeout(() => advanceTurnQueue(false), delay);
+          return;
+        }
+        continue;
+      }
+
+      c.waitingForAllyIndex = entry.index;
+      c.isStepping = false;
+      c.actingId = unit.uid;
+      persist();
+      sendCoopState(c);
+      renderGame();
+      return;
+    }
+
+    if (!runSync) {
+      c.isStepping = true;
+      c.waitingForAllyIndex = null;
+      sendCoopState(c);
+      renderGame();
+      stepTimer = setTimeout(() => {
+        if (!combat || combat.finished) return;
+        processSingleTurnEntry(entry);
+        if (!combat || combat.finished) return;
+        combat.queueIndex += 1;
+        if (combat.queueIndex >= combat.turnQueue.length) {
+          advanceRoundEnd(combat);
+        }
+        persist();
+        sendCoopState(combat);
+        renderGame();
+        advanceTurnQueue(false);
+      }, delay);
+      return;
+    }
+
+    const res = processSingleTurnEntry(entry);
+    if (res === "finished" || !combat || combat.finished) return;
+    c.queueIndex += 1;
+  }
 }
 
 export function startCombat(zoneId, force = false) {
@@ -2559,6 +3424,21 @@ export function startCombat(zoneId, force = false) {
   if (!z) return;
   const r = runState();
   const s = totals();
+
+  const unlocked = r.unlockedCompanions || [];
+  const validSelectedIds = (r.selectedCompanions || [])
+    .filter(cid => unlocked.includes(cid))
+    .slice(0, 2);
+  r.selectedCompanions = validSelectedIds;
+  const selectedConfigs = validSelectedIds
+    .map(cid => COMPANIONS.find(c => c.id === cid))
+    .filter(Boolean);
+  const totalMercenaryCost = selectedConfigs.reduce((sum, c) => sum + (c.combatCost || 0), 0);
+
+  if (force && (r.gold || 0) < totalMercenaryCost) {
+    return notify(`Or insuffisant pour payer la solde de vos mercenaires (${totalMercenaryCost} po requis, ${r.gold || 0} po disponibles).`);
+  }
+
   if (!r.discoveredZones.includes(z.id)) {
     r.discoveredZones.push(z.id);
     save.legacy.discoveries = [...new Set([...(save.legacy.discoveries || []), z.id])];
@@ -2579,218 +3459,740 @@ export function startCombat(zoneId, force = false) {
       : `Exploration de ${z.name} sans combat : aucune ressource trouvÃ©e.`;
     return completeAction(result, { agility: 0.2, luck: 0.15 });
   }
-  const combatObj = {
+
+  const paidCompanions = [];
+  const unpaidNames = [];
+  let paidTotal = 0;
+  for (const comp of selectedConfigs) {
+    const cost = comp.combatCost || 0;
+    if ((r.gold || 0) >= cost) {
+      spendGold(cost);
+      paidTotal += cost;
+      paidCompanions.push(comp);
+    } else {
+      unpaidNames.push(`${comp.name} (${cost} po)`);
+    }
+  }
+
+  const enemies = enemiesForZone(z);
+  const companions = paidCompanions
+    .map((comp, idx) => buildCompanionAlly(comp.id, idx + 1, r))
+    .filter(Boolean);
+  const allies = [buildPlayerAlly(r), ...companions];
+
+  const initialLogs = [
+    `EntrÃ©e dans ${z.name}. Rencontre contre ${enemies.map(e => e.name).join(", ")} (${Math.round(chance * 100)}%).`
+  ];
+  if (paidTotal > 0) {
+    initialLogs.unshift(`Solde des mercenaires versÃ©e : -${paidTotal} po.`);
+    log(`Solde des mercenaires versÃ©e pour ${z.name} : -${paidTotal} po.`);
+  }
+  if (unpaidNames.length) {
+    initialLogs.unshift(`Solde impayÃ©e : ${unpaidNames.join(", ")} refuse(nt) de combattre.`);
+  }
+
+  const combatObj = attachCombatGetters({
     zone: z,
-    enemy: enemyFor(z),
-    mode: document.querySelector("#combat-mode")?.value || "manual",
+    isCoop: false,
+    coopEncounterId: null,
+    allies,
+    enemies,
+    selectedTarget: 0,
     turn: 1,
-    log: [`EntrÃ©e dans ${z.name}. Une rencontre survient (${Math.round(chance * 100)}%).`],
+    turnQueue: [],
+    queueIndex: 0,
+    waitingForAllyIndex: null,
+    isStepping: false,
+    stepDelayMs: 500,
+    actingId: null,
+    lastTargetId: null,
+    log: initialLogs,
     finished: false
-  };
+  });
+  buildTurnQueue(combatObj);
   setCombat(combatObj);
-  localStorage.setItem("retry-combat-mode", combatObj.mode);
-  renderGame();
-  if (combatObj.mode === "auto") setTimeout(autoTurn, 80);
+  advanceTurnQueue(false);
 }
 
-export function chooseAttack(id) {
+export function startCoopCombat(encounterId) {
+  if (combat) return;
+  if (coopState.role !== "host" || !isCoopConnected()) {
+    return notify("Connexion Coop 2v2 requise pour lancer le combat.");
+  }
+  const enc = COOP_ENCOUNTERS.find(e => e.id === encounterId) || COOP_ENCOUNTERS[0];
+  if (!enc) return;
+  const r = runState();
+  const allies = [buildPlayerAlly(r), buildGuestAlly(coopState.remoteSnapshot)];
+  const enemies = enc.enemies.map((cid, idx) => instantiateCreature(cid, idx, enc.hpScale || 1));
+
+  const combatObj = attachCombatGetters({
+    zone: { id: enc.id, name: enc.name, difficulty: enc.difficulty, reward: enc.reward },
+    isCoop: true,
+    coopEncounterId: enc.id,
+    allies,
+    enemies,
+    selectedTarget: 0,
+    turn: 1,
+    turnQueue: [],
+    queueIndex: 0,
+    waitingForAllyIndex: null,
+    isStepping: false,
+    stepDelayMs: 400,
+    actingId: null,
+    lastTargetId: null,
+    log: [`Combat Coop 2v2 : ${enc.name} ! ${allies[0].name} et ${allies[1].name} affrontent ${enemies.map(e => e.name).join(" & ")}.`],
+    finished: false
+  });
+  buildTurnQueue(combatObj);
+  setCombat(combatObj);
+  sendCoopState(combatObj);
+  advanceTurnQueue(false);
+}
+
+export function selectTarget(index) {
   if (!combat || combat.finished) return;
+  const idx = Number(index);
+  if (!Number.isInteger(idx) || !combat.enemies[idx] || combat.enemies[idx].hp <= 0) return;
+  combat.selectedTarget = idx;
+  renderGame();
+}
+
+export function toggleCompanion(companionId) {
+  if (combat) return;
+  const r = runState();
+  const comp = COMPANIONS.find(c => c.id === companionId);
+  if (!r || !comp) return;
+  if (!(r.unlockedCompanions || []).includes(companionId)) {
+    return notify("Vous devez d'abord engager ce mercenaire dans le Commerce.");
+  }
+  r.selectedCompanions ||= [];
+  if (r.selectedCompanions.includes(companionId)) {
+    r.selectedCompanions = r.selectedCompanions.filter(id => id !== companionId);
+  } else {
+    if (r.selectedCompanions.length >= 2) {
+      return notify("Vous pouvez emmener au maximum 2 alliÃ©s.");
+    }
+    r.selectedCompanions.push(companionId);
+  }
+  persist();
+  renderGame();
+}
+
+export function toggleAllyAuto(allyId) {
+  const r = runState();
+  if (coopState.role === "guest" && combat?.isCoop) {
+    if (allyId !== "player-2") return;
+    const current = Boolean(combat.allies?.[1]?.auto);
+    sendCoopMessage({ type: "TOGGLE_AUTO", auto: !current });
+    return;
+  }
+  if (!combat) {
+    if (!r) return;
+    r.allyAutoModes ||= { player: false };
+    const comp = COMPANIONS.find(c => c.id === allyId);
+    const prev = typeof r.allyAutoModes[allyId] === "boolean"
+      ? r.allyAutoModes[allyId]
+      : (comp ? comp.auto : false);
+    r.allyAutoModes[allyId] = !prev;
+    persist();
+    renderGame();
+    return;
+  }
+
+  const allyIndex = combat.allies.findIndex(a => a.id === allyId);
+  if (allyIndex < 0) return;
+  const ally = combat.allies[allyIndex];
+  ally.auto = !ally.auto;
+  if (r && !ally.isGuest) {
+    r.allyAutoModes ||= { player: false };
+    r.allyAutoModes[ally.id] = ally.auto;
+  }
+  persist();
+  sendCoopState(combat);
+  renderGame();
+
+  if (ally.auto && !combat.isStepping && combat.waitingForAllyIndex === allyIndex) {
+    combat.waitingForAllyIndex = null;
+    const { attack, targetIndex } = chooseAutoAttackForAlly(allyIndex);
+    executeAllyAttack(allyIndex, attack, targetIndex);
+    if (combat && !combat.finished) {
+      combat.queueIndex += 1;
+      advanceTurnQueue(false);
+    }
+  }
+}
+
+export function chooseAttack(id, targetIndex = null) {
+  if (!combat || combat.finished || combat.isStepping) return;
+  if (coopState.role === "guest" && combat.isCoop) {
+    if (combat.waitingForAllyIndex !== 1) return;
+    const tIdx = targetIndex ?? combat.selectedTarget ?? firstLivingEnemyIndex(combat);
+    sendCoopMessage({ type: "ACTION", attackId: id, targetIndex: tIdx });
+    return;
+  }
+  const activeIdx = Number.isInteger(combat.waitingForAllyIndex) ? combat.waitingForAllyIndex : 0;
+  if (combat.isCoop && activeIdx !== 0) return;
   const a = ATTACKS.find(x => x.id === id);
-  resolveRound(a);
+  if (!a) return;
+  if (Number.isInteger(targetIndex) && combat.enemies[targetIndex]?.hp > 0) {
+    combat.selectedTarget = targetIndex;
+  }
+  resolveRound(a, activeIdx);
 }
 
 export function autoTurn() {
-  if (!combat || combat.finished) return;
-  const e = combat.enemy;
-  const manaEfficiency = inheritedBonuses().manaEfficiency || 0;
-  const usable = save.run.equippedAttacks
-    .filter(Boolean)
-    .map(id => ATTACKS.find(a => a.id === id))
-    .filter(a => {
-    if (!a) return false;
-      const stats = attackMasteryStats(save.run, a);
-      const cost = Math.max(0, Math.ceil(stats.mana * (1 - manaEfficiency / 100)));
-      return attackAvailability(save.run, a, cost).available;
-    });
-    const a = usable.find(x => x.type === "heal" && save.run.hp < save.run.maxHp * 0.42)
-      || usable.filter(x => x.type !== "heal").sort((x, y) => {
-      const px = attackMasteryStats(save.run, x).power;
-      const py = attackMasteryStats(save.run, y).power;
-      return (py - (e.res[y.damage] || 0)) - (px - (e.res[x.damage] || 0));
-    })[0]
-    || usable[0];
-  resolveRound(a || ATTACKS[0]);
+  if (!combat || combat.finished || combat.isStepping) return;
+  if (coopState.role === "guest" && combat.isCoop) {
+    if (combat.waitingForAllyIndex !== 1) return;
+    const { attack, targetIndex } = chooseAutoAttackForAlly(1);
+    const atk = attack || ATTACKS[0];
+    const tIdx = Number.isInteger(targetIndex) ? targetIndex : (combat.selectedTarget ?? firstLivingEnemyIndex(combat));
+    sendCoopMessage({ type: "ACTION", attackId: atk.id, targetIndex: tIdx });
+    return;
+  }
+  const activeIdx = Number.isInteger(combat.waitingForAllyIndex) ? combat.waitingForAllyIndex : 0;
+  if (combat.isCoop && activeIdx !== 0) return;
+  const { attack, targetIndex } = chooseAutoAttackForAlly(activeIdx);
+  if (Number.isInteger(targetIndex)) combat.selectedTarget = targetIndex;
+  resolveRound(attack || ATTACKS[0], activeIdx);
 }
 
-export function resolveRound(a) {
+export function resolveRound(a, allyIndex = null) {
   if (!a || !combat || combat.finished) return;
-  const r = save.run;
-  const e = combat.enemy;
-  normalizeEnemyStatuses(e);
-  normalizePlayerStatuses(r);
-  const inherited = inheritedBonuses();
-  const weaponLegacy = inheritedDomainBonuses(a.weapon);
-  const elementLegacy = inheritedDomainBonuses(a.element);
-  const tot = totals();
-  const stats = attackMasteryStats(r, a);
-  const levelTag = (!a.classId && (a.weapon || a.element)) ? ` (${stats.levelLabel})` : "";
-  let line = `Tour ${combat.turn} : ${a.name}${levelTag}.`;
-  const cost = Math.max(0, Math.ceil(stats.mana * (1 - (inherited.manaEfficiency || 0) / 100)));
-  const check = attackAvailability(r, a, cost);
-  if (!check.available) return notify(check.reasons[0] || "Attaque indisponible.");
-  r.mana -= cost;
-  if (a.goldCost) {
-    spendGold(a.goldCost);
-    line += ` (-${a.goldCost} or)`;
+  const c = combat;
+  const idx = Number.isInteger(allyIndex)
+    ? allyIndex
+    : (Number.isInteger(c.waitingForAllyIndex) ? c.waitingForAllyIndex : 0);
+
+  if (!c.turnQueue?.length) {
+    buildTurnQueue(c);
   }
-  if (a.classId && (classLineage(r.classId).includes(a.classId) || classProgressionHistory(r).includes(a.classId))) {
-    const classXp = gainClassXp(0.25, classLineage(r.classId).includes(a.classId) ? null : a.classId);
-    line += ` +${classXp} XP de classe.`;
-    log(`Attaque de ${CLASSES[a.classId].name} : +${classXp} XP de classe.`);
-  }
-  if (a.type === "heal") {
-    const heal = 16 + tot.magicPower * 0.4;
-    r.hp = Math.min(r.maxHp, r.hp + heal);
-    line += ` Soin de ${Math.round(heal)} PV.`;
-  } else if (a.type === "buff") {
-    const guardMsgs = applyPlayerStatuses(r, ["guard"]);
-    line += ` ${guardMsgs.length ? guardMsgs.join(", ") : "Protection active"}.`;
+  const ok = executeAllyAttack(idx, a, c.selectedTarget);
+  if (!ok || !combat || combat.finished) return;
+
+  c.waitingForAllyIndex = null;
+  const currentEntry = c.turnQueue[c.queueIndex];
+  if (currentEntry && currentEntry.side === "ally" && currentEntry.index === idx) {
+    c.queueIndex += 1;
   } else {
-    if (Math.random() * 100 > stats.accuracy + (tot.accuracy - 80) + (weaponLegacy.accuracy || 0)) {
-      line += " L'attaque Ã©choue.";
-    } else {
-      const relicBonus = a.relicScaling ? countPlayerRelics(r) * a.relicScaling : 0;
-      const goldBonus = a.goldScaling ? Math.min(40, (r.gold || 0) * a.goldScaling) : 0;
-      let damage = stats.power +
-        (a.type === "magic" ? tot.magicPower + (elementLegacy.magicPower || 0) : tot.strength * 0.7) +
-        (a.luckScaling ? tot.luck * a.luckScaling : 0) +
-        relicBonus +
-        goldBonus +
-        (weaponLegacy.damage || 0) +
-        (inherited.damage || 0);
-      if (r.hp < r.maxHp * 0.3) {
-        damage *= 1.15;
-        line += " Berserker augmente les dÃ©gÃ¢ts.";
-      }
-      if (e.hp < e.maxHp * 0.25) {
-        damage *= 1.12;
-        line += " PrÃ©dateur profite de la faiblesse.";
-      }
-      if (hasEnemyStatus(e, "defenseDown")) {
-        damage *= ENEMY_STATUS_EFFECTS.defenseDown.damageMultiplier;
-        line += " DÃ©fense rÃ©duite augmente les dÃ©gÃ¢ts.";
-      }
-      const resist = e.res[a.damage] || 0;
-      damage *= Math.max(0.2, 1 - resist / 100);
-      const critChance = tot.crit + (a.luckCritBonus ? tot.luck * 0.5 + a.luckCritBonus : 0);
-      const critical = Math.random() * 100 < critChance;
-      if (critical) damage *= tot.critDamage / 100;
-      damage = Math.max(1, Math.round(damage));
-
-      const effectiveEnemySpeed = hasEnemyStatus(e, "slow")
-        ? e.speed * ENEMY_STATUS_EFFECTS.slow.speedMultiplier
-        : e.speed;
-      const doubleHitChance = Math.max(0, Math.min(0.45, (tot.attackSpeed - effectiveEnemySpeed) * 0.025));
-      const doubleHit = Math.random() < doubleHitChance;
-      const bonusHitDamage = doubleHit ? Math.max(1, Math.round(damage * 0.5)) : 0;
-      const totalDamage = damage + bonusHitDamage;
-
-      e.hp = Math.max(0, e.hp - totalDamage);
-      line += ` ${damage} dÃ©gÃ¢ts${critical ? " critiques" : ""}${doubleHit ? ` + ${bonusHitDamage} (double frappe)` : ""} (${resist}% rÃ©sistance appliquÃ©e).`;
-      if (a.weapon) {
-        const masteryGain = gainMastery("weaponMastery", a.weapon, BASE_WEAPON_XP);
-        log(`Attaque avec ${WEAPONS[a.weapon]} : +${masteryGain} XP de compÃ©tence.`);
-      }
-      if (e.hp > 0 && a.status?.length) {
-        const statusMessages = applyEnemyStatuses(e, a.status, a.statusChance ?? 1);
-        if (statusMessages.length) {
-          line += ` ${statusMessages.join(", ")}.`;
-        }
-      }
-      if (e.hp > 0 && a.randomStatus?.length) {
-        const picked = a.randomStatus[Math.floor(Math.random() * a.randomStatus.length)];
-        const statusMessages = applyEnemyStatuses(e, [picked], a.statusChance ?? 1);
-        if (statusMessages.length) {
-          line += ` ${statusMessages.join(", ")}.`;
-        }
-      }
-    }
-  }
-  combat.log.unshift(line);
-  if (e.hp <= 0) return finishCombat(true);
-
-  const statusTurn = processEnemyTurnStatuses(e);
-  if (statusTurn.diedFromStatus) return finishCombat(true);
-
-  if (statusTurn.stunned) {
-    combat.log.unshift(`${e.name} est Ã©tourdi et ne peut pas agir ce tour.`);
-  } else {
-    const isSlowed = hasEnemyStatus(e, "slow");
-    const effectiveEnemySpeed = isSlowed ? e.speed * ENEMY_STATUS_EFFECTS.slow.speedMultiplier : e.speed;
-    const dodgeChance = Math.max(0.02, Math.min(0.65, (tot.evasion - effectiveEnemySpeed * 0.5) / 100));
-    if (Math.random() < dodgeChance) {
-      combat.log.unshift(`${r.name} esquive l'attaque de ${e.name} !`);
-    } else {
-      let enemyDamage = Math.max(1, Math.round(5 + combat.zone.difficulty * 2 - tot.defense * 0.18));
-      if (isSlowed) {
-        enemyDamage = Math.max(1, Math.round(enemyDamage * ENEMY_STATUS_EFFECTS.slow.damageMultiplier));
-      }
-      const isGuarded = hasPlayerStatus(r, "guard");
-      const damageTaken = isGuarded
-        ? Math.max(1, Math.round(enemyDamage * PLAYER_STATUS_EFFECTS.guard.damageMultiplier))
-        : enemyDamage;
-      r.hp -= damageTaken;
-      combat.log.unshift(`${e.name} inflige ${damageTaken} dÃ©gÃ¢ts${isSlowed ? " (ralenti)" : ""}${isGuarded ? " (Garde)" : ""}.`);
-      if (r.hp <= 0 && Math.random() < 0.12) {
-        r.hp = 1;
-        combat.log.unshift("Dernier souffle : vous survivez Ã  l'attaque mortelle.");
-      }
-      if (r.hp <= 0) return finishCombat(false);
-    }
+    const matchIdx = c.turnQueue.findIndex((e, i) => i >= c.queueIndex && e.side === "ally" && e.index === idx);
+    c.queueIndex = matchIdx >= 0 ? matchIdx + 1 : c.queueIndex + 1;
   }
 
-  tickEnemyStatuses(e);
-  tickPlayerStatuses(r);
-  combat.turn++;
-  persist();
-  renderGame();
-  if (combat.mode === "auto") setTimeout(autoTurn, 100);
+  advanceTurnQueue(true);
 }
 
 export function finishCombat(win) {
   if (!combat || combat.finished) return;
+  clearStepTimer();
+  const c = combat;
   const r = save.run;
-  const z = combat.zone;
-  const e = combat.enemy;
-  combat.finished = true;
-  e.statuses = [];
+  const z = c.zone;
+  const enemyNames = (c.enemies || []).map(e => e.name).join(", ");
+  c.finished = true;
+  c.waitingForAllyIndex = null;
+  c.isStepping = false;
+  (c.enemies || []).forEach(e => { e.statuses = []; });
   if (r) r.statuses = [];
+
   if (!win) {
-    combat.log.unshift(`DÃ©faite dans ${z.name} contre ${e.name}.`);
-    log(`DÃ©faite dans ${z.name} contre ${e.name}.`);
+    c.log.unshift(`DÃ©faite dans ${z.name} contre ${enemyNames}.`);
+    log(`DÃ©faite dans ${z.name} contre ${enemyNames}.`);
+    if (c.isCoop) {
+      sendCoopState(c);
+      sendCoopFinish({ win: false, encounterName: z.name, items: [], classXp: 0 });
+    }
     return die("Vos blessures de combat sont mortelles.");
   }
+
   r.clearedZones ||= [];
-  if (!r.clearedZones.includes(z.id)) {
+  if (!c.isCoop && !r.clearedZones.includes(z.id)) {
     r.clearedZones.push(z.id);
   }
-  const reward = z.reward[Math.floor(Math.random() * z.reward.length)];
+  const rewardPool = z.reward || ["old-gem"];
+  const reward = rewardPool[Math.floor(Math.random() * rewardPool.length)];
   const gained = [];
-  addItem(reward);
-  r.itemsFound++;
-  if (item(reward).kind === "material") r.materials++;
-  if (item(reward).kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
-  gained.push(`${itemName(reward)} x1`);
+  if (reward) {
+    addItem(reward);
+    r.itemsFound++;
+    if (item(reward)?.kind === "material") r.materials++;
+    if (item(reward)?.kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
+    gained.push(`${itemName(reward)} x1`);
+  }
   const baseClassXp = +(BASE_WIN_XP + z.difficulty * BASE_DIFFICULTY_BONUS_XP).toFixed(2);
   const classXp = gainClassXp(baseClassXp);
-  combat.log.unshift(`Victoire dans ${z.name} contre ${e.name}.`);
-  combat.log.unshift(`RÃ©compenses rÃ©ellement obtenues : ${gained.join(", ")}${classXp ? ` Â· +${classXp} XP de classe` : ""}.`);
-  log(`Combat remportÃ© dans ${z.name} contre ${e.name} : ${gained.join(", ")}${classXp ? ` ; +${classXp} XP de classe` : ""}.`);
+  c.log.unshift(`Victoire dans ${z.name} contre ${enemyNames}.`);
+  c.log.unshift(`RÃ©compenses rÃ©ellement obtenues : ${gained.join(", ")}${classXp ? ` Â· +${classXp} XP de classe` : ""}.`);
+  log(`Combat remportÃ© dans ${z.name} contre ${enemyNames} : ${gained.join(", ")}${classXp ? ` ; +${classXp} XP de classe` : ""}.`);
+  if (c.isCoop) {
+    sendCoopState(c);
+    sendCoopFinish({ win: true, encounterName: z.name, items: reward ? [reward] : [], classXp: baseClassXp });
+  }
   advanceYear();
   if (!save.run) return;
   setCombat(null);
   persist();
   renderGame();
+}
+
+registerCoopHandlers({
+  onState(remoteCombat) {
+    if (coopState.role !== "guest" || !remoteCombat) return;
+    syncGuestRunFromRemoteCombat(remoteCombat);
+    if (combat?.isCoop && Number.isInteger(combat.selectedTarget) && remoteCombat.enemies?.[combat.selectedTarget]?.hp > 0) {
+      remoteCombat.selectedTarget = combat.selectedTarget;
+    }
+    attachCombatGetters(remoteCombat);
+    setCombat(remoteCombat);
+    persist();
+    renderGame();
+  },
+  onGuestAction(msg) {
+    if (coopState.role !== "host" || !combat || combat.finished || !combat.isCoop) return;
+    if (combat.waitingForAllyIndex !== 1) return;
+    const a = ATTACKS.find(x => x.id === msg.attackId);
+    if (!a) return;
+    if (Number.isInteger(msg.targetIndex) && combat.enemies[msg.targetIndex]?.hp > 0) {
+      combat.selectedTarget = msg.targetIndex;
+    }
+    resolveRound(a, 1);
+  },
+  onGuestToggleAuto(msg) {
+    if (coopState.role !== "host" || !combat || combat.finished || !combat.isCoop) return;
+    const ally = combat.allies?.[1];
+    if (!ally) return;
+    ally.auto = Boolean(msg.auto);
+    sendCoopState(combat);
+    renderGame();
+    if (ally.auto && !combat.isStepping && combat.waitingForAllyIndex === 1) {
+      combat.waitingForAllyIndex = null;
+      const { attack, targetIndex } = chooseAutoAttackForAlly(1);
+      executeAllyAttack(1, attack, targetIndex);
+      if (combat && !combat.finished) {
+        combat.queueIndex += 1;
+        advanceTurnQueue(false);
+      }
+    }
+  },
+  onFinish(info) {
+    if (coopState.role !== "guest") return;
+    const r = save.run;
+    if (!r) return;
+    if (info.win) {
+      r.statuses = [];
+      (info.items || []).forEach(id => {
+        addItem(id);
+        r.itemsFound++;
+        if (item(id)?.kind === "material") r.materials++;
+        if (item(id)?.kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
+      });
+      const gainedNames = (info.items || []).map(id => `${itemName(id)} x1`).join(", ");
+      const xp = info.classXp ? gainClassXp(info.classXp) : 0;
+      log(`Coop 2v2 remportÃ©e (${info.encounterName}) : ${gainedNames}${xp ? ` ; +${xp} XP de classe` : ""}.`);
+      notify(`Victoire Coop ! ${gainedNames}`);
+      const updatedSnap = createPlayerSnapshot();
+      if (updatedSnap) sendCoopMessage({ type: "HELLO", snapshot: updatedSnap });
+      setCombat(null);
+      persist();
+      renderGame();
+    } else {
+      setCombat(null);
+      return die(`DÃ©faite mortelle en Coop 2v2 (${info.encounterName}).`);
+    }
+  },
+  onStatusChange() {
+    if (!combat) renderGame();
+  }
+});
+
+
+================================================
+FILE: src/coop.js
+================================================
+import { ATTACKS, COOP_ENCOUNTERS } from "./game-data.js";
+import { item, countPlayerRelics } from "./game-helpers.js";
+import { runState } from "./state.js";
+import { totals, inheritedBonuses } from "./formulas.js";
+import { attackAvailability, attackMasteryStats } from "./progression.js";
+
+const ICE_CONFIG = {
+  iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+};
+
+export const coopState = {
+  role: null,
+  status: "idle",
+  localCode: "",
+  remoteSnapshot: null,
+  selectedEncounterId: COOP_ENCOUNTERS[0]?.id || "frost-flame-lords",
+  error: ""
+};
+
+let peerConnection = null;
+let dataChannel = null;
+let customSender = null;
+
+const handlers = {
+  onState: null,
+  onGuestAction: null,
+  onGuestToggleAuto: null,
+  onFinish: null,
+  onStatusChange: null
+};
+
+export function registerCoopHandlers(nextHandlers = {}) {
+  Object.assign(handlers, nextHandlers);
+}
+
+function emitStatusChange() {
+  if (typeof handlers.onStatusChange === "function") {
+    handlers.onStatusChange(coopState);
+  }
+}
+
+function bytesToBase64(bytes) {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(b64) {
+  const binary = atob(b64.trim());
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function transformBytes(bytes, mode) {
+  const StreamCtor = mode === "compress" ? globalThis.CompressionStream : globalThis.DecompressionStream;
+  if (typeof StreamCtor !== "function") return null;
+  const stream = new Blob([bytes]).stream().pipeThrough(new StreamCtor("deflate-raw"));
+  const buf = await new Response(stream).arrayBuffer();
+  return new Uint8Array(buf);
+}
+
+export async function encodeCoopPayload(payload) {
+  const raw = new TextEncoder().encode(JSON.stringify(payload));
+  try {
+    const compressed = await transformBytes(raw, "compress");
+    if (compressed && compressed.length < raw.length) {
+      const out = new Uint8Array(compressed.length + 1);
+      out[0] = 1;
+      out.set(compressed, 1);
+      return bytesToBase64(out);
+    }
+  } catch {
+    // Fallback to uncompressed UTF-8 payload
+  }
+  const out = new Uint8Array(raw.length + 1);
+  out[0] = 0;
+  out.set(raw, 1);
+  return bytesToBase64(out);
+}
+
+export async function decodeCoopPayload(code) {
+  const bytes = base64ToBytes(String(code || ""));
+  if (bytes.length < 2) throw new Error("Code Coop invalide.");
+  const flag = bytes[0];
+  const body = bytes.subarray(1);
+  let raw = body;
+  if (flag === 1) {
+    raw = await transformBytes(body, "decompress");
+    if (!raw) throw new Error("DÃ©compression Coop indisponible dans ce navigateur.");
+  }
+  return JSON.parse(new TextDecoder().decode(raw));
+}
+
+export function createPlayerSnapshot() {
+  const r = runState();
+  if (!r) return null;
+  const tot = totals();
+  const inh = inheritedBonuses();
+  const equipped = (r.equippedAttacks || []).filter(Boolean);
+  const attackList = equipped.length ? equipped : ["punch"];
+  const attackDetails = {};
+  attackList.forEach(id => {
+    const a = ATTACKS.find(x => x.id === id);
+    if (!a) return;
+    const stats = attackMasteryStats(r, a);
+    const cost = Math.max(0, Math.ceil(stats.mana * (1 - (inh.manaEfficiency || 0) / 100)));
+    attackDetails[id] = {
+      power: stats.power,
+      accuracy: stats.accuracy,
+      mana: cost,
+      levelLabel: stats.levelLabel,
+      available: attackAvailability(r, a, cost).available
+    };
+  });
+  const equippedWeapons = Object.values(r.equipment || {})
+    .map(id => item(id)?.weapon)
+    .filter(Boolean);
+
+  return {
+    name: r.name || "Voyageur",
+    hp: Math.max(1, Math.ceil(r.hp)),
+    maxHp: r.maxHp,
+    mana: Math.max(0, Math.ceil(r.mana)),
+    maxMana: Math.ceil(tot.maxMana),
+    classId: r.classId,
+    gold: r.gold || 0,
+    relicsCount: countPlayerRelics(r),
+    totals: {
+      strength: tot.strength,
+      magicPower: tot.magicPower,
+      defense: tot.defense,
+      attackSpeed: tot.attackSpeed,
+      evasion: tot.evasion,
+      accuracy: tot.accuracy,
+      crit: tot.crit,
+      critDamage: tot.critDamage,
+      luck: tot.luck,
+      maxMana: tot.maxMana,
+      slashRes: tot.slashRes || 0,
+      pierceRes: tot.pierceRes || 0,
+      bluntRes: tot.bluntRes || 0,
+      fireRes: tot.fireRes || 0,
+      iceRes: tot.iceRes || 0,
+      windRes: tot.windRes || 0,
+      earthRes: tot.earthRes || 0,
+      magicResistance: tot.magicResistance || 0
+    },
+    inheritedDamage: inh.damage || 0,
+    equippedAttacks: attackList,
+    attackDetails,
+    equippedWeapons,
+    auto: Boolean(r.allyAutoModes?.guest)
+  };
+}
+
+function waitForIceGathering(pc, timeoutMs = 1200) {
+  if (pc.iceGatheringState === "complete") return Promise.resolve();
+  return new Promise(resolve => {
+    let settled = false;
+    let candidateTimer = null;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      pc.removeEventListener("icegatheringstatechange", onState);
+      pc.removeEventListener("icecandidate", onCandidate);
+      clearTimeout(timer);
+      clearTimeout(candidateTimer);
+      resolve();
+    };
+    const onState = () => {
+      if (pc.iceGatheringState === "complete") done();
+    };
+    const onCandidate = ev => {
+      if (!ev.candidate) return done();
+      if (!candidateTimer) {
+        candidateTimer = setTimeout(done, 300);
+      }
+    };
+    const timer = setTimeout(done, timeoutMs);
+    pc.addEventListener("icegatheringstatechange", onState);
+    pc.addEventListener("icecandidate", onCandidate);
+  });
+}
+
+function wireDataChannel(channel) {
+  dataChannel = channel;
+  channel.onopen = () => {
+    coopState.status = "connected";
+    coopState.error = "";
+    const snap = createPlayerSnapshot();
+    if (snap) sendCoopMessage({ type: "HELLO", snapshot: snap });
+    emitStatusChange();
+  };
+  channel.onclose = () => {
+    if (coopState.status === "connected") {
+      coopState.status = "idle";
+      coopState.role = null;
+      emitStatusChange();
+    }
+  };
+  channel.onmessage = ev => {
+    handleCoopMessage(ev.data);
+  };
+}
+
+export function disconnectCoop() {
+  try {
+    dataChannel?.close();
+  } catch { /* noop */ }
+  try {
+    peerConnection?.close();
+  } catch { /* noop */ }
+  dataChannel = null;
+  peerConnection = null;
+  customSender = null;
+  coopState.role = null;
+  coopState.status = "idle";
+  coopState.localCode = "";
+  coopState.remoteSnapshot = null;
+  coopState.error = "";
+  emitStatusChange();
+}
+
+export async function createHostSession() {
+  disconnectCoop();
+  if (typeof RTCPeerConnection !== "function") {
+    coopState.status = "error";
+    coopState.error = "WebRTC indisponible dans ce navigateur.";
+    emitStatusChange();
+    return null;
+  }
+  coopState.role = "host";
+  coopState.status = "creating";
+  coopState.error = "";
+  emitStatusChange();
+
+  try {
+    const pc = new RTCPeerConnection(ICE_CONFIG);
+    peerConnection = pc;
+    const dc = pc.createDataChannel("retry-coop", { ordered: true });
+    wireDataChannel(dc);
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await waitForIceGathering(pc, 1200);
+    coopState.localCode = await encodeCoopPayload({
+      v: 1,
+      sdp: pc.localDescription,
+      snap: createPlayerSnapshot()
+    });
+    coopState.status = "waiting-answer";
+    emitStatusChange();
+    return coopState.localCode;
+  } catch (err) {
+    coopState.status = "error";
+    coopState.error = err?.message || "Impossible de crÃ©er le salon Coop.";
+    emitStatusChange();
+    return null;
+  }
+}
+
+export async function acceptGuestAnswer(answerCode) {
+  if (!peerConnection || coopState.role !== "host") {
+    throw new Error("Aucun salon hÃ´te actif.");
+  }
+  const payload = await decodeCoopPayload(answerCode);
+  if (payload?.sdp?.type !== "answer") {
+    throw new Error("Code rÃ©ponse invalide.");
+  }
+  coopState.remoteSnapshot = payload.snap || null;
+  await peerConnection.setRemoteDescription(payload.sdp);
+  if (dataChannel?.readyState === "open") {
+    coopState.status = "connected";
+  }
+  emitStatusChange();
+}
+
+export async function joinHostSession(offerCode) {
+  disconnectCoop();
+  if (typeof RTCPeerConnection !== "function") {
+    coopState.status = "error";
+    coopState.error = "WebRTC indisponible dans ce navigateur.";
+    emitStatusChange();
+    return null;
+  }
+  const payload = await decodeCoopPayload(offerCode);
+  if (payload?.sdp?.type !== "offer") {
+    throw new Error("Code d'offre invalide.");
+  }
+  coopState.role = "guest";
+  coopState.status = "joining";
+  coopState.remoteSnapshot = payload.snap || null;
+  coopState.error = "";
+  emitStatusChange();
+
+  const pc = new RTCPeerConnection(ICE_CONFIG);
+  peerConnection = pc;
+  pc.ondatachannel = ev => wireDataChannel(ev.channel);
+  await pc.setRemoteDescription(payload.sdp);
+  const answer = await pc.createAnswer();
+  await pc.setLocalDescription(answer);
+  await waitForIceGathering(pc, 1200);
+  coopState.localCode = await encodeCoopPayload({
+    v: 1,
+    sdp: pc.localDescription,
+    snap: createPlayerSnapshot()
+  });
+  if (coopState.status !== "connected") {
+    coopState.status = "waiting-connect";
+  }
+  emitStatusChange();
+  return coopState.localCode;
+}
+
+export function setSelectedCoopEncounter(id) {
+  if (COOP_ENCOUNTERS.some(e => e.id === id)) {
+    coopState.selectedEncounterId = id;
+    emitStatusChange();
+  }
+}
+
+export function isCoopConnected() {
+  return coopState.status === "connected" && Boolean(coopState.remoteSnapshot);
+}
+
+export function sendCoopMessage(msg) {
+  if (typeof customSender === "function") {
+    customSender(msg);
+    return true;
+  }
+  if (dataChannel && dataChannel.readyState === "open") {
+    dataChannel.send(JSON.stringify(msg));
+    return true;
+  }
+  return false;
+}
+
+export function sendCoopState(combatObj) {
+  if (!combatObj?.isCoop || coopState.role !== "host" || !isCoopConnected()) return false;
+  return sendCoopMessage({ type: "STATE", combat: combatObj });
+}
+
+export function sendCoopFinish(finishInfo) {
+  if (coopState.role !== "host" || !isCoopConnected()) return false;
+  return sendCoopMessage({ type: "COOP_FINISH", ...finishInfo });
+}
+
+export function handleCoopMessage(rawOrObj) {
+  const msg = typeof rawOrObj === "string" ? JSON.parse(rawOrObj) : rawOrObj;
+  if (!msg || typeof msg !== "object") return;
+  if (msg.type === "HELLO" && msg.snapshot) {
+    coopState.remoteSnapshot = msg.snapshot;
+    emitStatusChange();
+    return;
+  }
+  if (msg.type === "STATE" && typeof handlers.onState === "function") {
+    handlers.onState(msg.combat);
+    return;
+  }
+  if (msg.type === "ACTION" && typeof handlers.onGuestAction === "function") {
+    handlers.onGuestAction(msg);
+    return;
+  }
+  if (msg.type === "TOGGLE_AUTO" && typeof handlers.onGuestToggleAuto === "function") {
+    handlers.onGuestToggleAuto(msg);
+    return;
+  }
+  if (msg.type === "COOP_FINISH" && typeof handlers.onFinish === "function") {
+    handlers.onFinish(msg);
+  }
+}
+
+export function setCoopTestTransport({ role, remoteSnapshot = null, send = null } = {}) {
+  coopState.role = role || null;
+  coopState.status = role ? "connected" : "idle";
+  coopState.remoteSnapshot = remoteSnapshot;
+  coopState.error = "";
+  customSender = send;
+  emitStatusChange();
 }
 
 
@@ -3122,26 +4524,139 @@ export const ATTACKS = [
 ];
 
 export const ZONES = [
-  { id: "forest", name: "ForÃªt ancienne", difficulty: 1, description: "Loups et gobelins entre les racines.", enemy: ["Loup ancien", "Gobelin rÃ´deur"], reward: ["ore", "health-potion", "medicinal-herb"] },
-  { id: "ruins", name: "Ruines oubliÃ©es", difficulty: 2, description: "Des sentinelles gardent les pierres.", enemy: ["Sentinelle rouillÃ©e", "Chauve-souris"], reward: ["old-gem", "ore"], req: { stat: "knowledge", value: 5 } },
-  { id: "canyon", name: "Gorges venteuses", difficulty: 2, description: "Des courants violents balaient les parois rocheuses.", enemy: ["Harpie des falaises", "Esprit de brise"], reward: ["wind-feather", "wanderer-boots", "medicinal-herb"], req: { stat: "agility", value: 5 } },
-  { id: "crypt", name: "Crypte maudite", difficulty: 3, description: "Les morts y refusent le repos.", enemy: ["Squelette maudit", "PrÃªtre spectral"], reward: ["mana-potion", "old-gem"], req: { stat: "constitution", value: 6 } },
-  { id: "catacombs", name: "Catacombes oubliÃ©es", difficulty: 3, description: "Des passages cachÃ©s regorgent de trÃ©sors piÃ©gÃ©s.", enemy: ["Pillard fantÃ´me", "Mimique"], reward: ["luck-charm", "old-gem", "iron-dagger"], req: { stat: "luck", value: 6 } },
-  { id: "mines", name: "Mines profondes", difficulty: 4, description: "La roche tremble sous les marteaux.", enemy: ["Golem de fer", "Reine des kobolds"], reward: ["ore", "war-hammer"], req: { stat: "strength", value: 7 } },
-  { id: "cavern", name: "Caverne tellurique", difficulty: 4, description: "Les cristaux souterrains rÃ©sonnent d'une Ã©nergie lourde.", enemy: ["Ã‰lÃ©mentaire de terre", "Ver des roches"], reward: ["ore", "oak-staff", "iron-greaves"], req: { element: "earth", value: 1 } },
-  { id: "swamp", name: "Marais toxique", difficulty: 5, description: "Chaque brume peut Ãªtre un poison.", enemy: ["Slime toxique", "Hydre des marais"], reward: ["tonic-constitution", "ember", "slime-gel"], req: { stat: "constitution", value: 8 } },
-  { id: "peaks", name: "Cimes des tempÃªtes", difficulty: 5, description: "La foudre et les bourrasques frappent sans relÃ¢che.", enemy: ["Griffon des tempÃªtes", "Ã‰lÃ©mentaire de vent"], reward: ["wind-feather", "traveler-boots", "moon-dew"], req: { element: "wind", value: 1 } },
-  { id: "sanctuary", name: "Sanctuaire gelÃ©", difficulty: 6, description: "La glace conserve une magie ancienne.", enemy: ["Ã‰lÃ©mentaire de glace", "Gardienne hivernale"], reward: ["mana-potion", "wisdom-ring", "moon-dew"], req: { element: "ice", value: 1 } },
-  { id: "volcano", name: "Volcan ardent", difficulty: 7, description: "La lave nourrit des monstres furieux.", enemy: ["Salamandre", "Seigneur de braise"], reward: ["ember", "primal-heart"], req: { element: "fire", value: 2 } },
-  { id: "tower", name: "Tour des arcanes", difficulty: 8, description: "Les sorts y prennent vie.", enemy: ["Construct arcanique", "Archimage errant"], reward: ["wisdom-ring", "ember", "mystic-root"], req: { stat: "magic", value: 10 } },
-  { id: "citadel", name: "Citadelle cÃ©leste", difficulty: 8, description: "Une forteresse suspendue gardÃ©e par des duellistes d'Ã©lite.", enemy: ["Valkyrie d'argent", "Garde cÃ©leste"], reward: ["swift-greaves", "arcane-robe", "mystic-root"], req: { stat: "agility", value: 11 } },
-  { id: "abyss", name: "AbÃ®me des titans", difficulty: 9, description: "Les colosses ne tolÃ¨rent aucune faiblesse.", enemy: ["Titan brisÃ©", "Å’il abyssal"], reward: ["guardian-mail", "old-gem"], req: { stat: "constitution", value: 12 } },
-  { id: "origins", name: "Donjon des origines", difficulty: 10, description: "Le Gardien primordial attend au commencement.", enemy: ["Gardien primordial"], reward: ["primal-heart"], boss: true, req: { stat: "magic", value: 13 } },
-  { id: "bastion", name: "Bastion des seigneurs", difficulty: 11, description: "Une forteresse d'acier tenue par des champions immortels.", enemy: ["Seigneur de guerre", "Colosse d'obsidienne"], reward: ["warrior-blade", "guardian-mail", "tonic-constitution"], req: { stat: "strength", value: 14 } },
-  { id: "nexus", name: "Nexus astral", difficulty: 12, description: "Les flux Ã©lÃ©mentaires s'entrechoquent hors du temps.", enemy: ["Avatar Ã©lÃ©mentaire", "Archonte du vide"], reward: ["mage-focus", "ember-pendant", "mystic-root"], req: { stat: "knowledge", value: 15 } },
-  { id: "rift", name: "Faille du destin", difficulty: 13, description: "Un labyrinthe instable oÃ¹ seule une fortune insolente permet de survivre.", enemy: ["Faucheur d'ombres", "Sphinx du chaos"], reward: ["rogue-daggers", "ranger-longbow", "primal-heart"], req: { stat: "luck", value: 15 } },
-  { id: "cataclysm", name: "CratÃ¨re du cataclysme", difficulty: 14, description: "La terre et le magma fusionnent sous une pression Ã©crasante.", enemy: ["BÃ©hÃ©moth tellurique", "Dragon de cendre"], reward: ["primordial-core", "tonic-constitution", "ember"], req: { element: "earth", value: 4 } },
-  { id: "pantheon", name: "PanthÃ©on de l'Ã©ternitÃ©", difficulty: 15, description: "Le sanctuaire ultime oÃ¹ reposent les crÃ©ateurs de la lignÃ©e.", enemy: ["Souverain Ã©ternel", "Architecte des Ã¢mes"], reward: ["primordial-core", "primal-heart", "tonic-constitution"], boss: true, req: { stat: "constitution", value: 18 } }
+  { id: "forest", name: "ForÃªt ancienne", difficulty: 1, description: "Loups et gobelins entre les racines.", enemy: ["Loup ancien", "Gobelin rÃ´deur"], encounters: [["ancient-wolf"], ["goblin-prowler"]], reward: ["ore", "health-potion", "medicinal-herb"] },
+  { id: "ruins", name: "Ruines oubliÃ©es", difficulty: 2, description: "Des sentinelles gardent les pierres.", enemy: ["Sentinelle rouillÃ©e", "Chauve-souris"], encounters: [["rusted-sentinel", "cave-bat"], ["cave-bat", "cave-bat"]], reward: ["old-gem", "ore"], req: { stat: "knowledge", value: 5 } },
+  { id: "canyon", name: "Gorges venteuses", difficulty: 2, description: "Des courants violents balaient les parois rocheuses.", enemy: ["Harpie des falaises", "Esprit de brise"], encounters: [["cliff-harpy", "breeze-spirit"], ["cliff-harpy", "cliff-harpy"]], reward: ["wind-feather", "wanderer-boots", "medicinal-herb"], req: { stat: "agility", value: 5 } },
+  { id: "crypt", name: "Crypte maudite", difficulty: 3, description: "Les morts y refusent le repos.", enemy: ["Squelette maudit", "PrÃªtre spectral"], encounters: [["cursed-skeleton", "spectral-priest"], ["cursed-skeleton", "cursed-skeleton"]], reward: ["mana-potion", "old-gem"], req: { stat: "constitution", value: 6 } },
+  { id: "catacombs", name: "Catacombes oubliÃ©es", difficulty: 3, description: "Des passages cachÃ©s regorgent de trÃ©sors piÃ©gÃ©s.", enemy: ["Pillard fantÃ´me", "Mimique"], encounters: [["phantom-looter", "mimic"], ["phantom-looter", "phantom-looter"]], reward: ["luck-charm", "old-gem", "iron-dagger"], req: { stat: "luck", value: 6 } },
+  { id: "mines", name: "Mines profondes", difficulty: 4, description: "La roche tremble sous les marteaux.", enemy: ["Golem de fer", "Reine des kobolds"], encounters: [["iron-golem", "kobold-queen"], ["kobold-queen", "rusted-sentinel"]], reward: ["ore", "war-hammer"], req: { stat: "strength", value: 7 } },
+  { id: "cavern", name: "Caverne tellurique", difficulty: 4, description: "Les cristaux souterrains rÃ©sonnent d'une Ã©nergie lourde.", enemy: ["Ã‰lÃ©mentaire de terre", "Ver des roches"], encounters: [["earth-elemental", "rock-worm"], ["rock-worm", "rock-worm"]], reward: ["ore", "oak-staff", "iron-greaves"], req: { element: "earth", value: 1 } },
+  { id: "swamp", name: "Marais toxique", difficulty: 5, description: "Chaque brume peut Ãªtre un poison.", enemy: ["Slime toxique", "Hydre des marais"], encounters: [["toxic-slime", "swamp-hydra"], ["toxic-slime", "toxic-slime"]], reward: ["tonic-constitution", "ember", "slime-gel"], req: { stat: "constitution", value: 8 } },
+  { id: "peaks", name: "Cimes des tempÃªtes", difficulty: 5, description: "La foudre et les bourrasques frappent sans relÃ¢che.", enemy: ["Griffon des tempÃªtes", "Ã‰lÃ©mentaire de vent"], encounters: [["storm-griffin", "wind-elemental"], ["storm-griffin", "cliff-harpy"]], reward: ["wind-feather", "traveler-boots", "moon-dew"], req: { element: "wind", value: 1 } },
+  { id: "sanctuary", name: "Sanctuaire gelÃ©", difficulty: 6, description: "La glace conserve une magie ancienne.", enemy: ["Ã‰lÃ©mentaire de glace", "Gardienne hivernale"], encounters: [["ice-elemental", "winter-warden"], ["ice-elemental", "cursed-skeleton"]], reward: ["mana-potion", "wisdom-ring", "moon-dew"], req: { element: "ice", value: 1 } },
+  { id: "volcano", name: "Volcan ardent", difficulty: 7, description: "La lave nourrit des monstres furieux.", enemy: ["Salamandre", "Seigneur de braise"], encounters: [["salamander", "ember-lord"], ["salamander", "salamander"]], reward: ["ember", "primal-heart"], req: { element: "fire", value: 2 } },
+  { id: "tower", name: "Tour des arcanes", difficulty: 8, description: "Les sorts y prennent vie.", enemy: ["Construct arcanique", "Archimage errant"], encounters: [["arcane-construct", "wandering-archmage"], ["arcane-construct", "arcane-construct"]], reward: ["wisdom-ring", "ember", "mystic-root"], req: { stat: "magic", value: 10 } },
+  { id: "citadel", name: "Citadelle cÃ©leste", difficulty: 8, description: "Une forteresse suspendue gardÃ©e par des duellistes d'Ã©lite.", enemy: ["Valkyrie d'argent", "Garde cÃ©leste"], encounters: [["silver-valkyrie", "celestial-guard"], ["silver-valkyrie", "silver-valkyrie"]], reward: ["swift-greaves", "arcane-robe", "mystic-root"], req: { stat: "agility", value: 11 } },
+  { id: "abyss", name: "AbÃ®me des titans", difficulty: 9, description: "Les colosses ne tolÃ¨rent aucune faiblesse.", enemy: ["Titan brisÃ©", "Å’il abyssal"], encounters: [["shattered-titan", "abyssal-eye"], ["abyssal-eye", "abyssal-eye"]], reward: ["guardian-mail", "old-gem"], req: { stat: "constitution", value: 12 } },
+  { id: "origins", name: "Donjon des origines", difficulty: 10, description: "Le Gardien primordial attend au commencement.", enemy: ["Gardien primordial"], encounters: [["primordial-guardian"]], reward: ["primal-heart"], boss: true, req: { stat: "magic", value: 13 } },
+  { id: "bastion", name: "Bastion des seigneurs", difficulty: 11, description: "Une forteresse d'acier tenue par des champions immortels.", enemy: ["Seigneur de guerre", "Colosse d'obsidienne"], encounters: [["warlord", "obsidian-colossus"]], reward: ["warrior-blade", "guardian-mail", "tonic-constitution"], req: { stat: "strength", value: 14 } },
+  { id: "nexus", name: "Nexus astral", difficulty: 12, description: "Les flux Ã©lÃ©mentaires s'entrechoquent hors du temps.", enemy: ["Avatar Ã©lÃ©mentaire", "Archonte du vide"], encounters: [["elemental-avatar", "void-archon"]], reward: ["mage-focus", "ember-pendant", "mystic-root"], req: { stat: "knowledge", value: 15 } },
+  { id: "rift", name: "Faille du destin", difficulty: 13, description: "Un labyrinthe instable oÃ¹ seule une fortune insolente permet de survivre.", enemy: ["Faucheur d'ombres", "Sphinx du chaos"], encounters: [["shadow-reaper", "chaos-sphinx"]], reward: ["rogue-daggers", "ranger-longbow", "primal-heart"], req: { stat: "luck", value: 15 } },
+  { id: "cataclysm", name: "CratÃ¨re du cataclysme", difficulty: 14, description: "La terre et le magma fusionnent sous une pression Ã©crasante.", enemy: ["BÃ©hÃ©moth tellurique", "Dragon de cendre"], encounters: [["telluric-behemoth", "ash-dragon"]], reward: ["primordial-core", "tonic-constitution", "ember"], req: { element: "earth", value: 4 } },
+  { id: "pantheon", name: "PanthÃ©on de l'Ã©ternitÃ©", difficulty: 15, description: "Le sanctuaire ultime oÃ¹ reposent les crÃ©ateurs de la lignÃ©e.", enemy: ["Souverain Ã©ternel", "Architecte des Ã¢mes"], encounters: [["eternal-sovereign", "soul-architect"]], reward: ["primordial-core", "primal-heart", "tonic-constitution"], boss: true, req: { stat: "constitution", value: 18 } }
+];
+
+export const ENEMY_ATTACKS = {
+  "bite": { id: "bite", name: "Morsure sauvage", type: "physical", damage: "pierce", power: 2, accuracy: 95, target: "single" },
+  "claw": { id: "claw", name: "Coup de griffes", type: "physical", damage: "slash", power: 2, accuracy: 92, target: "single" },
+  "club-hit": { id: "club-hit", name: "Coup de gourdin", type: "physical", damage: "blunt", power: 2, accuracy: 90, target: "single" },
+  "dart": { id: "dart", name: "Trait furtif", type: "physical", damage: "pierce", power: 1, accuracy: 96, target: "single" },
+  "heavy-slam": { id: "heavy-slam", name: "Ã‰crasement lourd", type: "physical", damage: "blunt", power: 5, accuracy: 86, target: "single" },
+  "shield-bash": { id: "shield-bash", name: "Coup de bouclier", type: "physical", damage: "blunt", power: 3, accuracy: 92, target: "single", status: ["stun"], statusChance: 0.25 },
+  "sonic-screech": { id: "sonic-screech", name: "Cri strident", type: "magic", damage: "wind", power: 3, accuracy: 95, target: "all" },
+  "fang-bite": { id: "fang-bite", name: "Morsure vive", type: "physical", damage: "pierce", power: 4, accuracy: 94, target: "single" },
+  "talon-rend": { id: "talon-rend", name: "Serres lacÃ©rantes", type: "physical", damage: "slash", power: 5, accuracy: 94, target: "single" },
+  "gale-gust": { id: "gale-gust", name: "Bourrasque tranchante", type: "magic", damage: "wind", power: 4, accuracy: 92, target: "all", status: ["slow"], statusChance: 0.25 },
+  "wind-heal": { id: "wind-heal", name: "Souffle rÃ©gÃ©nÃ©rant", type: "heal", damage: "wind", power: 14, accuracy: 100, target: "single" },
+  "bone-slash": { id: "bone-slash", name: "Entaille d'os", type: "physical", damage: "slash", power: 5, accuracy: 90, target: "single" },
+  "chill-touch": { id: "chill-touch", name: "Ã‰treinte glaciale", type: "magic", damage: "ice", power: 4, accuracy: 93, target: "single", status: ["slow"], statusChance: 0.4 },
+  "dark-bolt": { id: "dark-bolt", name: "Trait tÃ©nÃ©breux", type: "magic", damage: "magic", power: 6, accuracy: 94, target: "single" },
+  "unholy-mend": { id: "unholy-mend", name: "Suture spectrale", type: "heal", damage: "magic", power: 18, accuracy: 100, target: "single" },
+  "shadow-stab": { id: "shadow-stab", name: "Poignard fantÃ´me", type: "physical", damage: "pierce", power: 6, accuracy: 96, target: "single" },
+  "venom-blade": { id: "venom-blade", name: "Lame venimeuse", type: "physical", damage: "pierce", power: 5, accuracy: 93, target: "single", status: ["poison"], statusChance: 0.55 },
+  "crushing-bite": { id: "crushing-bite", name: "MÃ¢choire d'acier", type: "physical", damage: "blunt", power: 7, accuracy: 88, target: "single", status: ["defenseDown"], statusChance: 0.4 },
+  "acid-spit": { id: "acid-spit", name: "Jet corrosif", type: "magic", damage: "earth", power: 5, accuracy: 92, target: "all", status: ["defenseDown"], statusChance: 0.35 },
+  "iron-crush": { id: "iron-crush", name: "Marteau colossal", type: "physical", damage: "blunt", power: 8, accuracy: 84, target: "single", status: ["stun"], statusChance: 0.3 },
+  "fortify": { id: "fortify", name: "Bastion d'acier", type: "buff", damage: "blunt", power: 0, accuracy: 100, target: "single" },
+  "pick-strike": { id: "pick-strike", name: "Coup de pioche", type: "physical", damage: "pierce", power: 6, accuracy: 92, target: "single", status: ["defenseDown"], statusChance: 0.3 },
+  "rally-cry": { id: "rally-cry", name: "Cri de ralliement", type: "buff", damage: "blunt", power: 0, accuracy: 100, target: "all" },
+  "quake-stomp": { id: "quake-stomp", name: "Secousse sismique", type: "magic", damage: "earth", power: 7, accuracy: 88, target: "all", status: ["slow"], statusChance: 0.3 },
+  "stone-skin": { id: "stone-skin", name: "Peau de granit", type: "buff", damage: "earth", power: 0, accuracy: 100, target: "single" },
+  "tremor-bite": { id: "tremor-bite", name: "Morsure tellurique", type: "physical", damage: "pierce", power: 7, accuracy: 90, target: "single" },
+  "toxic-splash": { id: "toxic-splash", name: "Ã‰claboussure acide", type: "magic", damage: "earth", power: 6, accuracy: 92, target: "single", status: ["poison"], statusChance: 0.65 },
+  "venom-wave": { id: "venom-wave", name: "Vague toxique", type: "magic", damage: "magic", power: 6, accuracy: 90, target: "all", status: ["poison"], statusChance: 0.45 },
+  "hydra-fangs": { id: "hydra-fangs", name: "Crocs multiples", type: "physical", damage: "pierce", power: 8, accuracy: 91, target: "single", status: ["poison"], statusChance: 0.4 },
+  "tempest-dive": { id: "tempest-dive", name: "PiquÃ© fulgurant", type: "physical", damage: "slash", power: 8, accuracy: 96, target: "single" },
+  "cyclone-burst": { id: "cyclone-burst", name: "DÃ©flagration d'air", type: "magic", damage: "wind", power: 8, accuracy: 94, target: "all" },
+  "frost-nova": { id: "frost-nova", name: "Nova de givre", type: "magic", damage: "ice", power: 8, accuracy: 93, target: "all", status: ["slow"], statusChance: 0.55 },
+  "glacial-lance": { id: "glacial-lance", name: "Lance borÃ©ale", type: "magic", damage: "ice", power: 9, accuracy: 95, target: "single", status: ["slow"], statusChance: 0.5 },
+  "ice-barrier": { id: "ice-barrier", name: "Ã‰gide de givre", type: "buff", damage: "ice", power: 0, accuracy: 100, target: "single" },
+  "flame-lash": { id: "flame-lash", name: "Fouet ardent", type: "magic", damage: "fire", power: 9, accuracy: 92, target: "single", status: ["burn"], statusChance: 0.6 },
+  "lava-breath": { id: "lava-breath", name: "Souffle de magma", type: "magic", damage: "fire", power: 8, accuracy: 90, target: "all", status: ["burn"], statusChance: 0.45 },
+  "inferno-wave": { id: "inferno-wave", name: "Onde infernale", type: "magic", damage: "fire", power: 10, accuracy: 92, target: "all", status: ["burn"], statusChance: 0.55 },
+  "ember-guard": { id: "ember-guard", name: "Manteau de braise", type: "buff", damage: "fire", power: 0, accuracy: 100, target: "single" },
+  "arcane-beam": { id: "arcane-beam", name: "Rayon arcanique", type: "magic", damage: "magic", power: 10, accuracy: 96, target: "single" },
+  "arcane-storm": { id: "arcane-storm", name: "Orage arcanique", type: "magic", damage: "magic", power: 9, accuracy: 93, target: "all", status: ["defenseDown"], statusChance: 0.35 },
+  "arcane-mend": { id: "arcane-mend", name: "Restauration arcanique", type: "heal", damage: "magic", power: 36, accuracy: 100, target: "all" },
+  "celestial-slash": { id: "celestial-slash", name: "Lame cÃ©leste", type: "physical", damage: "slash", power: 11, accuracy: 96, target: "single" },
+  "halberd-thrust": { id: "halberd-thrust", name: "Estoc sacrÃ©", type: "physical", damage: "pierce", power: 11, accuracy: 95, target: "single", status: ["defenseDown"], statusChance: 0.4 },
+  "titan-slam": { id: "titan-slam", name: "Frappe titanesque", type: "physical", damage: "blunt", power: 13, accuracy: 86, target: "single", status: ["stun"], statusChance: 0.35 },
+  "void-gaze": { id: "void-gaze", name: "Regard du nÃ©ant", type: "magic", damage: "magic", power: 11, accuracy: 94, target: "all", status: ["slow"], statusChance: 0.4 },
+  "primal-burst": { id: "primal-burst", name: "DÃ©ferlante primordiale", type: "magic", damage: "magic", power: 12, accuracy: 94, target: "all", status: ["burn"], statusChance: 0.4 },
+  "warlord-cleave": { id: "warlord-cleave", name: "Fendoir du seigneur", type: "physical", damage: "slash", power: 14, accuracy: 92, target: "single", status: ["defenseDown"], statusChance: 0.45 },
+  "obsidian-smash": { id: "obsidian-smash", name: "Choc d'obsidienne", type: "physical", damage: "blunt", power: 15, accuracy: 87, target: "single", status: ["stun"], statusChance: 0.35 },
+  "shadow-reap": { id: "shadow-reap", name: "Fauchage d'ombre", type: "physical", damage: "slash", power: 14, accuracy: 97, target: "single", status: ["poison"], statusChance: 0.45 },
+  "chaos-riddle": { id: "chaos-riddle", name: "Ã‰nigme du chaos", type: "magic", damage: "magic", power: 13, accuracy: 94, target: "all", status: ["slow"], statusChance: 0.45 },
+  "cataclysm-quake": { id: "cataclysm-quake", name: "SÃ©isme du cataclysme", type: "magic", damage: "earth", power: 15, accuracy: 90, target: "all", status: ["stun"], statusChance: 0.25 },
+  "ash-breath": { id: "ash-breath", name: "Souffle de cendre", type: "magic", damage: "fire", power: 15, accuracy: 93, target: "all", status: ["burn"], statusChance: 0.6 },
+  "sovereign-judgment": { id: "sovereign-judgment", name: "Jugement Ã©ternel", type: "magic", damage: "magic", power: 16, accuracy: 96, target: "all", status: ["defenseDown"], statusChance: 0.45 },
+  "soul-shatter": { id: "soul-shatter", name: "Brisure d'Ã¢me", type: "magic", damage: "magic", power: 16, accuracy: 95, target: "single", status: ["slow"], statusChance: 0.5 }
+};
+
+export const CREATURES = {
+  "ancient-wolf": { id: "ancient-wolf", name: "Loup ancien", hp: 62, defense: 3, speed: 5, power: 5, res: { slash: -15, pierce: 0, blunt: 0, fire: -25, ice: 10, wind: 5, earth: 10, magic: 0 }, attacks: ["bite", "claw"] },
+  "goblin-prowler": { id: "goblin-prowler", name: "Gobelin rÃ´deur", hp: 60, defense: 2, speed: 4, power: 5, res: { slash: 0, pierce: -10, blunt: -15, fire: 0, ice: 0, wind: 10, earth: 0, magic: 0 }, attacks: ["club-hit", "dart"] },
+  "rusted-sentinel": { id: "rusted-sentinel", name: "Sentinelle rouillÃ©e", hp: 85, defense: 9, speed: 7, power: 8, res: { slash: 45, pierce: 40, blunt: -30, fire: 10, ice: 15, wind: 20, earth: -15, magic: 5 }, attacks: ["heavy-slam", "shield-bash"] },
+  "cave-bat": { id: "cave-bat", name: "Chauve-souris", hp: 58, defense: 3, speed: 17, power: 7, res: { slash: 0, pierce: -25, blunt: 10, fire: -20, ice: 5, wind: 35, earth: 0, magic: 5 }, attacks: ["sonic-screech", "fang-bite"] },
+  "cliff-harpy": { id: "cliff-harpy", name: "Harpie des falaises", hp: 76, defense: 5, speed: 19, power: 9, res: { slash: 5, pierce: -30, blunt: 10, fire: -15, ice: 5, wind: 50, earth: 20, magic: 5 }, attacks: ["talon-rend", "gale-gust"] },
+  "breeze-spirit": { id: "breeze-spirit", name: "Esprit de brise", hp: 72, defense: 4, speed: 18, power: 8, res: { slash: 25, pierce: 20, blunt: 15, fire: 0, ice: 10, wind: 85, earth: -30, magic: -15 }, attacks: ["gale-gust", "wind-heal"] },
+  "cursed-skeleton": { id: "cursed-skeleton", name: "Squelette maudit", hp: 92, defense: 8, speed: 10, power: 11, res: { slash: 25, pierce: 65, blunt: -40, fire: -30, ice: 55, wind: 10, earth: 10, magic: 0 }, attacks: ["bone-slash", "chill-touch"] },
+  "spectral-priest": { id: "spectral-priest", name: "PrÃªtre spectral", hp: 84, defense: 5, speed: 12, power: 10, res: { slash: 45, pierce: 45, blunt: 45, fire: -25, ice: 40, wind: 15, earth: 10, magic: -30 }, attacks: ["dark-bolt", "unholy-mend"] },
+  "phantom-looter": { id: "phantom-looter", name: "Pillard fantÃ´me", hp: 88, defense: 6, speed: 15, power: 11, res: { slash: 20, pierce: 35, blunt: 40, fire: -20, ice: 30, wind: 15, earth: 5, magic: -30 }, attacks: ["shadow-stab", "venom-blade"] },
+  "mimic": { id: "mimic", name: "Mimique", hp: 115, defense: 12, speed: 9, power: 13, res: { slash: 35, pierce: 30, blunt: -20, fire: -35, ice: 15, wind: 10, earth: 20, magic: 20 }, attacks: ["crushing-bite", "acid-spit"] },
+  "iron-golem": { id: "iron-golem", name: "Golem de fer", hp: 150, defense: 18, speed: 6, power: 15, res: { slash: 70, pierce: 75, blunt: -25, fire: 30, ice: 25, wind: 20, earth: 35, magic: -35 }, attacks: ["iron-crush", "fortify"] },
+  "kobold-queen": { id: "kobold-queen", name: "Reine des kobolds", hp: 105, defense: 8, speed: 14, power: 12, res: { slash: -15, pierce: 10, blunt: 10, fire: 25, ice: -25, wind: 10, earth: 35, magic: 10 }, attacks: ["pick-strike", "rally-cry"] },
+  "earth-elemental": { id: "earth-elemental", name: "Ã‰lÃ©mentaire de terre", hp: 145, defense: 16, speed: 7, power: 14, res: { slash: 50, pierce: 55, blunt: -20, fire: 25, ice: 15, wind: -35, earth: 90, magic: 10 }, attacks: ["quake-stomp", "stone-skin"] },
+  "rock-worm": { id: "rock-worm", name: "Ver des roches", hp: 125, defense: 12, speed: 11, power: 13, res: { slash: 15, pierce: -20, blunt: 20, fire: 30, ice: -30, wind: 0, earth: 60, magic: 5 }, attacks: ["tremor-bite", "acid-spit"] },
+  "toxic-slime": { id: "toxic-slime", name: "Slime toxique", hp: 130, defense: 10, speed: 9, power: 13, res: { slash: 20, pierce: 55, blunt: 65, fire: -35, ice: 15, wind: 10, earth: 40, magic: -25 }, attacks: ["toxic-splash", "venom-wave"] },
+  "swamp-hydra": { id: "swamp-hydra", name: "Hydre des marais", hp: 175, defense: 11, speed: 13, power: 16, res: { slash: -20, pierce: 10, blunt: 15, fire: -35, ice: 30, wind: 10, earth: 30, magic: 10 }, attacks: ["hydra-fangs", "venom-wave"] },
+  "storm-griffin": { id: "storm-griffin", name: "Griffon des tempÃªtes", hp: 145, defense: 10, speed: 23, power: 16, res: { slash: 20, pierce: -20, blunt: 15, fire: 10, ice: 15, wind: 65, earth: -30, magic: 10 }, attacks: ["tempest-dive", "gale-gust"] },
+  "wind-elemental": { id: "wind-elemental", name: "Ã‰lÃ©mentaire de vent", hp: 130, defense: 8, speed: 25, power: 15, res: { slash: 35, pierce: 35, blunt: 25, fire: -15, ice: 15, wind: 95, earth: -40, magic: 15 }, attacks: ["cyclone-burst", "wind-heal"] },
+  "ice-elemental": { id: "ice-elemental", name: "Ã‰lÃ©mentaire de glace", hp: 165, defense: 13, speed: 12, power: 16, res: { slash: 25, pierce: 45, blunt: -25, fire: -45, ice: 95, wind: 30, earth: 15, magic: 15 }, attacks: ["frost-nova", "chill-touch"] },
+  "winter-warden": { id: "winter-warden", name: "Gardienne hivernale", hp: 180, defense: 15, speed: 15, power: 17, res: { slash: 30, pierce: 20, blunt: -15, fire: -35, ice: 75, wind: 25, earth: 10, magic: 25 }, attacks: ["glacial-lance", "ice-barrier"] },
+  "salamander": { id: "salamander", name: "Salamandre", hp: 185, defense: 12, speed: 17, power: 18, res: { slash: 10, pierce: -15, blunt: 15, fire: 85, ice: -45, wind: 10, earth: 30, magic: 10 }, attacks: ["flame-lash", "lava-breath"] },
+  "ember-lord": { id: "ember-lord", name: "Seigneur de braise", hp: 220, defense: 15, speed: 15, power: 20, res: { slash: 35, pierce: 20, blunt: 25, fire: 95, ice: -40, wind: 15, earth: 25, magic: -15 }, attacks: ["inferno-wave", "ember-guard"] },
+  "arcane-construct": { id: "arcane-construct", name: "Construct arcanique", hp: 210, defense: 18, speed: 13, power: 19, res: { slash: -20, pierce: 25, blunt: -35, fire: 40, ice: 40, wind: 40, earth: 40, magic: 75 }, attacks: ["arcane-beam", "iron-crush"] },
+  "wandering-archmage": { id: "wandering-archmage", name: "Archimage errant", hp: 195, defense: 11, speed: 18, power: 22, res: { slash: -25, pierce: -30, blunt: 0, fire: 45, ice: 45, wind: 30, earth: 25, magic: 70 }, attacks: ["arcane-storm", "arcane-mend"] },
+  "silver-valkyrie": { id: "silver-valkyrie", name: "Valkyrie d'argent", hp: 215, defense: 15, speed: 22, power: 21, res: { slash: 45, pierce: 20, blunt: -25, fire: 15, ice: 20, wind: 45, earth: -20, magic: 35 }, attacks: ["celestial-slash", "tempest-dive"] },
+  "celestial-guard": { id: "celestial-guard", name: "Garde cÃ©leste", hp: 245, defense: 20, speed: 14, power: 20, res: { slash: 55, pierce: 55, blunt: 30, fire: -20, ice: 25, wind: 25, earth: 30, magic: -30 }, attacks: ["halberd-thrust", "fortify"] },
+  "shattered-titan": { id: "shattered-titan", name: "Titan brisÃ©", hp: 290, defense: 22, speed: 10, power: 24, res: { slash: 60, pierce: 60, blunt: 20, fire: 35, ice: 20, wind: -25, earth: 60, magic: -35 }, attacks: ["titan-slam", "quake-stomp"] },
+  "abyssal-eye": { id: "abyssal-eye", name: "Å’il abyssal", hp: 230, defense: 12, speed: 20, power: 23, res: { slash: -20, pierce: -35, blunt: 15, fire: 40, ice: 40, wind: 25, earth: 25, magic: 65 }, attacks: ["void-gaze", "dark-bolt"] },
+  "primordial-guardian": { id: "primordial-guardian", name: "Gardien primordial", hp: 360, defense: 20, speed: 17, power: 26, res: { slash: 35, pierce: 35, blunt: 35, fire: 50, ice: 50, wind: 50, earth: 50, magic: 20 }, attacks: ["primal-burst", "titan-slam", "arcane-mend"] },
+  "warlord": { id: "warlord", name: "Seigneur de guerre", hp: 330, defense: 22, speed: 18, power: 27, res: { slash: 55, pierce: 45, blunt: 40, fire: 20, ice: -20, wind: 15, earth: 25, magic: -30 }, attacks: ["warlord-cleave", "rally-cry"] },
+  "obsidian-colossus": { id: "obsidian-colossus", name: "Colosse d'obsidienne", hp: 390, defense: 26, speed: 11, power: 28, res: { slash: 65, pierce: 65, blunt: -30, fire: 80, ice: -25, wind: 20, earth: 55, magic: 20 }, attacks: ["obsidian-smash", "fortify"] },
+  "elemental-avatar": { id: "elemental-avatar", name: "Avatar Ã©lÃ©mentaire", hp: 350, defense: 18, speed: 21, power: 29, res: { slash: -20, pierce: -20, blunt: -20, fire: 60, ice: 60, wind: 60, earth: 60, magic: 45 }, attacks: ["primal-burst", "cyclone-burst", "frost-nova"] },
+  "void-archon": { id: "void-archon", name: "Archonte du vide", hp: 340, defense: 17, speed: 23, power: 30, res: { slash: 20, pierce: 20, blunt: -25, fire: -25, ice: 45, wind: 45, earth: 20, magic: 80 }, attacks: ["void-gaze", "arcane-storm", "arcane-mend"] },
+  "shadow-reaper": { id: "shadow-reaper", name: "Faucheur d'ombres", hp: 360, defense: 18, speed: 28, power: 31, res: { slash: 45, pierce: 45, blunt: 15, fire: -25, ice: 25, wind: 50, earth: 15, magic: -20 }, attacks: ["shadow-reap", "venom-blade"] },
+  "chaos-sphinx": { id: "chaos-sphinx", name: "Sphinx du chaos", hp: 410, defense: 21, speed: 20, power: 30, res: { slash: 25, pierce: -25, blunt: 40, fire: 30, ice: -20, wind: 25, earth: 50, magic: 55 }, attacks: ["chaos-riddle", "inferno-wave"] },
+  "telluric-behemoth": { id: "telluric-behemoth", name: "BÃ©hÃ©moth tellurique", hp: 470, defense: 28, speed: 13, power: 34, res: { slash: 60, pierce: 60, blunt: 30, fire: 40, ice: 20, wind: -35, earth: 90, magic: -25 }, attacks: ["cataclysm-quake", "stone-skin"] },
+  "ash-dragon": { id: "ash-dragon", name: "Dragon de cendre", hp: 450, defense: 23, speed: 24, power: 35, res: { slash: 30, pierce: -20, blunt: 25, fire: 90, ice: -40, wind: 40, earth: 45, magic: 25 }, attacks: ["ash-breath", "talon-rend"] },
+  "eternal-sovereign": { id: "eternal-sovereign", name: "Souverain Ã©ternel", hp: 540, defense: 26, speed: 22, power: 38, res: { slash: 50, pierce: 50, blunt: 50, fire: 45, ice: 45, wind: 45, earth: 45, magic: 55 }, attacks: ["sovereign-judgment", "celestial-slash", "arcane-mend"] },
+  "soul-architect": { id: "soul-architect", name: "Architecte des Ã¢mes", hp: 500, defense: 24, speed: 25, power: 37, res: { slash: 30, pierce: 30, blunt: -20, fire: -20, ice: 55, wind: 55, earth: 30, magic: 75 }, attacks: ["soul-shatter", "void-gaze", "unholy-mend"] }
+};
+
+export const COMPANIONS = [
+  { id: "lyra", name: "Lyra l'Herboriste", role: "Soutien", hp: 90, maxHp: 90, mana: 55, maxMana: 55, speed: 11, defense: 5, power: 8, magicPower: 14, attacks: ["heal", "wind", "ice"], auto: true, unlockCost: 150, combatCost: 20, description: "Soigne les alliÃ©s blessÃ©s et ralentit les ennemis." },
+  { id: "kael", name: "Kael le Rempart", role: "Avant-garde", hp: 135, maxHp: 135, mana: 30, maxMana: 30, speed: 8, defense: 12, power: 14, magicPower: 2, attacks: ["smash", "guard", "hammerer-smash"], auto: true, unlockCost: 220, combatCost: 30, description: "Encaisse les coups et assÃ¨ne des dÃ©gÃ¢ts contondants." },
+  { id: "sylva", name: "Sylva la Pisteur", role: "Tireuse", hp: 92, maxHp: 92, mana: 35, maxMana: 35, speed: 16, defense: 6, power: 13, magicPower: 4, attacks: ["pierce", "shot", "rogue-strike"], auto: true, unlockCost: 280, combatCost: 40, description: "TrÃ¨s rapide, excelle contre les cibles vulnÃ©rables au perÃ§ant." },
+  { id: "ignis", name: "Ignis le Pyromancien", role: "Mage", hp: 85, maxHp: 85, mana: 65, maxMana: 65, speed: 12, defense: 4, power: 10, magicPower: 18, attacks: ["fire", "fire-sphere", "slash"], auto: true, unlockCost: 360, combatCost: 55, description: "Inflige de lourds dÃ©gÃ¢ts de feu et des brÃ»lures." }
+];
+
+export const COOP_ENCOUNTERS = [
+  { id: "frost-flame-lords", name: "Seigneurs des Ã‰lÃ©mentaires", difficulty: 8, description: "Duo feu & glace coordonnant brÃ»lures et ralentissements.", enemies: ["ember-lord", "winter-warden"], hpScale: 1.5, reward: ["ember-pendant", "frost-orb", "primal-heart"] },
+  { id: "iron-arcane-duo", name: "Gardiens de la Citadelle", difficulty: 10, description: "Un colosse blindÃ© aux frappes physiques et un archimage de soutien.", enemies: ["iron-golem", "wandering-archmage"], hpScale: 1.65, reward: ["guardian-mail", "arcane-robe", "focus-tome"] },
+  { id: "shadow-celestial-pair", name: "Juges de la Faille", difficulty: 12, description: "Vitesse extrÃªme, poison et assauts aÃ©riens implacables.", enemies: ["shadow-reaper", "silver-valkyrie"], hpScale: 1.4, reward: ["rogue-daggers", "swift-greaves", "ranger-longbow"] },
+  { id: "primordial-pantheon", name: "Souverains des Origines", difficulty: 15, description: "Le duo mythique ultime combinant flammes cendreuses et jugement Ã©ternel.", enemies: ["ash-dragon", "eternal-sovereign"], hpScale: 1.5, reward: ["primal-heart", "mage-focus", "warrior-blade"] }
 ];
 
 export const STATUS = { burn: "BrÃ»lure", slow: "Ralentissement", stun: "Ã‰tourdissement", poison: "Poison", defenseDown: "DÃ©fense rÃ©duite", guard: "Protection" };
@@ -3517,7 +5032,7 @@ export function effectiveAttackPower(run, attack, statsTotals = null) {
 FILE: src/state.js
 ================================================
 import {
-  STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, ATTACKS, CLASSES, ITEMS, emptyMastery
+  STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, ATTACKS, CLASSES, ITEMS, COMPANIONS, emptyMastery
 } from "./game-data.js";
 import { loadSave, saveGame } from "./storage.js";
 import { heritageProgress, ensureClassAttack } from "./progression.js";
@@ -3580,6 +5095,9 @@ export function newRun() {
     shopStock: ["iron-sword", "leather-hood", "health-potion", "old-gem"],
     learned: ["punch"],
     equippedAttacks: ["punch", null, null, null],
+    unlockedCompanions: [],
+    selectedCompanions: [],
+    allyAutoModes: { player: false },
     log: []
   };
 }
@@ -3646,6 +5164,14 @@ export function normalizeRun(r) {
   r.learned = [...new Set(r.learned)];
   if (!r.learned.includes("punch")) r.learned.unshift("punch");
   r.equippedAttacks ||= ["punch", null, null, null];
+  r.unlockedCompanions = Array.isArray(r.unlockedCompanions)
+    ? [...new Set(r.unlockedCompanions.filter(id => COMPANIONS.some(c => c.id === id)))]
+    : [];
+  r.selectedCompanions = Array.isArray(r.selectedCompanions)
+    ? [...new Set(r.selectedCompanions.filter(id => r.unlockedCompanions.includes(id)))].slice(0, 2)
+    : [];
+  if (!r.allyAutoModes || typeof r.allyAutoModes !== "object") r.allyAutoModes = {};
+  if (typeof r.allyAutoModes.player !== "boolean") r.allyAutoModes.player = false;
   r.shopStock ||= ["iron-sword", "leather-hood", "health-potion", "old-gem"];
 
   r.masteryLevels ||= {};
@@ -3988,38 +5514,260 @@ export function classJobMarkup() {
 FILE: src/ui-combat.js
 ================================================
 import {
-  STATS, STAT_LABELS, WEAPONS, ELEMENTS, ZONES, ATTACKS, RES_KEYS, MASTERY_DOMAINS, STATUS
+  STATS, STAT_LABELS, WEAPONS, ELEMENTS, ZONES, ATTACKS, COMPANIONS, COOP_ENCOUNTERS,
+  RES_KEYS, MASTERY_DOMAINS, STATUS
 } from "./game-data.js";
-import { esc, fmtNumber, statName } from "./game-helpers.js";
+import { esc, fmtNumber, statName, itemName } from "./game-helpers.js";
 import { save, combat, equippedBonuses } from "./state.js";
 import { totals, masteryText } from "./formulas.js";
 import { attackAvailability, classProgressionHistory, hasEquippedWeapon, attackMasteryStats, effectiveAttackPower } from "./progression.js";
+import { coopState, isCoopConnected } from "./coop.js";
 import { zoneCard, effectiveAttackCost, attackTagsMarkup, formatAttackDetails } from "./ui-shared.js";
+
+function companionSelectorMarkup() {
+  const r = save.run;
+  const unlocked = r.unlockedCompanions || [];
+  const hiredCompanions = COMPANIONS.filter(c => unlocked.includes(c.id));
+  const selected = (r.selectedCompanions || []).filter(id => unlocked.includes(id));
+  const totalUpkeep = selected.reduce((sum, id) => {
+    const comp = COMPANIONS.find(c => c.id === id);
+    return sum + (comp?.combatCost || 0);
+  }, 0);
+
+  if (!hiredCompanions.length) {
+    return `<div class="panel">
+      <h2>Mercenaires engagÃ©s (0/2)</h2>
+      <p class="muted">Aucun mercenaire engagÃ© pour cette vie. Rendez-vous dans l'onglet <b>Commerce</b> pour signer un contrat de mercenaire.</p>
+    </div>`;
+  }
+
+  return `<div class="panel">
+    <h2>Mercenaires engagÃ©s (${selected.length}/2)</h2>
+    <p class="muted">SÃ©lectionnez jusqu'Ã  2 mercenaires engagÃ©s pour combattre Ã  vos cÃ´tÃ©s. Solde par combat : <b>${fmtNumber(totalUpkeep)} po</b> (Or en poche : <b>${fmtNumber(r.gold || 0)} po</b>).</p>
+    <div class="zone-grid">${hiredCompanions.map(c => {
+      const isSelected = selected.includes(c.id);
+      const isAuto = typeof r.allyAutoModes?.[c.id] === "boolean" ? r.allyAutoModes[c.id] : c.auto;
+      return `<article class="zone-card${isSelected ? " selected-card" : ""}">
+        <header><strong>${esc(c.name)}</strong><span class="tag">${esc(c.role)} Â· Vit. ${c.speed}</span></header>
+        <p>${esc(c.description)}<br><small class="muted">PV ${c.maxHp} Â· Mana ${c.maxMana} Â· DÃ©f. ${c.defense} Â· Solde : <b>${fmtNumber(c.combatCost)} po/combat</b></small></p>
+        <div class="inline-actions">
+          <button class="mini-button" data-toggle-companion="${c.id}" ${!isSelected && selected.length >= 2 ? "disabled" : ""}>${isSelected ? "Retirer" : "Embarquer"}</button>
+          <button class="secondary-button mini-button" data-toggle-ally-auto="${c.id}">Auto : ${isAuto ? "ON" : "OFF"}</button>
+        </div>
+      </article>`;
+    }).join("")}</div>
+  </div>`;
+}
+
+function coopPanelMarkup() {
+  const cs = coopState;
+  const connected = isCoopConnected();
+  const statusLabels = {
+    idle: "Hors ligne",
+    creating: "CrÃ©ation du salon...",
+    "waiting-answer": "En attente du code rÃ©ponse de Joueur 2",
+    joining: "Connexion au salon...",
+    "waiting-connect": "Code rÃ©ponse prÃªt â€” envoyez-le Ã  l'HÃ´te",
+    connected: `ConnectÃ© avec ${cs.remoteSnapshot?.name || "Joueur 2"}`,
+    error: cs.error || "Erreur de connexion"
+  };
+
+  let controls = "";
+  if (cs.role === null || cs.status === "error") {
+    controls = `<div class="coop-columns">
+      <div>
+        <h4>HÃ©berger (Joueur 1)</h4>
+        <button class="primary-button" data-coop-create>CrÃ©er un salon</button>
+      </div>
+      <div>
+        <h4>Rejoindre (Joueur 2)</h4>
+        <div class="inline-actions">
+          <input id="coop-offer-input" type="text" placeholder="Coller le code d'offre ici">
+          <button class="secondary-button" data-coop-join>Rejoindre</button>
+        </div>
+      </div>
+    </div>`;
+  } else if (cs.role === "host" && !connected) {
+    controls = `<div class="coop-flow">
+      <label>1. Code d'offre Ã  envoyer Ã  Joueur 2
+        <div class="inline-actions">
+          <input id="coop-local-code" type="text" readonly value="${esc(cs.localCode)}">
+          <button class="mini-button" data-coop-copy>Copier</button>
+        </div>
+      </label>
+      <label>2. Coller le code rÃ©ponse de Joueur 2
+        <div class="inline-actions">
+          <input id="coop-answer-input" type="text" placeholder="Coller le code rÃ©ponse">
+          <button class="primary-button" data-coop-accept>Connecter</button>
+          <button class="danger-button" data-coop-disconnect>Annuler</button>
+        </div>
+      </label>
+    </div>`;
+  } else if (cs.role === "guest" && !connected) {
+    controls = `<div class="coop-flow">
+      <label>Envoyez ce code rÃ©ponse Ã  l'HÃ´te
+        <div class="inline-actions">
+          <input id="coop-local-code" type="text" readonly value="${esc(cs.localCode)}">
+          <button class="mini-button" data-coop-copy>Copier</button>
+          <button class="danger-button" data-coop-disconnect>Annuler</button>
+        </div>
+      </label>
+    </div>`;
+  } else if (connected) {
+    const partner = cs.remoteSnapshot;
+    const encountersMarkup = cs.role === "host"
+      ? `<div class="zone-grid">${COOP_ENCOUNTERS.map(enc => {
+        const rewards = enc.reward.map(id => itemName(id) || id).join(", ");
+        return `<article class="zone-card">
+          <header><strong>${esc(enc.name)}</strong><span class="tag">2v2 Â· Diff. ${enc.difficulty}</span></header>
+          <p>${esc(enc.description)}<br><small class="muted">RÃ©compenses : ${esc(rewards)}</small></p>
+          <button class="primary-button" data-coop-combat="${enc.id}">Combattre 2v2</button>
+        </article>`;
+      }).join("")}</div>`
+      : `<p class="notice">ConnectÃ© en tant qu'InvitÃ© avec <b>${esc(partner.name)}</b>. En attente du lancement du combat par l'HÃ´te.</p>`;
+    controls = `<div class="coop-connected">
+      <div class="inline-actions">
+        <span class="tag">Partenaire : ${esc(partner.name)} (PV ${fmtNumber(partner.hp)}/${fmtNumber(partner.maxHp)} Â· Mana ${fmtNumber(partner.mana)}/${fmtNumber(partner.maxMana)})</span>
+        <button class="danger-button" data-coop-disconnect>DÃ©connecter</button>
+      </div>
+      ${encountersMarkup}
+    </div>`;
+  }
+
+  return `<details class="panel coop-panel" ${cs.role ? "open" : ""}>
+    <summary><strong>Coop 2v2 (Sans serveur)</strong> Â· <span class="muted">${esc(statusLabels[cs.status] || cs.status)}</span></summary>
+    <div class="coop-body">${controls}</div>
+  </details>`;
+}
 
 export function combatMarkup() {
   if (combat) return combatMarkupActive();
-  return `<div class="panel"><h2>Combat et Exploration</h2><p class="muted">Choisissez une zone pour lancer immÃ©diatement un combat ou partir en exploration.</p><div class="inline-actions"><label>Mode de combat<select id="combat-mode"><option value="manual">Manuel</option><option value="auto" ${localStorage.getItem("retry-combat-mode") === "auto" ? "selected" : ""}>Automatique</option></select></label></div><div class="zone-grid">${ZONES.map(zone => zoneCard(zone)).join("")}</div></div>`;
+  return `${coopPanelMarkup()}${companionSelectorMarkup()}<div class="panel"><h2>Combat et Exploration</h2><p class="muted">Choisissez une zone pour lancer immÃ©diatement un combat ou partir en exploration.</p><div class="zone-grid">${ZONES.map(zone => zoneCard(zone)).join("")}</div></div>`;
+}
+
+function formatStatuses(list) {
+  return (list || [])
+    .map(s => typeof s === "string" ? (STATUS[s] || s) : `${STATUS[s.id] || s.id} (${s.duration} t.)`)
+    .join(", ");
+}
+
+function allyCardMarkup(ally, idx, c) {
+  const isActing = c.actingId === ally.uid;
+  const isTargeted = c.lastTargetId === ally.uid;
+  const isDown = ally.hp <= 0;
+  const isActiveTurn = c.waitingForAllyIndex === idx && !c.isStepping;
+  const statusStr = formatStatuses(ally.statuses);
+  const statusClass = ally.isPlayer ? "player-statuses muted" : "ally-statuses muted";
+  const canToggleAuto = !(c.isCoop && ((coopState.role === "host" && ally.isGuest) || (coopState.role === "guest" && !ally.isGuest)));
+
+  return `<article class="combat-unit-card${isActing ? " unit-acting" : ""}${isTargeted ? " unit-targeted" : ""}${isActiveTurn ? " unit-active-turn" : ""}${isDown ? " unit-down" : ""}" data-unit-uid="${ally.uid}">
+    <header>
+      <strong>${esc(ally.name)}</strong>
+      <button class="mini-button" data-toggle-ally-auto="${esc(ally.id)}" ${canToggleAuto ? "" : "disabled"}>Auto : ${ally.auto ? "ON" : "OFF"}</button>
+    </header>
+    <p class="hp">PV ${fmtNumber(Math.max(0, Math.ceil(ally.hp)))} / ${fmtNumber(ally.maxHp)}</p>
+    <div class="bar"><i style="width:${Math.max(0, Math.min(100, ally.hp / ally.maxHp * 100))}%"></i></div>
+    <p class="mana">Mana ${fmtNumber(Math.max(0, Math.ceil(ally.mana)))} / ${fmtNumber(Math.ceil(ally.maxMana))}</p>
+    <p class="muted">Vitesse ${fmtNumber(ally.speed)}${ally.isPlayer ? ` Â· Or : <b>${fmtNumber(save.run.gold || 0)} po</b>` : ""}</p>
+    <p class="${statusClass}">Statuts : ${statusStr ? esc(statusStr) : "Aucun"}</p>
+  </article>`;
+}
+
+function enemyCardMarkup(e, idx, c) {
+  const isActing = c.actingId === e.uid;
+  const isTargeted = c.lastTargetId === e.uid;
+  const isSelected = c.selectedTarget === idx && e.hp > 0;
+  const isDown = e.hp <= 0;
+  const statusStr = formatStatuses(e.statuses);
+  const statusClass = idx === 0 ? "enemy-statuses muted" : "enemy-statuses-extra muted";
+  const resText = Object.entries(e.res || {})
+    .map(([k, v]) => `${statName(RES_KEYS[k])} ${fmtNumber(v)}%`)
+    .join(" Â· ");
+
+  return `<article class="combat-unit-card${isActing ? " unit-acting" : ""}${isTargeted ? " unit-targeted" : ""}${isSelected ? " is-selected" : ""}${isDown ? " unit-down" : ""}" data-enemy-index="${idx}" data-unit-uid="${e.uid}">
+    <header>
+      <strong>${esc(e.name)}</strong>
+      <button class="mini-button" data-select-target="${idx}" ${isDown ? "disabled" : ""}>${isSelected ? "Cible active" : "Cibler"}</button>
+    </header>
+    <p class="hp">PV ${fmtNumber(Math.max(0, Math.ceil(e.hp)))} / ${fmtNumber(e.maxHp)}</p>
+    <div class="bar"><i style="width:${Math.max(0, Math.min(100, e.hp / e.maxHp * 100))}%"></i></div>
+    <p class="muted">Vitesse ${fmtNumber(e.speed)} Â· DÃ©fense ${fmtNumber(e.defense)}</p>
+    <p class="muted"><small>RÃ©sistances : ${esc(resText)}</small></p>
+    <p class="${statusClass}">Statuts : ${statusStr ? esc(statusStr) : "Aucun"}</p>
+  </article>`;
+}
+
+function companionAttackCard(a, ally) {
+  if (!a) return "";
+  const cost = a.mana || 0;
+  const hasMana = ally.mana >= cost;
+  return `<article class="attack-card${hasMana ? "" : " locked"}" data-attack-card="${a.id}">
+    <strong>${esc(a.name)}</strong>
+    <small>${a.damage || a.type} Â· puissance ${a.power || 0} Â· PrÃ©cision : ${a.accuracy || 92}% Â· ${cost} mana</small>
+    ${attackTagsMarkup(a)}
+    <p>${esc(a.desc)}</p>
+    ${hasMana ? "" : `<small class="danger">Mana insuffisant (${cost} requis)</small>`}
+    <button class="mini-button" data-attack="${a.id}" ${hasMana ? "" : "disabled"}>Utiliser</button>
+  </article>`;
 }
 
 export function combatMarkupActive() {
   const c = combat;
-  const e = c.enemy;
   const r = save.run;
-  const equipped = r.equippedAttacks.filter(Boolean);
-  const combatAttacks = equipped.length ? equipped : ["punch"];
-  const enemyStatuses = (e.statuses || [])
-    .map(s => typeof s === "string" ? (STATUS[s] || s) : `${STATUS[s.id] || s.id} (${s.duration} t.)`)
-    .join(", ");
-  const playerStatuses = (r.statuses || [])
-    .map(s => typeof s === "string" ? (STATUS[s] || s) : `${STATUS[s.id] || s.id} (${s.duration} t.)`)
-    .join(", ");
-  const history = classProgressionHistory(r);
-  const lockedAttacks = ATTACKS.filter(a => !r.learned.includes(a.id) && a.classId && !history.includes(a.classId));
-  const lockedSection = lockedAttacks.length
-    ? `<details class="locked-attacks-panel"><summary class="muted">Attaques verrouillÃ©es par classe (${lockedAttacks.length})</summary><div class="attack-grid">${lockedAttacks.map(a => lockedAttackCard(a)).join("")}</div></details>`
-    : "";
+  const allies = c.allies || [];
+  const enemies = c.enemies || [];
 
-  return `<div class="panel"><div class="combat-head"><div><h2>${e.name}</h2><p class="hp">PV ${fmtNumber(Math.max(0, e.hp))} / ${fmtNumber(e.maxHp)}</p><div class="bar"><i style="width:${Math.max(0, e.hp / e.maxHp * 100)}%"></i></div><p>RÃ©sistances : ${Object.entries(e.res).map(([k, v]) => `${statName(RES_KEYS[k])} ${fmtNumber(v)}%`).join(" Â· ")}</p><p class="enemy-statuses muted">Statuts : ${enemyStatuses ? esc(enemyStatuses) : "Aucun"}</p></div><div><h3>${esc(r.name)}</h3><p class="hp">PV ${fmtNumber(Math.ceil(r.hp))} / ${fmtNumber(r.maxHp)}</p><p class="mana">Mana ${fmtNumber(Math.ceil(r.mana))} / ${fmtNumber(Math.ceil(totals().maxMana))}</p><p class="muted">Or : <b>${fmtNumber(r.gold || 0)} po</b></p><p>Mode : <b>${c.mode === "auto" ? "Automatique" : "Manuel"}</b> Â· Tour ${fmtNumber(c.turn)}</p><p class="player-statuses muted">Statuts : ${playerStatuses ? esc(playerStatuses) : "Aucun"}</p></div></div>${c.mode === "manual" ? `<h3>Choisir une attaque</h3><div class="attack-grid">${combatAttacks.map(id => attackCard(ATTACKS.find(a => a.id === id))).join("")}</div>${lockedSection}` : `<div class="notice">L'automatisation choisit une attaque adaptÃ©e Ã  vos PV, votre mana et les rÃ©sistances ennemies.<br><button class="primary-button" data-auto-turn>RÃ©soudre le tour automatique</button></div>`}<div class="battle-log">${c.log.map(x => `<p>${esc(x)}</p>`).join("")}</div></div>`;
+  const queuePreview = (c.turnQueue || [])
+    .slice(c.queueIndex || 0, (c.queueIndex || 0) + 5)
+    .map(entry => {
+      const u = entry.side === "ally" ? allies[entry.index] : enemies[entry.index];
+      return u && u.hp > 0 ? `${u.name} (${Math.round(entry.speed)})` : null;
+    })
+    .filter(Boolean)
+    .join(" â†’ ");
+
+  const activeIdx = c.waitingForAllyIndex;
+  const activeAlly = Number.isInteger(activeIdx) ? allies[activeIdx] : null;
+  let actionsSection = "";
+
+  if (c.isStepping || !activeAlly) {
+    actionsSection = `<div class="notice">RÃ©solution des tours par ordre de vitesse en coursâ€¦</div>`;
+  } else if (c.isCoop && ((coopState.role === "host" && activeIdx !== 0) || (coopState.role === "guest" && activeIdx !== 1))) {
+    actionsSection = `<div class="notice">En attente de l'action de <b>${esc(activeAlly.name)}</b>â€¦</div>`;
+  } else if (activeAlly.auto) {
+    actionsSection = `<div class="notice">L'automatisation contrÃ´le <b>${esc(activeAlly.name)}</b>.<br><button class="primary-button" data-auto-turn>RÃ©soudre le tour automatique</button></div>`;
+  } else if (activeAlly.isPlayer || (c.isCoop && coopState.role === "guest" && activeAlly.isGuest)) {
+    const equipped = (r.equippedAttacks || []).filter(Boolean);
+    const combatAttacks = equipped.length ? equipped : ["punch"];
+    const history = classProgressionHistory(r);
+    const lockedAttacks = ATTACKS.filter(a => !r.learned.includes(a.id) && a.classId && !history.includes(a.classId));
+    const lockedSection = lockedAttacks.length
+      ? `<details class="locked-attacks-panel"><summary class="muted">Attaques verrouillÃ©es par classe (${lockedAttacks.length})</summary><div class="attack-grid">${lockedAttacks.map(a => lockedAttackCard(a)).join("")}</div></details>`
+      : "";
+    actionsSection = `<h3>Tour de ${esc(activeAlly.name)} â€” Choisir une attaque</h3><div class="attack-grid">${combatAttacks.map(id => attackCard(ATTACKS.find(a => a.id === id))).join("")}</div>${lockedSection}`;
+  } else {
+    const compAttacks = (activeAlly.attacks || []).filter(Boolean);
+    actionsSection = `<h3>Tour de ${esc(activeAlly.name)} â€” Choisir une attaque</h3><div class="attack-grid">${compAttacks.map(id => companionAttackCard(ATTACKS.find(a => a.id === id), activeAlly)).join("")}</div>`;
+  }
+
+  return `<div class="panel">
+    <div class="combat-status-bar">
+      <span><strong>${esc(c.zone?.name || "Combat")}</strong> Â· Tour ${fmtNumber(c.turn)}${c.isCoop ? " Â· Coop 2v2" : ""}</span>
+      ${queuePreview ? `<span class="muted">Ordre : ${esc(queuePreview)}</span>` : ""}
+    </div>
+    <div class="combat-head">
+      <div class="combat-side">
+        <h3>Ennemis</h3>
+        <div class="combat-units">${enemies.map((e, idx) => enemyCardMarkup(e, idx, c)).join("")}</div>
+      </div>
+      <div class="combat-side">
+        <h3>AlliÃ©s</h3>
+        <div class="combat-units">${allies.map((a, idx) => allyCardMarkup(a, idx, c)).join("")}</div>
+      </div>
+    </div>
+    ${actionsSection}
+    <div class="battle-log">${c.log.map(x => `<p>${esc(x)}</p>`).join("")}</div>
+  </div>`;
 }
 
 export function attackCard(a) {
@@ -4074,15 +5822,27 @@ export function statsMarkup() {
 ================================================
 FILE: src/ui-inventory.js
 ================================================
-import { CLASSES, SLOTS } from "./game-data.js";
-import { fmtBonuses, fmtNumber, item, itemName, itemBonuses, statName } from "./game-helpers.js";
+import { CLASSES, SLOTS, COMPANIONS } from "./game-data.js";
+import { esc, fmtBonuses, fmtNumber, item, itemName, itemBonuses, statName } from "./game-helpers.js";
 import { save, qty } from "./state.js";
 import { totals } from "./formulas.js";
 import { canUseClassItem } from "./activities.js";
 
 export function marketMarkup() {
   const r = save.run;
-  return `<div class="panel"><h2>Commerce</h2><p class="muted">Or en poche : <b>${fmtNumber(r.gold || 0)} po</b> Â· Stock actuel Â· renouvellement Ã  ${r.age % 5 === 0 ? "prÃ©sent" : `${5 - r.age % 5} an(s)`}. Les quantitÃ©s sont cumulables.</p><div class="item-grid">${r.shopStock.map(id => marketCard(item(id))).join("")}</div></div>`;
+  const unlocked = r.unlockedCompanions || [];
+  const contracts = COMPANIONS.map(c => {
+    const hired = unlocked.includes(c.id);
+    const cantAfford = (r.gold || 0) < c.unlockCost;
+    return `<article class="item-card">
+      <header><strong>${esc(c.name)}</strong><span class="price">${fmtNumber(c.unlockCost)} or</span></header>
+      <small class="muted">${esc(c.role)} Â· PV ${c.maxHp} Â· Mana ${c.maxMana} Â· Vit. ${c.speed} Â· DÃ©f. ${c.defense}</small>
+      <p class="muted">${esc(c.description)}</p>
+      <small class="muted">CoÃ»t par combat : <b>${fmtNumber(c.combatCost)} po</b></small>
+      <button class="mini-button" data-buy-companion="${c.id}" ${hired || cantAfford ? "disabled" : ""}>${hired ? "EngagÃ© pour la vie" : `Recruter (${c.unlockCost} or)`}</button>
+    </article>`;
+  }).join("");
+  return `<div class="panel"><h2>Commerce</h2><p class="muted">Or en poche : <b>${fmtNumber(r.gold || 0)} po</b> Â· Stock actuel Â· renouvellement Ã  ${r.age % 5 === 0 ? "prÃ©sent" : `${5 - r.age % 5} an(s)`}. Les quantitÃ©s sont cumulables.</p><div class="item-grid">${r.shopStock.map(id => marketCard(item(id))).join("")}</div></div><div class="panel"><h2>Contrats de mercenaires</h2><p class="muted">Engagez un mercenaire pour toute la vie en cours. Il prÃ©lÃ¨ve ensuite un salaire en or Ã  chaque combat.</p><div class="item-grid">${contracts}</div></div>`;
 }
 
 export function marketCard(i) {
@@ -5534,6 +7294,261 @@ export function registerCombatStatusesTests() {
       const saved = await getSave(page);
       expect(saved.run.classXP).toBe(0.75);
     });
+
+    test("creature resistances and vulnerabilities apply to slash, pierce, blunt, and elemental damage", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.stats.strength = 10;
+        save.run.stats.magic = 10;
+        save.run.mana = 100;
+        save.run.learned = ["punch", "slash", "pierce", "fire", "ice", "wind", "earth", "mana-sphere"];
+        save.run.equippedAttacks = ["punch", "slash", "pierce", "fire"];
+      });
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator('[data-combat-zone="forest"]').click();
+
+      const res = await page.evaluate(async () => {
+        Math.random = () => 0.5;
+        const data = await import("/src/game-data.js");
+        const state = await import("/src/state.js");
+        const combatMod = await import("/src/combat.js");
+
+        // Verify all 8 resistance keys exist and vary across creatures
+        const resKeys = ["slash", "pierce", "blunt", "fire", "ice", "wind", "earth", "magic"];
+        const allHaveKeys = Object.values(data.CREATURES).every(c => resKeys.every(k => typeof c.res[k] === "number"));
+
+        // Fight cursed-skeleton: resistant to pierce (65) & ice (55), vulnerable to blunt (-40) & fire (-30)
+        const skel = combatMod.instantiateCreature("cursed-skeleton", 0);
+        skel.hp = 500;
+        skel.maxHp = 500;
+        state.combat.enemies = [skel];
+        state.combat.stepDelayMs = 0;
+        combatMod.buildTurnQueue(state.combat);
+
+        const hpBeforePierce = skel.hp;
+        combatMod.resolveRound({ id: "t-pierce", name: "Estoc", type: "physical", damage: "pierce", power: 20, accuracy: 100, mana: 0 });
+        const pierceDmg = hpBeforePierce - skel.hp;
+
+        const hpBeforeBlunt = skel.hp;
+        combatMod.resolveRound({ id: "t-blunt", name: "Marteau", type: "physical", damage: "blunt", power: 20, accuracy: 100, mana: 0 });
+        const bluntDmg = hpBeforeBlunt - skel.hp;
+
+        const hpBeforeIce = skel.hp;
+        combatMod.resolveRound({ id: "t-ice", name: "Glace", type: "magic", damage: "ice", power: 20, accuracy: 100, mana: 0 });
+        const iceDmg = hpBeforeIce - skel.hp;
+
+        const hpBeforeFire = skel.hp;
+        combatMod.resolveRound({ id: "t-fire", name: "Feu", type: "magic", damage: "fire", power: 20, accuracy: 100, mana: 0 });
+        const fireDmg = hpBeforeFire - skel.hp;
+
+        // Check iron-golem slash resistance vs magic vulnerability
+        const golem = combatMod.instantiateCreature("iron-golem", 0);
+        golem.hp = 500;
+        golem.maxHp = 500;
+        state.combat.enemies = [golem];
+        combatMod.buildTurnQueue(state.combat);
+
+        const hpBeforeSlash = golem.hp;
+        combatMod.resolveRound({ id: "t-slash", name: "Entaille", type: "physical", damage: "slash", power: 20, accuracy: 100, mana: 0 });
+        const slashDmg = hpBeforeSlash - golem.hp;
+
+        const hpBeforeMagic = golem.hp;
+        combatMod.resolveRound({ id: "t-magic", name: "Arcane", type: "magic", damage: "magic", power: 20, accuracy: 100, mana: 0 });
+        const magicDmg = hpBeforeMagic - golem.hp;
+
+        return { allHaveKeys, pierceDmg, bluntDmg, iceDmg, fireDmg, slashDmg, magicDmg };
+      });
+
+      expect(res.allHaveKeys).toBe(true);
+      expect(res.bluntDmg).toBeGreaterThan(res.pierceDmg);
+      expect(res.fireDmg).toBeGreaterThan(res.iceDmg);
+      expect(res.magicDmg).toBeGreaterThan(res.slashDmg);
+    });
+
+    test("speed-based turn order executes faster enemies sequentially before manual player and supports free multi-target selection", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.stats.agility = 5;
+        save.run.stats.knowledge = 6;
+        save.run.hp = 200;
+        save.run.maxHp = 200;
+        save.run.mana = 50;
+      });
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+
+      // Recruit 2 companions and verify max 2 cap
+      await page.locator('[data-toggle-companion="lyra"]').click();
+      await page.locator('[data-toggle-companion="kael"]').click();
+      await expect(page.locator('[data-toggle-companion="sylva"]')).toBeDisabled();
+
+      // Canyon has cliff-harpy (speed 19) & breeze-spirit (speed 18) which outspeed player (agility 5) & companions
+      await page.evaluate(() => {
+        Math.random = () => 0.1;
+      });
+      await page.locator('[data-combat-zone="canyon"]').click();
+
+      // Right after start, faster enemies are stepping sequentially before player
+      const initialStepState = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        return {
+          isStepping: state.combat.isStepping,
+          enemyCount: state.combat.enemies.length,
+          allyCount: state.combat.allies.length,
+          firstInQueueSide: state.combat.turnQueue[0]?.side
+        };
+      });
+      expect(initialStepState.enemyCount).toBe(2);
+      expect(initialStepState.allyCount).toBe(3);
+      expect(initialStepState.firstInQueueSide).toBe("enemy");
+      expect(initialStepState.isStepping).toBe(true);
+
+      // Wait for sequential AI steps to finish and pause on manual player
+      await expect(page.locator('[data-attack="punch"]')).toBeVisible({ timeout: 5000 });
+      await expect(page.locator(".battle-log")).toContainText("inflige");
+
+      // Freely target enemy index 1 and attack it
+      await page.locator('[data-select-target="1"]').click();
+      const targetBefore = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        state.combat.stepDelayMs = 0;
+        return {
+          selectedTarget: state.combat.selectedTarget,
+          e0Hp: state.combat.enemies[0].hp,
+          e1Hp: state.combat.enemies[1].hp
+        };
+      });
+      expect(targetBefore.selectedTarget).toBe(1);
+
+      await page.locator('[data-attack="punch"]').click();
+      const afterHit = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        return {
+          e1Hp: state.combat.enemies[1].hp,
+          lastLogHasTarget2: state.combat.log.some(l => l.includes(state.combat.enemies[1].name) && l.includes("subit"))
+        };
+      });
+      expect(afterHit.e1Hp).toBeLessThan(targetBefore.e1Hp);
+      expect(afterHit.lastLogHasTarget2).toBe(true);
+    });
+
+    test("individual ally auto mode toggles per ally and pauses only on manual allies", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.hp = 150;
+        save.run.maxHp = 150;
+        save.run.mana = 50;
+      });
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator('[data-toggle-companion="sylva"]').click();
+
+      // Toggle Sylva (speed 16, faster than player) to manual BEFORE combat
+      await page.locator('[data-toggle-ally-auto="sylva"]').click();
+      let saved = await getSave(page);
+      expect(saved.run.allyAutoModes.sylva).toBe(false);
+      expect(saved.run.allyAutoModes.player).toBe(false);
+
+      await page.locator('[data-combat-zone="forest"]').click();
+      // Sylva is faster than player and forest wolf, and is manual -> combat pauses on Sylva!
+      await expect(page.locator("#tab-content")).toContainText("Tour de Sylva");
+      await expect(page.locator('[data-attack="pierce"]')).toBeVisible();
+
+      // Toggle Sylva back to Auto ON during combat -> resolves Sylva's turn automatically and hands control to player
+      await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        state.combat.stepDelayMs = 0;
+      });
+      await page.locator('[data-toggle-ally-auto="sylva"]').click();
+      await expect(page.locator("#tab-content")).toContainText("Tour de");
+      await expect(page.locator('[data-attack="punch"]')).toBeVisible();
+      saved = await getSave(page);
+      expect(saved.run.allyAutoModes.sylva).toBe(true);
+      expect(saved.run.allyAutoModes.player).toBe(false);
+    });
+
+    test("serverless 2v2 coop synchronizes offer/answer, combat state, guest actions, and rewards between Host and Guest", async ({ browser }) => {
+      const ctx = await browser.newContext();
+      const hostPage = await ctx.newPage();
+      const guestPage = await ctx.newPage();
+
+      await hostPage.goto("/");
+      await guestPage.goto("/");
+      await startNewRun(hostPage);
+      await startNewRun(guestPage);
+
+      await patchSave(hostPage, save => {
+        save.run.name = "HoteAri";
+        save.run.hp = 250;
+        save.run.maxHp = 250;
+        save.run.stats.strength = 12;
+        save.run.stats.agility = 25;
+      });
+      await patchSave(guestPage, save => {
+        save.run.name = "InviteMia";
+        save.run.hp = 220;
+        save.run.maxHp = 220;
+        save.run.mana = 100;
+        save.run.stats.magic = 12;
+        save.run.stats.agility = 20;
+        save.run.learned = ["punch", "fire"];
+        save.run.equippedAttacks = ["punch", "fire", null, null];
+      });
+
+      await hostPage.getByRole("button", { name: "Combat", exact: true }).click();
+      await guestPage.getByRole("button", { name: "Combat", exact: true }).click();
+
+      // Open Coop panels
+      await hostPage.locator(".coop-panel summary").click();
+      await guestPage.locator(".coop-panel summary").click();
+
+      // Host creates offer
+      await hostPage.locator("[data-coop-create]").click();
+      await expect(hostPage.locator("#coop-local-code")).toHaveValue(/.+/, { timeout: 5000 });
+      const offerCode = await hostPage.locator("#coop-local-code").inputValue();
+
+      // Guest joins with offer and generates answer
+      await guestPage.locator("#coop-offer-input").fill(offerCode);
+      await guestPage.locator("[data-coop-join]").click();
+      await expect(guestPage.locator("#coop-local-code")).toHaveValue(/.+/, { timeout: 5000 });
+      const answerCode = await guestPage.locator("#coop-local-code").inputValue();
+
+      // Host accepts answer -> both pages connect via WebRTC DataChannel
+      await hostPage.locator("#coop-answer-input").fill(answerCode);
+      await hostPage.locator("[data-coop-accept]").click();
+
+      await expect(hostPage.locator(".coop-panel")).toContainText("InviteMia", { timeout: 7000 });
+      await expect(guestPage.locator(".coop-panel")).toContainText("HoteAri", { timeout: 7000 });
+
+      // Host launches a 2v2 encounter
+      await hostPage.locator('[data-coop-combat="frost-flame-lords"]').click();
+      await expect(hostPage.locator("#tab-content")).toContainText("Coop 2v2");
+      await expect(guestPage.locator("#tab-content")).toContainText("Coop 2v2", { timeout: 5000 });
+
+      // Speed up stepping on Host and lower enemy HP so both players finish combat cleanly
+      await hostPage.evaluate(async () => {
+        const state = await import("/src/state.js");
+        state.combat.stepDelayMs = 0;
+        state.combat.enemies[0].hp = 5;
+        state.combat.enemies[1].hp = 5;
+      });
+
+      // Host's manual turn (Host agility 25 > Guest agility 20 > bosses speed 15)
+      await expect(hostPage.locator('[data-attack="punch"]')).toBeVisible({ timeout: 5000 });
+      await hostPage.locator('[data-attack="punch"]').click();
+
+      // After Host kills enemy 0, Guest (allies[1]) receives STATE and gets manual turn
+      await expect(guestPage.locator('[data-attack="fire"]')).toBeVisible({ timeout: 5000 });
+      await guestPage.locator('[data-attack="fire"]').click();
+
+      // Both Host and Guest finish combat and return to Combat tab with rewards logged
+      await expect(hostPage.locator("[data-combat-zone]").first()).toBeVisible({ timeout: 5000 });
+      await expect(guestPage.locator("[data-combat-zone]").first()).toBeVisible({ timeout: 5000 });
+
+      const guestSave = await getSave(guestPage);
+      expect(guestSave.run.itemsFound).toBeGreaterThanOrEqual(1);
+      expect(guestSave.run.log.some(l => l.includes("Coop 2v2 remportÃ©e"))).toBe(true);
+
+      await ctx.close();
+    });
   });
 }
 
@@ -5663,6 +7678,28 @@ export function registerLifecycleUiTests() {
     });
   });
 }
+test("spawns a new character with current mana equal to effective maxMana", async ({ page }) => {
+      await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        state.save.legacy.unlockedClasses = ["none", "mage"];
+        state.save.legacy.heritageDomains.manaExpansion.lastLevel = 2; // +20 maxMana permanent
+        state.persist();
+      });
+      await page.reload();
+
+      await startNewRun(page, { classId: "mage" });
+
+      const spawnState = await page.evaluate(async () => {
+        const formulas = await import("/src/formulas.js");
+        const state = await import("/src/state.js");
+        return {
+          mana: state.save.run.mana,
+          maxMana: formulas.totals().maxMana
+        };
+      });
+
+      expect(spawnState.mana).toBe(spawnState.maxMana);
+    });
 
 
 ================================================
@@ -5787,7 +7824,7 @@ export function registerAllUnlocksTests() {
       await startNewRun(page);
       await patchSave(page, save => {
         save.run.stats.strength = 500;
-        save.run.stats.luck = 1;
+        save.run.stats.luck = 3;
         save.legacy.heritageDomains.warrior.lastLevel = 20;
       });
       await disableRandomEvents(page);
@@ -5803,25 +7840,12 @@ export function registerAllUnlocksTests() {
       saved = await getSave(page);
       expect(saved.run.explorations).toBe(20);
       expect(saved.legacy.unlockedJobs).toContain("gambler");
-      expect(saved.legacy.unlockedClasses).not.toContain("luckyman");
-
-      await page.getByRole("button", { name: "Classes / mÃ©tiers" }).click();
-      await expect(page.locator('[data-select-job="gambler"]')).toBeVisible();
-      await expect(page.locator('[data-select-class="luckyman"]')).toHaveCount(0);
-
-      // Passe la Chance Ã  5.9 puis effectue une exploration (+0.15 Chance) pour dÃ©clencher unlockChecks()
-      await patchSave(page, save => {
-        save.run.stats.luck = 5.9;
-      });
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
-      await page.locator("[data-explore-zone]").first().click();
-
-      saved = await getSave(page);
       expect(saved.run.stats.luck).toBeGreaterThanOrEqual(6);
       expect(saved.legacy.unlockedClasses).toContain("luckyman");
 
       await page.getByRole("button", { name: "Classes / mÃ©tiers" }).click();
       await expect(page.locator('[data-select-class="luckyman"]')).toBeVisible();
+      await expect(page.locator('[data-select-job="gambler"]')).toBeVisible();
     });
 
     test("verifies unlock conditions for all base and hidden classes", async ({ page }) => {
