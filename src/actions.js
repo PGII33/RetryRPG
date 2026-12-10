@@ -19,7 +19,7 @@ import { renderGame, renderCreate } from "./ui.js";
 
 export function log(text) {
   save.run.log.unshift(`${save.run.age} ans : ${text}`);
-  save.run.log = save.run.log.slice(0, 60);
+  save.run.log = save.run.log;
 }
 
 export function unlockChecks() {
@@ -673,7 +673,7 @@ export function die(reason) {
     discoveries: r.itemsFound,
     reason
   });
-  save.legacy.characters = save.legacy.characters.slice(0, 20);
+  save.legacy.characters = save.legacy.characters;
   setSaveRun(null);
   setCombat(null);
   persist();
