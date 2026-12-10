@@ -56,7 +56,7 @@ export function inventoryCard(i, count) {
     : "";
   const kindNames = { consumable: "Consommable", material: "Matériau", ingredient: "Ingrédient", valuable: "Objet de valeur", special: "Spécial" };
   const kindLabel = isEquip ? `Équipement (${slotName})` : (kindNames[i.kind] || i.kind);
-  const statsBonus = i.bonus ? `<p class="item-stats"><b>${fmtBonuses(i.bonus)}</b></p>` : "";
+  const statsBonus = i.bonus ? `<p class="item-stats"><b>${fmtBonuses(itemBonuses(i))}</b></p>` : "";
   const desc = i.description ? `<p class="muted">${i.description}</p>` : "";
   const equipDetails = isEquip ? `<small class="muted">Emplacement : ${slotName} · Prérequis : ${req.join(", ") || "aucun"}</small>` : "";
 
