@@ -118,6 +118,7 @@ export function registerActionsEconomyTests() {
 
       page.once("dialog", dialog => dialog.accept());
       await page.getByRole("button", { name: "Terminer sa vie" }).click();
+      await page.locator("#death-screen button").click();
       await startNewRun(page, { name: "Heritier", jobId: "blacksmith" });
 
       await patchSave(page, save => {

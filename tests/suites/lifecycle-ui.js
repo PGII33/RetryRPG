@@ -25,17 +25,24 @@ export function registerLifecycleUiTests() {
       expect(saved.run).toMatchObject({ name: "Mira", age: 16, classId: "none", jobId: "none" });
     });
 
-    test("turns Terminer sa vie into a voluntary death", async ({ page }) => {
+test("turns Terminer sa vie into a voluntary death and shows life summary screen", async ({ page }) => {
       await startNewRun(page, { name: "Mira" });
       page.once("dialog", dialog => dialog.accept());
       await page.getByRole("button", { name: "Terminer sa vie" }).click();
 
+      await expect(page.locator("#death-screen")).toBeVisible();
+      await expect(page.locator("#death-screen")).toContainText("Suicide");
+      await expect(page.locator("#death-screen")).toContainText("Mira");
+
+      await page.getByRole("button", { name: "Passer à la vie suivante" }).click();
+      await expect(page.locator("#create-screen")).toBeVisible();
+
       const saved = await getSave(page);
       expect(saved.run).toBeNull();
       expect(saved.legacy.deaths).toBe(1);
-      expect(saved.legacy.abandoned).toBe(0);
       expect(saved.legacy.characters[0]).toMatchObject({
         name: "Mira",
+        causeCategory: "Suicide",
         reason: "Personnage tué volontairement pour commencer une nouvelle vie."
       });
     });

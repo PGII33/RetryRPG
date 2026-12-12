@@ -2,7 +2,7 @@ import {
   CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, MASTERY_LEVELS
 } from "./game-data.js";
 import { esc, fmtNumber } from "./game-helpers.js";
-import { save, activeTab, combat, equippedBonuses, ensureSaveShape } from "./state.js";
+import { save, activeTab, combat, equippedBonuses, ensureSaveShape, lastDeathSummary, setLastDeathSummary } from "./state.js";
 import { totals, lifeExpectancy, masteryText, fmtPassiveValues, heritageAcquired } from "./formulas.js";
 import { unlockChecks } from "./actions.js";
 
@@ -28,10 +28,12 @@ export const TABS = [
 ];
 
 export function renderCreate() {
+  document.querySelector("#death-screen")?.classList.add("hidden");
   document.querySelector("#create-screen").classList.toggle("hidden", Boolean(save.run));
   document.querySelector("#game-screen").classList.toggle("hidden", !save.run);
   document.querySelector("#new-life")?.classList.toggle("hidden", !save.run);
   if (save.run) return renderGame();
+  if (!save.run && lastDeathSummary) return renderDeath();
 
   ensureSaveShape();
   Object.entries(save.legacy.heritageDomains).forEach(([id, domain]) => {
@@ -73,7 +75,7 @@ export function masteryRows() {
 export function characterHistoryMarkup() {
   const characters = save.legacy.characters || [];
   if (!characters.length) return '<p class="empty">Les personnages terminés apparaîtront ici.</p>';
-  return `<table><thead><tr><th>Personnage</th><th>Statistiques principales</th><th>Classe / métier</th><th>Fin</th></tr></thead><tbody>${characters.map(c => `<tr><td>${esc(c.name)}</td><td>${STATS.map(([id, name]) => `${name} ${fmtNumber(c.stats?.[id] || 0)}`).join("<br>")}</td><td>Classe : ${CLASSES[c.classId].name} (${c.classLevel})<br>Métier : ${JOBS[c.jobId].name} (${c.jobLevel})</td><td>${c.age} ans</td></tr>`).join("")}</tbody></table>`;
+  return `<table><thead><tr><th>Personnage</th><th>Statistiques principales</th><th>Classe / métier</th><th>Fin</th></tr></thead><tbody>${characters.map(c => `<tr><td>${esc(c.name)}</td><td>${STATS.map(([id, name]) => `${name} ${fmtNumber(c.stats?.[id] || 0)}`).join("<br>")}</td><td>Classe : ${CLASSES[c.classId].name} (${c.classLevel})<br>Métier : ${JOBS[c.jobId].name} (${c.jobLevel})</td><td>${c.age} ans${c.causeCategory ? `<br><span class="muted">${esc(c.causeCategory)}</span>` : ""}</td></tr>`).join("")}</tbody></table>`;
 }
 
 export function legacyMarkup() {
@@ -90,6 +92,42 @@ export const TAB_VIEWS = {
   stats: statsMarkup,
   legacy: legacyMarkup
 };
+
+export function deathSummaryMarkup(summary) {
+  if (!summary) return "";
+  const recentLogs = (summary.log || []).slice(0, 8).map(entry => `<li>${esc(entry)}</li>`).join("");
+
+  return `<div class="hero-card death">
+      <p class="eyebrow">Fin d'une génération · ${esc(summary.causeCategory)}</p>
+      <h2>${esc(summary.name)} <span class="muted">· ${fmtNumber(summary.age)} ans</span></h2>
+      <p><b>Cause de la mort (${esc(summary.causeCategory)}) :</b> ${esc(summary.reason)}</p>
+      <div class="summary-list">
+        <div>Classe finale : <b>${CLASSES[summary.classId]?.name || "Sans classe"}</b> (${esc(summary.classLevel)})</div>
+        <div>Métier final : <b>${JOBS[summary.jobId]?.name || "Sans métier"}</b> (${esc(summary.jobLevel)})</div>
+        <div>Bilan : <b>${fmtNumber(summary.actions)}</b> action(s) · <b>${fmtNumber(summary.discoveredZonesCount || 0)}</b> zone(s) découverte(s) · <b>${fmtNumber(summary.discoveries || 0)}</b> objet(s) trouvé(s)</div>
+        <div>Fortune : <b>${fmtNumber(summary.gold || 0)} po</b> en poche · <b>${fmtNumber(summary.goldSpent || 0)} po</b> dépensées ou perdues</div>
+      </div>
+      <div class="stat-grid">
+        ${STATS.map(([id, name]) => `<div class="stat"><span>${name}</span><strong>${fmtNumber(summary.stats?.[id] || 0)}</strong></div>`).join("")}
+      </div>
+      <div class="inline-actions">
+        <button id="continue-next-life" class="primary-button" type="button">Passer à la vie suivante</button>
+      </div>
+    </div>
+    ${recentLogs ? `<div class="panel"><h3>Derniers événements de cette vie</h3><ul>${recentLogs}</ul></div>` : ""}`;
+}
+
+export function renderDeath() {
+  const deathScreen = document.querySelector("#death-screen");
+  if (!lastDeathSummary || !deathScreen) {
+    return renderCreate();
+  }
+  document.querySelector("#create-screen").classList.add("hidden");
+  document.querySelector("#game-screen").classList.add("hidden");
+  document.querySelector("#new-life")?.classList.add("hidden");
+  deathScreen.classList.remove("hidden");
+  deathScreen.innerHTML = deathSummaryMarkup(lastDeathSummary);
+}
 
 export function renderGame() {
   unlockChecks();

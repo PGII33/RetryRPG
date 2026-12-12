@@ -19,7 +19,8 @@ export function newLegacy() {
     characters: [],
     discoveries: [],
     primalHeart: false,
-    itemUpgrades: {}
+    itemUpgrades: {},
+    lastDeathSummary: null
   };
 }
 
@@ -183,6 +184,15 @@ export function setCombat(c) {
   combat = c;
 }
 
+export let lastDeathSummary = save.legacy?.lastDeathSummary || null;
+
+export function setLastDeathSummary(summary) {
+  lastDeathSummary = summary;
+  if (save.legacy) {
+    save.legacy.lastDeathSummary = summary;
+  }
+}
+
 export function persist() {
   saveGame(save);
 }
@@ -251,6 +261,7 @@ export function ensureSaveShape() {
   save.legacy.unlockedJobs ||= ["none"];
   save.legacy.itemUpgrades ||= {};
   normalizeHeritage();
+  save.legacy.lastDeathSummary ??= null;
   if (save.run) normalizeRun(save.run);
 }
 

@@ -1,5 +1,5 @@
 import {
-  persist, setActiveTab, setActiveActionTab, ensureSaveShape, combat
+  persist, setActiveTab, setActiveActionTab, ensureSaveShape, combat, setLastDeathSummary
 } from "./src/state.js";
 import { renderCreate, renderGame } from "./src/ui.js";
 import {
@@ -124,6 +124,12 @@ function handleGameClick(e) {
 function setupEventListeners() {
   document.querySelector("#create-form")?.addEventListener("submit", startLife);
   document.querySelector("#new-life")?.addEventListener("click", abandonLife);
+  document.querySelector("#death-screen")?.addEventListener("click", e => {
+    if (e.target.closest("#continue-next-life")) {
+      setLastDeathSummary(null);
+      renderCreate();
+    }
+  });
 
   const gameScreen = document.querySelector("#game-screen");
   if (!gameScreen) return;

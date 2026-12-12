@@ -94,6 +94,8 @@ Toutes les activités sont regroupées dans l'onglet principal **Actions**, divi
 
 ## Héritage et fin de vie
 
+- **Bilan de fin de vie** : À la mort du personnage (vieillissement, maladie critique, combat ou abandon), un écran récapitulatif présente la cause du décès, les statistiques finales, la progression de classe et de métier, les zones découvertes et les gains d'héritage avant de créer la génération suivante.
+
 Chaque maîtrise d'arme, affinité élémentaire, classe, métier et technique conserve le **meilleur rang atteint** au cours des vies passées. Chaque niveau historique au-dessus de *Débutant* dans une classe ou un métier ajoute **+0,5 an d'espérance de vie**.
 
 Une mort (vieillissement, maladie ou combat) clôt la génération et archive le personnage dans l'historique. Le bouton **Terminer sa vie** permet de mettre fin volontairement à la génération en cours pour en démarrer une nouvelle.

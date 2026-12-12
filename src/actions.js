@@ -4,7 +4,7 @@ import {
 } from "./game-data.js";
 import { notify, statName, fmtBonuses, item, itemName, gamblerBetAmount, countAlchemistIngredients, estimatedAlchemistHarvest } from "./game-helpers.js";
 import {
-  save, persist, runState, qty, addItem, removeItem, setSaveRun, setCombat, newRun, combat
+  save, persist, runState, qty, addItem, removeItem, setSaveRun, setCombat, newRun, combat, setLastDeathSummary
 } from "./state.js";
 import {
   totals, lifeExpectancy, level, masteryText, growthXp, historicalLevel, recordLegacyMasteries, estimatedWork
@@ -14,12 +14,11 @@ import {
   merchantTradeItems
 } from "./activities.js";
 import { learnAttack, ensureClassAttack, grantStartingEquipment, startingEquipmentForClass } from "./progression.js";
-import { renderGame, renderCreate } from "./ui.js";
+import { renderGame, renderCreate, renderDeath } from "./ui.js";
 
 
 export function log(text) {
   save.run.log.unshift(`${save.run.age} ans : ${text}`);
-  save.run.log = save.run.log;
 }
 
 export function unlockChecks() {
@@ -48,6 +47,16 @@ export function contractDisease() {
   const d = names[Math.floor(Math.random() * names.length)];
   save.run.diseases.push({ name: d[0], severity: d[1], progression: d[2] });
   log(`Maladie contractée : ${d[0]} (${d[1]}).`);
+  notify(`Vous avez contracté une maladie : ${d[0]} (${d[1]}) !`);
+}
+
+export function deathCauseCategory(reason = "") {
+  const lower = String(reason).toLowerCase();
+  if (lower.includes("volontairement") || lower.includes("suicide")) return "Suicide";
+  if (lower.includes("combat") || lower.includes("coop")) return "Combat";
+  if (lower.includes("maladie")) return "Maladie";
+  if (lower.includes("vieillissement") || lower.includes("vieillesse")) return "Vieillesse";
+  return "Autre";
 }
 
 export function progressDisease() {
@@ -644,6 +653,7 @@ export function chooseJob(id) {
 export function die(reason) {
   const r = save.run;
   log(reason);
+  const causeCategory = deathCauseCategory(reason);
   save.legacy.deaths++;
   recordLegacyMasteries(r);
   save.legacy.bestAge = Math.max(save.legacy.bestAge, r.age);
@@ -661,7 +671,8 @@ export function die(reason) {
       save.legacy.talents.push({ ...t, amount: 0.25, source: r.name });
     }
   });
-  save.legacy.characters.unshift({
+
+  const summaryEntry = {
     name: r.name,
     stats: { ...r.stats },
     classId: r.classId,
@@ -671,14 +682,22 @@ export function die(reason) {
     jobLevel: masteryText({ xp: r.jobXP }),
     achievements: [...r.learned],
     discoveries: r.itemsFound,
-    reason
-  });
-  save.legacy.characters = save.legacy.characters;
+    discoveredZonesCount: (r.discoveredZones || []).length,
+    clearedZonesCount: (r.clearedZones || []).length,
+    gold: r.gold || 0,
+    goldSpent: r.goldSpent || 0,
+    actions: r.actions || 0,
+    causeCategory,
+    reason,
+    log: [...r.log]
+  };
+
+  save.legacy.characters.unshift(summaryEntry);
+  setLastDeathSummary(summaryEntry);
   setSaveRun(null);
   setCombat(null);
   persist();
-  renderCreate();
-  notify("La run est terminée. Une nouvelle génération peut naître.");
+  renderDeath();
 }
 
 export function abandonLife() {
@@ -720,6 +739,7 @@ export function startLife(e) {
     log(`Équipement de départ obtenu : ${starterItem.name}.`);
   }
   unlockChecks();
+  setLastDeathSummary(null)
   persist();
   renderCreate();
 }
