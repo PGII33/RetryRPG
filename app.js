@@ -1,7 +1,7 @@
 import {
-  persist, setActiveTab, setActiveActionTab, ensureSaveShape, combat, setLastDeathSummary
+  save, persist, setActiveTab, setActiveActionTab, ensureSaveShape, combat, setLastDeathSummary
 } from "./src/state.js";
-import { renderCreate, renderGame } from "./src/ui.js";
+import { renderCreate, renderGame, legacyUiState } from "./src/ui.js";
 import {
   doAction, buy, buyCompanion, sell, useItem, equip, exploreZone, setAttack,
   removeAttackFromSlot, equipAttackToSlot, chooseClass, chooseJob,
@@ -135,6 +135,37 @@ function setupEventListeners() {
   if (!gameScreen) return;
 
   gameScreen.addEventListener("click", handleGameClick);
+
+  document.addEventListener("change", event => {
+    const filterKey = event.target.dataset?.legacyFilter;
+    if (!filterKey) return;
+
+    if (filterKey === "invertRank") {
+      legacyUiState.invertRank = event.target.checked;
+    } else {
+      legacyUiState[filterKey] = event.target.value;
+      if (filterKey === "rank" && event.target.value === "all") {
+        legacyUiState.invertRank = false;
+      }
+    }
+    save.run ? renderGame() : renderCreate();
+  });
+
+  document.addEventListener("click", event => {
+    if (event.target.closest("[data-legacy-toggle-dir]")) {
+      legacyUiState.sortDir = legacyUiState.sortDir === "desc" ? "asc" : "desc";
+      save.run ? renderGame() : renderCreate();
+    } else if (event.target.closest("[data-legacy-reset]")) {
+      Object.assign(legacyUiState, {
+        type: "all",
+        rank: "all",
+        invertRank: false,
+        sortBy: "rank",
+        sortDir: "desc"
+      });
+      save.run ? renderGame() : renderCreate();
+    }
+  });
 
   gameScreen.addEventListener("change", e => {
     if (e.target.id === "combat-mode") {
