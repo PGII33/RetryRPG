@@ -1,18 +1,8 @@
-import {
-  save, persist, setActiveTab, setActiveActionTab, ensureSaveShape, combat, setLastDeathSummary
-} from "./src/state.js";
-import { renderCreate, renderGame, legacyUiState } from "./src/ui.js";
-import {
-  doAction, buy, buyCompanion, sell, useItem, equip, exploreZone, setAttack,
-  removeAttackFromSlot, equipAttackToSlot, chooseClass, chooseJob,
-  startLife, abandonLife
-} from "./src/actions.js";
-import {
-  startCombat, startCoopCombat, chooseAttack, autoTurn, selectTarget, toggleCompanion, toggleAllyAuto
-} from "./src/combat.js";
-import {
-  createHostSession, acceptGuestAnswer, joinHostSession, disconnectCoop
-} from "./src/coop.js";
+import { save, persist, setActiveTab, setActiveActionTab, ensureSaveShape, combat, setLastDeathSummary } from "./src/state.js";
+import { renderCreate, renderGame, legacyUiState, resetLegacyUiState } from "./src/ui.js";
+import { doAction, buy, buyCompanion, sell, useItem, equip, exploreZone, setAttack, removeAttackFromSlot, equipAttackToSlot, chooseClass, chooseJob, startLife, abandonLife } from "./src/actions.js";
+import { startCombat, startCoopCombat, chooseAttack, autoTurn, selectTarget, toggleCompanion, toggleAllyAuto } from "./src/combat.js";
+import { createHostSession, acceptGuestAnswer, joinHostSession, disconnectCoop } from "./src/coop.js";
 import { notify } from "./src/game-helpers.js";
 
 function handleGameClick(e) {
@@ -156,13 +146,7 @@ function setupEventListeners() {
       legacyUiState.sortDir = legacyUiState.sortDir === "desc" ? "asc" : "desc";
       save.run ? renderGame() : renderCreate();
     } else if (event.target.closest("[data-legacy-reset]")) {
-      Object.assign(legacyUiState, {
-        type: "all",
-        rank: "all",
-        invertRank: false,
-        sortBy: "rank",
-        sortDir: "desc"
-      });
+      resetLegacyUiState();
       save.run ? renderGame() : renderCreate();
     }
   });

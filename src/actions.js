@@ -1,21 +1,13 @@
-import {
-  CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, ITEMS, ATTACKS, RANDOM_NAMES, ZONES, MASTERY_DOMAINS,
-  COMPANIONS, BASE_JOB_XP, BASE_TRAIN_XP, GAMBLER_BETS
-} from "./game-data.js";
-import { notify, statName, fmtBonuses, item, itemName, gamblerBetAmount, countAlchemistIngredients, estimatedAlchemistHarvest } from "./game-helpers.js";
-import {
-  save, persist, runState, qty, addItem, removeItem, setSaveRun, setCombat, newRun, combat, setLastDeathSummary
-} from "./state.js";
-import {
-  totals, lifeExpectancy, level, masteryText, growthXp, historicalLevel, recordLegacyMasteries, estimatedWork
-} from "./formulas.js";
-import {
-  classLineage, canChangeClass, canUseClassItem, elementalStudyGain, availableStudies, availableTraining, STUDIES, TRAINING,
-  merchantTradeItems
-} from "./activities.js";
+import { CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, ITEMS, ATTACKS, RANDOM_NAMES, ZONES, MASTERY_DOMAINS, BASE_JOB_XP, BASE_TRAIN_XP, GAMBLER_BETS } from "./game-data.js";
+import { notify, statName, item, itemName, gamblerBetAmount, estimatedAlchemistHarvest } from "./game-helpers.js";
+import { save, persist, runState, qty, addItem, removeItem, grantRunItem, setSaveRun, setCombat, newRun, combat, setLastDeathSummary } from "./state.js";
+import { totals, lifeExpectancy, level, masteryText, growthXp, historicalLevel, recordLegacyMasteries, estimatedWork } from "./formulas.js";
+import { classLineage, canChangeClass, elementalStudyGain, availableTraining, STUDIES, TRAINING, merchantTradeItems } from "./activities.js";
 import { learnAttack, ensureClassAttack, grantStartingEquipment, startingEquipmentForClass } from "./progression.js";
+import { spendGold, refreshShop, consumeAlchemistIngredients } from "./economy.js";
 import { renderGame, renderCreate, renderDeath } from "./ui.js";
 
+export * from "./economy.js";
 
 export function log(text) {
   save.run.log.unshift(`${save.run.age} ans : ${text}`);
@@ -39,6 +31,47 @@ export function unlockChecks() {
     }
   });
   return before.length !== save.legacy.unlockedClasses.length + save.legacy.unlockedJobs.length;
+}
+
+export function gainJobXp(base) {
+  if (!save.run || save.run.jobId === "none" || base <= 0) return 0;
+  const gained = growthXp(base, save.run.jobId);
+  const beforeLevel = level(save.run.jobXP);
+  save.run.jobXP += gained;
+  if (level(save.run.jobXP) > beforeLevel) {
+    log(`Niveau de métier atteint : ${masteryText({ xp: save.run.jobXP })}.`);
+  }
+  return gained;
+}
+
+export function gainMastery(kind, id, amount = 1) {
+  save.run[kind] ||= {};
+  let d = save.run[kind][id];
+  if (typeof d === "number") {
+    save.run[kind][id] = { xp: d * 5 };
+    d = save.run[kind][id];
+  } else if (!d) {
+    save.run[kind][id] = { xp: 0 };
+    d = save.run[kind][id];
+  }
+  const beforeLevel = level(d.xp);
+  const histLevel = historicalLevel(id);
+  const masteryBonus = +(Math.max(beforeLevel, histLevel) * 0.5).toFixed(2);
+  const totalAmount = +(amount + masteryBonus).toFixed(2);
+  d.xp = +(d.xp + totalAmount).toFixed(2);
+  const unlocks = kind === "elementMastery"
+    ? { fire: ["fire"], ice: ["ice"], wind: ["wind"], earth: ["earth"] }
+    : { sword: ["slash"], spear: ["pierce"], hammer: ["smash"], bow: ["shot"], catalyst: ["wind"] };
+  const technique = unlocks[id]?.[0];
+  if (technique && d.xp >= 8 && !save.run.learned.includes(technique)) {
+    learnAttack(save.run, technique);
+    log(`Technique débloquée : ${ATTACKS.find(a => a.id === technique)?.name}.`);
+  }
+  const label = kind === "weaponMastery" ? WEAPONS[id] : kind === "elementMastery" ? ELEMENTS[id] : MASTERY_DOMAINS[id]?.label || id;
+  if (level(d.xp) > beforeLevel) {
+    log(`Niveau de compétence atteint : ${label} · ${masteryText(d)}.`);
+  }
+  return totalAmount;
 }
 
 export function contractDisease() {
@@ -96,12 +129,6 @@ export function advanceYear() {
   persist();
 }
 
-export function spendGold(amount) {
-  if (!save.run || amount <= 0) return;
-  save.run.gold = Math.max(0, (save.run.gold || 0) - amount);
-  save.run.goldSpent = (save.run.goldSpent || 0) + amount;
-}
-
 export function gainStat(key, amount = 0.1) {
   save.run.stats[key] += amount;
 }
@@ -125,48 +152,6 @@ export function gainClassXp(base, domainId = null) {
     }
   });
   return currentGain;
-}
-
-export function gainJobXp(base) {
-  if (!save.run || save.run.jobId === "none" || base <= 0) return 0;
-  const gained = growthXp(base, save.run.jobId);
-  const beforeLevel = level(save.run.jobXP);
-  save.run.jobXP += gained;
-  if (level(save.run.jobXP) > beforeLevel) {
-    log(`Niveau de métier atteint : ${masteryText({ xp: save.run.jobXP })}.`);
-  }
-  return gained;
-}
-
-export function gainMastery(kind, id, amount = 1) {
-  save.run[kind] ||= {};
-  let d = save.run[kind][id];
-  if (typeof d === "number") {
-    save.run[kind][id] = { xp: d * 5 };
-    d = save.run[kind][id];
-  } else if (!d) {
-    save.run[kind][id] = { xp: 0 };
-    d = save.run[kind][id];
-  }
-  const beforeLevel = level(d.xp);
-  const histLevel = historicalLevel(id);
-  const masteryBonus = +(Math.max(beforeLevel, histLevel) * 0.5).toFixed(2);
-  const totalAmount = +(amount + masteryBonus).toFixed(2);
-  d.xp = +(d.xp + totalAmount).toFixed(2);
-
-  const unlocks = kind === "elementMastery"
-    ? { fire: ["fire"], ice: ["ice"], wind: ["wind"], earth: ["earth"] }
-    : { sword: ["slash"], spear: ["pierce"], hammer: ["smash"], bow: ["shot"], catalyst: ["wind"] };
-  const technique = unlocks[id]?.[0];
-  if (technique && d.xp >= 8 && !save.run.learned.includes(technique)) {
-    learnAttack(save.run, technique);
-    log(`Technique débloquée : ${ATTACKS.find(a => a.id === technique)?.name}.`);
-  }
-  const label = kind === "weaponMastery" ? WEAPONS[id] : kind === "elementMastery" ? ELEMENTS[id] : MASTERY_DOMAINS[id]?.label || id;
-  if (level(d.xp) > beforeLevel) {
-    log(`Niveau de compétence atteint : ${label} · ${masteryText(d)}.`);
-  }
-  return totalAmount;
 }
 
 export function completeAction(text, gains = {}, shouldAdvance = true) {
@@ -234,11 +219,9 @@ function handleAlchemistPotion(ingredientCost, potionId, potionLabel, effectText
 }
 
 const ACTION_HANDLERS = {
-
   rest() {
     return rest();
   },
-
   work(r) {
     const job = JOBS[r.jobId];
     const earnings = estimatedWork();
@@ -246,39 +229,29 @@ const ACTION_HANDLERS = {
     save.legacy.goldEarned += earnings;
     return finishJobWork(`Travail de ${job.name} : +${earnings} or`, job.stat ? { [job.stat]: 0.2 } : {});
   },
-
   "work:bread"() {
     if (!requireJob("farmer", "fermiers")) return;
     addItem("bread");
     return finishJobWork("Travail de Fermier : Pain produit et ajouté à l'inventaire", { constitution: 0.2 }, 2);
   },
-
   "work:merchant:items"(r) {
     if (!requireJob("merchant", "marchands")) return;
     const items = merchantTradeItems();
     if (!items.length) {
       return finishJobWork("Commerce de Marchand : aucune marchandise abordable trouvée", { luck: 0.2 });
     }
-    items.forEach(it => {
-      addItem(it.id);
-      r.itemsFound++;
-      if (it.kind === "material") r.materials++;
-      if (it.kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
-    });
+    items.forEach(it => grantRunItem(it.id));
     const names = items.map(it => itemName(it.id)).join(", ");
     const totalVal = items.reduce((sum, it) => sum + it.price, 0);
     return finishJobWork(`Commerce de Marchand : ${names} obtenu(s) (valeur d'achat : ${totalVal} po)`, { luck: 0.2 });
   },
-
-  "work:blacksmith:gather"(r) {
+  "work:blacksmith:gather"() {
     if (!requireJob("blacksmith", "forgerons")) return;
     const count = Math.max(1, 1 + Math.floor(((totals().luck || 0) + (totals().strength || 0)) / 5));
     const found = [];
     for (let i = 0; i < count; i++) {
       const matId = Math.random() < 0.25 ? "ember" : "ore";
-      addItem(matId);
-      r.itemsFound++;
-      r.materials = (r.materials || 0) + 1;
+      grantRunItem(matId);
       found.push(item(matId).name);
     }
     return finishJobWork(
@@ -286,7 +259,6 @@ const ACTION_HANDLERS = {
       { strength: 0.2 }
     );
   },
-
   "work:scholar:read"(r) {
     if (!requireJob("scholar", "érudits")) return;
     if ((r.gold || 0) < 20) return notify("Vous n'avez pas assez d'or (20 po nécessaires).");
@@ -295,8 +267,7 @@ const ACTION_HANDLERS = {
     const mg = gainMastery("techniqueMastery", "manaExpansion", 2);
     return finishJobWork(`Lecture arcanique : -20 or · +${mg} XP en Expansion de mana`, { knowledge: 0.25, magic: 0.2 });
   },
-
-  "work:alchemist:gather"(r) {
+  "work:alchemist:gather"() {
     if (!requireJob("alchemist", "alchimistes")) return;
     const pool = ITEMS.filter(i => i.kind === "ingredient");
     if (!pool.length) return notify("Aucun ingrédient défini dans le catalogue.");
@@ -304,15 +275,12 @@ const ACTION_HANDLERS = {
     const counts = {};
     for (let k = 0; k < foundCount; k++) {
       const picked = pool[Math.floor(Math.random() * pool.length)];
-      addItem(picked.id);
+      grantRunItem(picked.id);
       counts[picked.name] = (counts[picked.name] || 0) + 1;
     }
-    r.itemsFound += foundCount;
-    r.ingredients = (r.ingredients || 0) + foundCount;
     const summary = Object.entries(counts).map(([name, n]) => `${name} x${n}`).join(", ");
     return finishJobWork(`Recherche d'ingrédients : ${summary} récolté(s)`, { knowledge: 0.2, luck: 0.1 });
   },
-
   "work:alchemist:cure:gold"(r) {
     if (!requireJob("alchemist", "alchimistes")) return;
     if (!r.diseases.length) return notify("Vous ne souffrez d'aucune maladie à soigner.");
@@ -322,7 +290,6 @@ const ACTION_HANDLERS = {
     const cured = r.diseases.shift() || { name: "Maladie" };
     return finishJobWork(`Remède alchimique (or) : ${cured.name} guérie à coup sûr (-25 or)`, { knowledge: 0.2 }, 1, false);
   },
-
   "work:alchemist:cure:ingredients"(r) {
     if (!requireJob("alchemist", "alchimistes")) return;
     if (!r.diseases.length) return notify("Vous ne souffrez d'aucune maladie à soigner.");
@@ -331,11 +298,9 @@ const ACTION_HANDLERS = {
     const cured = r.diseases.shift() || { name: "Maladie" };
     return finishJobWork(`Remède alchimique (ingrédients) : ${cured.name} guérie instantanément (-1 ${used[0]})`, { knowledge: 0.2 }, 1, false);
   },
-
   "work:alchemist:potion:hp"() {
     return handleAlchemistPotion(2, "greater-health-potion", "Potion de soin avancée", "+60 PV");
   },
-
   "work:alchemist:potion:mana"() {
     return handleAlchemistPotion(3, "greater-mana-potion", "Potion de mana avancée", "+40 mana");
   }
@@ -349,9 +314,7 @@ export function doAction(id) {
     const type = id.slice(6);
     const study = STUDIES.find(activity => activity.id === type);
     if (!study || !study.available(r)) return notify("Cette étude n'est pas encore accessible.");
-    const masteryGain = type.startsWith("element-")
-      ? gainMastery("elementMastery", type.slice(8), elementalStudyGain(r.classId, type.slice(8)))
-      : 0;
+    const masteryGain = type.startsWith("element-") ? gainMastery("elementMastery", type.slice(8), elementalStudyGain(r.classId, type.slice(8))) : 0;
     r.studyActions++;
     return completeAction(`Étude accomplie${masteryGain ? ` : +${masteryGain} XP de compétence.` : "."}`, study.gains);
   }
@@ -440,11 +403,11 @@ export function doAction(id) {
     save.legacy.itemUpgrades[itemId] = lvl + 1;
     const matSummary = Object.entries(consumed).map(([name, count]) => `${count} ${name}`).join(", ");
     return finishJobWork(
-    `Forge : ${it.name} amélioré en ${itemName(itemId)} (-${goldCost} or, -${matSummary})`,
-    { strength: 0.25 },
-    1,
-    false
-  );
+      `Forge : ${it.name} amélioré en ${itemName(itemId)} (-${goldCost} or, -${matSummary})`,
+      { strength: 0.25 },
+      1,
+      false
+    );
   }
 
   const handler = ACTION_HANDLERS[id];
@@ -461,10 +424,7 @@ export function exploreZone(zoneId) {
   if (locked) return notify("Cette zone n'est pas encore accessible.");
   if (!r.discoveredZones.includes(z.id)) {
     if (r.classId === "relicHunter" && Math.random() < 0.25) {
-      addItem("old-gem");
-      r.itemsFound++;
-      if (item("old-gem").kind === "material") r.materials = (r.materials || 0) + 1;
-      if (item("old-gem").kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
+      grantRunItem("old-gem");
     }
     r.discoveredZones.push(z.id);
     save.legacy.discoveries = [...new Set([...(save.legacy.discoveries || []), z.id])];
@@ -473,116 +433,12 @@ export function exploreZone(zoneId) {
   r.explorations++;
   const reward = Math.random() < 0.7 ? z.reward[Math.floor(Math.random() * z.reward.length)] : null;
   if (reward) {
-    addItem(reward);
-    r.itemsFound++;
-    if (item(reward).kind === "material") r.materials++;
-    if (item(reward).kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
+    grantRunItem(reward);
   }
   completeAction(
     reward ? `Exploration de ${z.name} : ${itemName(reward)} trouvé.` : `Exploration de ${z.name} : aucune ressource trouvée.`,
     { agility: 0.2, luck: 0.15 }
   );
-}
-
-export function buy(id) {
-  if (combat) return;
-  const i = item(id);
-  if (!i || save.run.gold < i.price) return;
-  spendGold(i.price);
-  addItem(id);
-  if (i.kind === "material") save.run.materials = (save.run.materials || 0) + 1;
-  if (i.kind === "ingredient") save.run.ingredients = (save.run.ingredients || 0) + 1;
-  log(`Achat : ${itemName(id)} x1.`);
-  persist();
-  renderGame();
-}
-
-export function buyCompanion(id) {
-  if (combat) return notify("Impossible d'engager un mercenaire pendant un combat.");
-  const r = runState();
-  const comp = COMPANIONS.find(c => c.id === id);
-  if (!r || !comp) return;
-  r.unlockedCompanions ||= [];
-  if (r.unlockedCompanions.includes(id)) {
-    return notify(`${comp.name} est déjà engagé pour cette vie.`);
-  }
-  if ((r.gold || 0) < comp.unlockCost) {
-    return notify(`Or insuffisant (${comp.unlockCost} po requis).`);
-  }
-  spendGold(comp.unlockCost);
-  r.unlockedCompanions.push(id);
-  log(`Contrat signé : ${comp.name} rejoint vos alliés (-${comp.unlockCost} or, ${comp.combatCost} po/combat).`);
-  persist();
-  renderGame();
-}
-
-export function sell(id) {
-  if (combat) return;
-  const i = item(id);
-  if (!i || !qty(id)) return;
-  removeItem(id);
-  save.run.gold += i.sell * (save.run.jobId === "merchant" ? 1.1 : 1);
-  log(`Vente : ${itemName(id)} x1.`);
-  persist();
-  renderGame();
-}
-
-export function useItem(id) {
-  if (combat) return notify("Impossible d'utiliser des objets pendant un combat.");
-  const i = item(id);
-  if (!i || !qty(id)) return;
-  const r = save.run;
-  const targetClassId = i.classUnlock || i.classWeapon;
-  if (targetClassId) {
-    const target = CLASSES[targetClassId];
-    if (!canUseClassItem(i)) {
-      return notify(`Cette évolution nécessite la classe ${target?.parent ? CLASSES[target.parent].name : target?.name || "associée"}.`);
-    }
-    removeItem(id);
-    if (targetClassId === "primordial") save.legacy.primalHeart = true;
-    unlockChecks();
-    if (!save.legacy.unlockedClasses.includes(targetClassId)) save.legacy.unlockedClasses.push(targetClassId);
-    chooseClass(targetClassId, true);
-    renderGame();
-    return;
-  }
-  removeItem(id);
-  if (i.effect?.hp) r.hp = Math.min(r.maxHp, r.hp + i.effect.hp);
-  if (i.effect?.mana) r.mana = Math.min(totals().maxMana, r.mana + i.effect.mana);
-  if (i.effect?.stat) {
-    gainStat(i.effect.stat, i.effect.amount);
-    log(`Utilisation : ${i.name} · +${i.effect.amount} ${statName(i.effect.stat)}.`);
-  } else {
-    log(`Utilisation : ${i.name}.`);
-  }
-  if (i.id === "health-potion" && r.diseases.length && Math.random() < 0.2) r.diseases.shift();
-  persist();
-  renderGame();
-}
-
-export function equip(id) {
-  if (combat) return;
-  const i = item(id);
-  if (!i || i.kind !== "equipment") return;
-  const req = Object.entries(i.req || {}).some(([k, v]) => totals()[k] < v);
-  if (req) return notify("Prérequis statistiques non atteint.");
-  const old = save.run.equipment[i.slot];
-  if (old === id) delete save.run.equipment[i.slot];
-  else save.run.equipment[i.slot] = id;
-  log(`${old === id ? "Retrait" : "Équipement"} : ${itemName(id)}.`);
-  persist();
-  renderGame();
-}
-
-export function shopItemCount() {
-  return 4 + (save.run.discoveredZones?.length || 0);
-}
-
-export function refreshShop(notifyPlayer = true) {
-  const candidates = ITEMS.filter(i => i.price && i.kind !== "special" && !i.craft_only);
-  const shuffled = candidates.sort(() => Math.random() - 0.5);
-  save.run.shopStock = shuffled.slice(0, shopItemCount()).map(i => i.id);
-  if (notifyPlayer) log("Le commerce se renouvelle pour les cinq prochaines années.");
 }
 
 export function setAttack(id) {
@@ -625,7 +481,6 @@ export function chooseClass(id, fromItem = false) {
   }
   ensureClassAttack(save.run);
   log(`${isEvolution ? "Évolution" : "Classe"} choisie pendant la run : ${target.name}.`);
-
   if (isEvolution) {
     const starterId = startingEquipmentForClass(id);
     const alreadyHasIt = starterId && (qty(starterId) > 0 || Object.values(save.run.equipment || {}).includes(starterId));
@@ -636,7 +491,6 @@ export function chooseClass(id, fromItem = false) {
       }
     }
   }
-
   persist();
   renderGame();
 }
@@ -671,27 +525,7 @@ export function die(reason) {
       save.legacy.talents.push({ ...t, amount: 0.25, source: r.name });
     }
   });
-
-  const summaryEntry = {
-    name: r.name,
-    stats: { ...r.stats },
-    classId: r.classId,
-    jobId: r.jobId,
-    age: r.age,
-    classLevel: masteryText({ xp: r.classXP }),
-    jobLevel: masteryText({ xp: r.jobXP }),
-    achievements: [...r.learned],
-    discoveries: r.itemsFound,
-    discoveredZonesCount: (r.discoveredZones || []).length,
-    clearedZonesCount: (r.clearedZones || []).length,
-    gold: r.gold || 0,
-    goldSpent: r.goldSpent || 0,
-    actions: r.actions || 0,
-    causeCategory,
-    reason,
-    log: [...r.log]
-  };
-
+  const summaryEntry = { name: r.name, stats: { ...r.stats }, classId: r.classId, jobId: r.jobId, age: r.age, classLevel: masteryText({ xp: r.classXP }), jobLevel: masteryText({ xp: r.jobXP }), achievements: [...r.learned], discoveries: r.itemsFound, discoveredZonesCount: (r.discoveredZones || []).length, clearedZonesCount: (r.clearedZones || []).length, gold: r.gold || 0, goldSpent: r.goldSpent || 0, actions: r.actions || 0, causeCategory, reason, log: [...r.log] };
   save.legacy.characters.unshift(summaryEntry);
   setLastDeathSummary(summaryEntry);
   setSaveRun(null);
@@ -715,7 +549,9 @@ export function startLife(e) {
   const enteredName = String(data.get("name") || "").trim();
   r.name = enteredName || RANDOM_NAMES[Math.floor(Math.random() * RANDOM_NAMES.length)];
   r.maxStats = { ...r.stats };
-  save.legacy.talents.filter(t => !t.classId || t.classId === r.classId).forEach(t => { r.stats[t.stat] += t.amount; });
+  save.legacy.talents.filter(t => !t.classId || t.classId === r.classId).forEach(t => {
+    r.stats[t.stat] += t.amount;
+  });
   r.talents = [...save.legacy.talents];
   const classStatBonus = save.legacy.classStatBonuses[r.classId];
   if (classStatBonus && CLASSES[r.classId].stat) r.stats[CLASSES[r.classId].stat] += classStatBonus;
@@ -739,26 +575,7 @@ export function startLife(e) {
     log(`Équipement de départ obtenu : ${starterItem.name}.`);
   }
   unlockChecks();
-  setLastDeathSummary(null)
+  setLastDeathSummary(null);
   persist();
   renderCreate();
-}
-
-export function alchemistIngredientIds() {
-  return ITEMS.filter(i => i.kind === "ingredient" && qty(i.id) > 0).map(i => i.id);
-}
-
-export function consumeAlchemistIngredients(count) {
-  if (countAlchemistIngredients() < count) return [];
-  let remaining = count;
-  const consumed = [];
-
-  for (const it of ITEMS.filter(i => i.kind === "ingredient")) {
-    while (remaining > 0 && qty(it.id) > 0) {
-      removeItem(it.id);
-      consumed.push(it.name);
-      remaining--;
-    }
-  }
-  return consumed;
 }

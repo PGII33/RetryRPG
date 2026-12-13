@@ -1,27 +1,9 @@
-import {
-  STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, ATTACKS, CLASSES, ITEMS, COMPANIONS, emptyMastery
-} from "./game-data.js";
+import { STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, ATTACKS, CLASSES, ITEMS, COMPANIONS, emptyMastery } from "./game-data.js";
 import { loadSave, saveGame } from "./storage.js";
 import { heritageProgress, ensureClassAttack } from "./progression.js";
 
 export function newLegacy() {
-  return {
-    deaths: 0,
-    abandoned: 0,
-    totalActions: 0,
-    bestAge: 16,
-    goldEarned: 0,
-    unlockedClasses: ["none"],
-    unlockedJobs: ["none"],
-    talents: [],
-    classStatBonuses: {},
-    history: {},
-    characters: [],
-    discoveries: [],
-    primalHeart: false,
-    itemUpgrades: {},
-    lastDeathSummary: null
-  };
+  return { deaths: 0, abandoned: 0, totalActions: 0, bestAge: 16, goldEarned: 0, unlockedClasses: ["none"], unlockedJobs: ["none"], talents: [], classStatBonuses: {}, history: {}, characters: [], discoveries: [], primalHeart: false, itemUpgrades: {}, lastDeathSummary: null };
 }
 
 export function defaultSave() {
@@ -29,45 +11,7 @@ export function defaultSave() {
 }
 
 export function newRun() {
-  return {
-    age: 16,
-    actions: 0,
-    gold: 40,
-    hp: 100,
-    maxHp: 100,
-    mana: 30,
-    classId: "none",
-    classHistory: [],
-    jobId: "none",
-    stats: Object.fromEntries(STATS.map(([id]) => [id, 3 + Math.floor(Math.random() * 3)])),
-    maxStats: Object.fromEntries(STATS.map(([id]) => [id, 3])),
-    diseases: [],
-    statuses: [],
-    inventory: { "health-potion": 1 },
-    equipment: {},
-    weaponMastery: emptyMastery(Object.keys(WEAPONS)),
-    elementMastery: emptyMastery(Object.keys(ELEMENTS)),
-    techniqueMastery: { concentration: { xp: 0 }, manaExpansion: { xp: 0 } },
-    discoveredZones: [],
-    clearedZones: [],
-    goldSpent: 0,
-    classXP: 0,
-    classXPById: {},
-    jobXP: 0,
-    explorations: 0,
-    studyActions: 0,
-    workActions: 0,
-    itemsFound: 0,
-    materials: 0,
-    ingredients: 0,
-    shopStock: ["iron-sword", "leather-hood", "health-potion", "old-gem"],
-    learned: ["punch"],
-    equippedAttacks: ["punch", null, null, null],
-    unlockedCompanions: [],
-    selectedCompanions: [],
-    allyAutoModes: { player: false },
-    log: []
-  };
+  return { age: 16, actions: 0, gold: 40, hp: 100, maxHp: 100, mana: 30, classId: "none", classHistory: [], jobId: "none", stats: Object.fromEntries(STATS.map(([id]) => [id, 3 + Math.floor(Math.random() * 3)])), maxStats: Object.fromEntries(STATS.map(([id]) => [id, 3])), diseases: [], statuses: [], inventory: { "health-potion": 1 }, equipment: {}, weaponMastery: emptyMastery(Object.keys(WEAPONS)), elementMastery: emptyMastery(Object.keys(ELEMENTS)), techniqueMastery: { concentration: { xp: 0 }, manaExpansion: { xp: 0 } }, discoveredZones: [], clearedZones: [], goldSpent: 0, classXP: 0, classXPById: {}, jobXP: 0, explorations: 0, studyActions: 0, workActions: 0, itemsFound: 0, materials: 0, ingredients: 0, shopStock: ["iron-sword", "leather-hood", "health-potion", "old-gem"], learned: ["punch"], equippedAttacks: ["punch", null, null, null], unlockedCompanions: [], selectedCompanions: [], allyAutoModes: { player: false }, log: [] };
 }
 
 export function normalizeRun(r) {
@@ -100,12 +44,12 @@ export function normalizeRun(r) {
     r.classXPById[r.classId] = r.classXP;
   }
   if (!Array.isArray(r.classHistory)) {
-  const inferred = new Set(Object.keys(r.classXPById).filter(id => id && id !== "none" && CLASSES[id]));
-  (r.learned || []).forEach(attackId => {
-    const atk = ATTACKS.find(a => a.id === attackId);
-    if (atk?.classId && CLASSES[atk.classId]) inferred.add(atk.classId);
-  });
-  if (r.classId && r.classId !== "none" && CLASSES[r.classId]) inferred.add(r.classId);
+    const inferred = new Set(Object.keys(r.classXPById).filter(id => id && id !== "none" && CLASSES[id]));
+    (r.learned || []).forEach(attackId => {
+      const atk = ATTACKS.find(a => a.id === attackId);
+      if (atk?.classId && CLASSES[atk.classId]) inferred.add(atk.classId);
+    });
+    if (r.classId && r.classId !== "none" && CLASSES[r.classId]) inferred.add(r.classId);
     r.classHistory = [...inferred];
   }
   if (Array.isArray(r.classHistory)) {
@@ -132,12 +76,8 @@ export function normalizeRun(r) {
   r.learned = [...new Set(r.learned)];
   if (!r.learned.includes("punch")) r.learned.unshift("punch");
   r.equippedAttacks ||= ["punch", null, null, null];
-  r.unlockedCompanions = Array.isArray(r.unlockedCompanions)
-    ? [...new Set(r.unlockedCompanions.filter(id => COMPANIONS.some(c => c.id === id)))]
-    : [];
-  r.selectedCompanions = Array.isArray(r.selectedCompanions)
-    ? [...new Set(r.selectedCompanions.filter(id => r.unlockedCompanions.includes(id)))].slice(0, 2)
-    : [];
+  r.unlockedCompanions = Array.isArray(r.unlockedCompanions) ? [...new Set(r.unlockedCompanions.filter(id => COMPANIONS.some(c => c.id === id)))] : [];
+  r.selectedCompanions = Array.isArray(r.selectedCompanions) ? [...new Set(r.selectedCompanions.filter(id => r.unlockedCompanions.includes(id)))].slice(0, 2) : [];
   if (!r.allyAutoModes || typeof r.allyAutoModes !== "object") r.allyAutoModes = {};
   if (typeof r.allyAutoModes.player !== "boolean") r.allyAutoModes.player = false;
   r.shopStock ||= ["iron-sword", "leather-hood", "health-potion", "old-gem"];
@@ -149,6 +89,7 @@ export function normalizeRun(r) {
   ensureClassAttack(r);
   return r;
 }
+
 export function normalizeLoadedSave(raw) {
   if (raw.schema !== 3) raw.schema = 3;
   if (raw.legacy) raw.legacy.itemUpgrades ||= {};
@@ -157,49 +98,18 @@ export function normalizeLoadedSave(raw) {
 }
 
 export let save = loadSave(defaultSave, normalizeLoadedSave);
-
-export function setSave(newSave) {
-  save = newSave;
-}
-
-export function setSaveRun(run) {
-  save.run = run;
-}
-
+export function setSave(newSave) { save = newSave; }
+export function setSaveRun(run) { save.run = run; }
 export let activeTab = "summary";
-
-export function setActiveTab(tab) {
-  activeTab = tab;
-}
-
+export function setActiveTab(tab) { activeTab = tab; }
 export let activeActionTab = "study";
-
-export function setActiveActionTab(tab) {
-  activeActionTab = tab;
-}
-
+export function setActiveActionTab(tab) { activeActionTab = tab; }
 export let combat = null;
-
-export function setCombat(c) {
-  combat = c;
-}
-
+export function setCombat(c) { combat = c; }
 export let lastDeathSummary = save.legacy?.lastDeathSummary || null;
-
-export function setLastDeathSummary(summary) {
-  lastDeathSummary = summary;
-  if (save.legacy) {
-    save.legacy.lastDeathSummary = summary;
-  }
-}
-
-export function persist() {
-  saveGame(save);
-}
-
-export function runState() {
-  return normalizeRun(save.run);
-}
+export function setLastDeathSummary(summary) { lastDeathSummary = summary; if (save.legacy) { save.legacy.lastDeathSummary = summary; } }
+export function persist() { saveGame(save); }
+export function runState() { return normalizeRun(save.run); }
 
 export function normalizeHeritage() {
   const legacy = save.legacy;
@@ -212,14 +122,7 @@ export function normalizeHeritage() {
         migratedValues.workGold = migratedValues.workYield;
         delete migratedValues.workYield;
       }
-      legacy.heritageDomains[id] = {
-        currentLevel: 0,
-        lastLevel: Number.isFinite(old.level) ? old.level : 0,
-        lastXp: Number.isFinite(old.bestXp) ? old.bestXp : 0,
-        lastAcquired: {},
-        lastCharacter: "",
-        permanent: migratedValues
-      };
+      legacy.heritageDomains[id] = { currentLevel: 0, lastLevel: Number.isFinite(old.level) ? old.level : 0, lastXp: Number.isFinite(old.bestXp) ? old.bestXp : 0, lastAcquired: {}, lastCharacter: "", permanent: migratedValues };
     });
     legacy.heritageMigrationVersion = 1;
   }
@@ -234,14 +137,7 @@ export function normalizeHeritage() {
     legacy.heritageMigrationVersion = 2;
   }
   Object.keys(MASTERY_DOMAINS).forEach(id => {
-    legacy.heritageDomains[id] ||= {
-      currentLevel: 0,
-      lastLevel: 0,
-      lastXp: 0,
-      lastAcquired: {},
-      lastCharacter: "",
-      permanent: {}
-    };
+    legacy.heritageDomains[id] ||= { currentLevel: 0, lastLevel: 0, lastXp: 0, lastAcquired: {}, lastCharacter: "", permanent: {} };
     const domain = legacy.heritageDomains[id];
     domain.currentLevel = Number.isFinite(domain.currentLevel) ? domain.currentLevel : 0;
     domain.lastLevel = Number.isFinite(domain.lastLevel) ? domain.lastLevel : 0;
@@ -272,6 +168,22 @@ export function qty(id) {
 export function addItem(id, amount = 1) {
   if (!save.run) return;
   save.run.inventory[id] = qty(id) + amount;
+}
+
+export function grantRunItem(id, amount = 1, { countAsFound = true } = {}) {
+  const r = save.run;
+  if (!r || !id || amount <= 0) return;
+  addItem(id, amount);
+  const entry = ITEMS.find(it => it.id === id);
+  if (countAsFound) {
+    r.itemsFound = (r.itemsFound || 0) + amount;
+  }
+  if (entry?.kind === "material") {
+    r.materials = (r.materials || 0) + amount;
+  }
+  if (entry?.kind === "ingredient") {
+    r.ingredients = (r.ingredients || 0) + amount;
+  }
 }
 
 export function removeItem(id, amount = 1) {
