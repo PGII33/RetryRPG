@@ -2,6 +2,17 @@ import { STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, ATTACKS, CLASSES, ITEMS, COM
 import { loadSave, saveGame } from "./storage.js";
 import { heritageProgress, ensureClassAttack } from "./progression.js";
 
+const DEFAULT_SHOP_ITEMS = ["iron-sword", "leather-hood", "health-potion", "old-gem"];
+
+function normalizeShopStock(stock) {
+  const source = Array.isArray(stock) && stock.length ? stock : DEFAULT_SHOP_ITEMS;
+  return source.map(entry =>
+    typeof entry === "string"
+      ? { id: entry, sold: false }
+      : { id: entry.id, sold: Boolean(entry.sold) }
+  );
+}
+
 export function newLegacy() {
   return { deaths: 0, abandoned: 0, totalActions: 0, bestAge: 16, goldEarned: 0, unlockedClasses: ["none"], unlockedJobs: ["none"], talents: [], classStatBonuses: {}, history: {}, characters: [], discoveries: [], primalHeart: false, itemUpgrades: {}, lastDeathSummary: null };
 }
@@ -11,7 +22,7 @@ export function defaultSave() {
 }
 
 export function newRun() {
-  return { age: 16, actions: 0, gold: 40, hp: 100, maxHp: 100, mana: 30, classId: "none", classHistory: [], jobId: "none", stats: Object.fromEntries(STATS.map(([id]) => [id, 3 + Math.floor(Math.random() * 3)])), maxStats: Object.fromEntries(STATS.map(([id]) => [id, 3])), diseases: [], statuses: [], inventory: { "health-potion": 1 }, equipment: {}, weaponMastery: emptyMastery(Object.keys(WEAPONS)), elementMastery: emptyMastery(Object.keys(ELEMENTS)), techniqueMastery: { concentration: { xp: 0 }, manaExpansion: { xp: 0 } }, discoveredZones: [], clearedZones: [], goldSpent: 0, classXP: 0, classXPById: {}, jobXP: 0, explorations: 0, studyActions: 0, workActions: 0, itemsFound: 0, materials: 0, ingredients: 0, shopStock: ["iron-sword", "leather-hood", "health-potion", "old-gem"], learned: ["punch"], equippedAttacks: ["punch", null, null, null], unlockedCompanions: [], selectedCompanions: [], allyAutoModes: { player: false }, log: [] };
+  return { age: 16, actions: 0, gold: 40, hp: 100, maxHp: 100, mana: 30, classId: "none", classHistory: [], jobId: "none", stats: Object.fromEntries(STATS.map(([id]) => [id, 3 + Math.floor(Math.random() * 3)])), maxStats: Object.fromEntries(STATS.map(([id]) => [id, 3])), diseases: [], statuses: [], inventory: { "health-potion": 1 }, equipment: {}, weaponMastery: emptyMastery(Object.keys(WEAPONS)), elementMastery: emptyMastery(Object.keys(ELEMENTS)), techniqueMastery: { concentration: { xp: 0 }, manaExpansion: { xp: 0 } }, discoveredZones: [], clearedZones: [], goldSpent: 0, classXP: 0, classXPById: {}, jobXP: 0, explorations: 0, studyActions: 0, workActions: 0, itemsFound: 0, materials: 0, ingredients: 0, shopStock:normalizeShopStock(DEFAULT_SHOP_ITEMS), learned: ["punch"], equippedAttacks: ["punch", null, null, null], unlockedCompanions: [], selectedCompanions: [], allyAutoModes: { player: false }, log: [] };
 }
 
 export function normalizeRun(r) {
@@ -80,7 +91,7 @@ export function normalizeRun(r) {
   r.selectedCompanions = Array.isArray(r.selectedCompanions) ? [...new Set(r.selectedCompanions.filter(id => r.unlockedCompanions.includes(id)))].slice(0, 2) : [];
   if (!r.allyAutoModes || typeof r.allyAutoModes !== "object") r.allyAutoModes = {};
   if (typeof r.allyAutoModes.player !== "boolean") r.allyAutoModes.player = false;
-  r.shopStock ||= ["iron-sword", "leather-hood", "health-potion", "old-gem"];
+  r.shopStock = normalizeShopStock(r.shopStock);
 
   r.masteryLevels ||= {};
   Object.keys(MASTERY_DOMAINS).forEach(id => {

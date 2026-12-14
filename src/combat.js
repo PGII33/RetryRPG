@@ -2,7 +2,7 @@ import { COMPANIONS, ZONES, BASE_WIN_XP, BASE_DIFFICULTY_BONUS_XP } from "./game
 import { notify, fmtGold, item, itemName } from "./game-helpers.js";
 import { save, combat, setCombat, persist, runState, addItem } from "./state.js";
 import { totals } from "./formulas.js";
-import { gainClassXp, advanceYear, die, log, refreshShop, completeAction, spendGold } from "./actions.js";
+import { gainClassXp, advanceYear, die, log, addShopItem, completeAction, spendGold } from "./actions.js";
 import { sendCoopState, sendCoopFinish } from "./coop.js";
 import { renderGame } from "./ui.js";
 import {
@@ -48,7 +48,7 @@ export function startCombat(zoneId, force = false) {
   if (!r.discoveredZones.includes(z.id)) {
     r.discoveredZones.push(z.id);
     save.legacy.discoveries = [...new Set([...(save.legacy.discoveries || []), z.id])];
-    refreshShop(false);
+    addShopItem(1);
   }
   const chance = Math.max(0.05, Math.min(0.65, 0.18 + z.difficulty * 0.045 - s.agility * 0.012));
   if (!force && Math.random() >= chance) {

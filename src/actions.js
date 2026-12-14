@@ -4,7 +4,7 @@ import { save, persist, runState, qty, addItem, removeItem, grantRunItem, setSav
 import { totals, lifeExpectancy, level, masteryText, growthXp, historicalLevel, recordLegacyMasteries, estimatedWork } from "./formulas.js";
 import { classLineage, canChangeClass, elementalStudyGain, availableTraining, STUDIES, TRAINING, merchantTradeItems } from "./activities.js";
 import { learnAttack, ensureClassAttack, grantStartingEquipment, startingEquipmentForClass } from "./progression.js";
-import { spendGold, refreshShop, consumeAlchemistIngredients } from "./economy.js";
+import { spendGold, refreshShop, addShopItem, consumeAlchemistIngredients } from "./economy.js";
 import { renderGame, renderCreate, renderDeath } from "./ui.js";
 
 export * from "./economy.js";
@@ -428,7 +428,7 @@ export function exploreZone(zoneId) {
     }
     r.discoveredZones.push(z.id);
     save.legacy.discoveries = [...new Set([...(save.legacy.discoveries || []), z.id])];
-    refreshShop(false);
+    addShopItem(1);
   }
   r.explorations++;
   const reward = Math.random() < 0.7 ? z.reward[Math.floor(Math.random() * z.reward.length)] : null;

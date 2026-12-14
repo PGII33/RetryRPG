@@ -206,4 +206,64 @@ export function registerActionsEconomyTests() {
   const spearCard = page.locator(".item-card", { hasText: "Lance en frêne" });
   await expect(spearCard).toContainText("Prérequis : aucun");
 });
+
+test("limits each market slot to 1 purchase while allowing repeated items", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.gold = 200;
+        save.run.shopStock = [
+          { id: "health-potion", sold: false },
+          { id: "health-potion", sold: false }
+        ];
+      });
+
+      await page.getByRole("button", { name: "Commerce" }).click();
+      const firstBtn = page.locator('[data-buy="0"]');
+      const secondBtn = page.locator('[data-buy="1"]');
+
+      await expect(firstBtn).toBeEnabled();
+      await expect(secondBtn).toBeEnabled();
+
+      await firstBtn.click();
+      await expect(firstBtn).toBeDisabled();
+      await expect(firstBtn).toHaveText("Acheté");
+      await expect(secondBtn).toBeEnabled();
+
+      await secondBtn.click();
+      await expect(secondBtn).toBeDisabled();
+
+      const saved = await getSave(page);
+      expect(saved.run.inventory["health-potion"]).toBe(3); // 1 initiale + 2 achetées
+      expect(saved.run.shopStock).toEqual([
+        { id: "health-potion", sold: true },
+        { id: "health-potion", sold: true }
+      ]);
+    });
+
+    test("discovering a new zone appends 1 market item without resetting existing stock", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.gold = 200;
+        save.run.shopStock = [
+          { id: "iron-sword", sold: true },
+          { id: "leather-hood", sold: false },
+          { id: "health-potion", sold: false },
+          { id: "old-gem", sold: false }
+        ];
+      });
+
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator('[data-explore-zone="forest"]').click();
+
+      const saved = await getSave(page);
+      expect(saved.run.discoveredZones).toContain("forest");
+      expect(saved.run.shopStock).toHaveLength(5);
+      expect(saved.run.shopStock.slice(0, 4)).toEqual([
+        { id: "iron-sword", sold: true },
+        { id: "leather-hood", sold: false },
+        { id: "health-potion", sold: false },
+        { id: "old-gem", sold: false }
+      ]);
+      expect(saved.run.shopStock[4].sold).toBe(false);
+    });
 }

@@ -37,20 +37,39 @@ export function marketMarkup() {
       <button class="mini-button" data-buy-companion="${c.id}" ${hired || cantAfford ? "disabled" : ""}>${hired ? "Engagé pour la vie" : `Recruter (${fmtGold(c.unlockCost, "or")})`}</button>
     </article>`;
   }).join("");
-  return `<div class="panel"><h2>Commerce</h2><p class="muted">Or en poche : <b>${fmtGold(r.gold || 0)}</b> · Stock actuel · renouvellement à ${r.age % 5 === 0 ? "présent" : `${5 - r.age % 5} an(s)`}. Les quantités sont cumulables.</p><div class="item-grid">${r.shopStock.map(id => marketCard(item(id))).join("")}</div></div><div class="panel"><h2>Contrats de mercenaires</h2><p class="muted">Engagez un mercenaire pour toute la vie en cours. Il prélève ensuite un salaire en or à chaque combat.</p><div class="item-grid">${contracts}</div></div>`;
+  const stock = (r.shopStock || []).map(entry =>
+    typeof entry === "string" ? { id: entry, sold: false } : entry
+  );
+  return `<div class="panel"><h2>Commerce</h2><p class="muted">Or en poche : <b>${fmtGold(r.gold || 0)}</b> · Stock actuel · renouvellement à ${r.age % 5 === 0 ? "présent" : `${5 - r.age % 5} an(s)`}. Chaque article est limité à 1 achat par renouvellement.</p><div class="item-grid">${stock.map((entry, index) => marketCard(entry, index)).join("")}</div></div><div class="panel"><h2>Contrats de mercenaires</h2><p class="muted">Engagez un mercenaire pour toute la vie en cours. Il prélève ensuite un salaire en or à chaque combat.</p><div class="item-grid">${contracts}</div></div>`;
 }
 
-export function marketCard(i) {
+export function marketCard(entry, index = 0) {
+  const isSlot = entry && typeof entry === "object" && "id" in entry && !("kind" in entry);
+  const itemId = typeof entry === "string" ? entry : entry?.id;
+  const sold = isSlot ? Boolean(entry.sold) : false;
+  const i = itemId ? item(itemId) : entry;
   if (!i) return "";
+
   const owned = qty(i.id);
   const isEquip = i.kind === "equipment";
   const slotName = isEquip ? (SLOTS[i.slot] || i.slot) : "";
-  const kindDesc = isEquip ? `Équipement · ${slotName}` : i.kind === "consumable" ? i.description : (i.description || "Objet spécial");
-  const statsBonus = isEquip && i.bonus ? `<p class="item-stats"><b>${fmtBonuses(itemBonuses(i))}</b></p>` : "";
+  const kindDesc = isEquip
+    ? `Équipement · ${slotName}`
+    : i.kind === "consumable"
+      ? i.description
+      : (i.description || "Objet spécial");
+  const statsBonus = isEquip && i.bonus
+    ? `<p class="item-stats"><b>${fmtBonuses(itemBonuses(i))}</b></p>`
+    : "";
   const prereqs = isEquip ? formatItemPrerequisites(i) : null;
-  const equipDetails = isEquip ? `<small class="muted">Emplacement : ${slotName} · Prérequis : ${prereqs.text}</small>` : "";
+  const equipDetails = isEquip
+    ? `<small class="muted">Emplacement : ${slotName} · Prérequis : ${prereqs.text}</small>`
+    : "";
   const descInfo = isEquip && i.description ? `<p class="muted">${i.description}</p>` : "";
-  return `<article class="item-card"><header><strong>${itemName(i.id)}</strong><span class="price">${fmtGold(i.price, "or")}</span></header><small class="muted">${i.rarity} · ${kindDesc}</small>${equipDetails}${statsBonus}${descInfo}<small class="muted">Possédé : ${fmtNumber(owned)} · Revente : ${fmtGold(i.sell, "or")}</small><button class="mini-button" data-buy="${i.id}" ${save.run.gold < i.price ? "disabled" : ""}>Acheter</button></article>`;
+  const disabled = sold || save.run.gold < i.price;
+  const buttonLabel = sold ? "Acheté" : "Acheter";
+
+  return `<article class="item-card"><header><strong>${itemName(i.id)}</strong><span class="price">${fmtGold(i.price, "or")}</span></header><small class="muted">${i.rarity} · ${kindDesc}</small>${equipDetails}${statsBonus}${descInfo}<small class="muted">Possédé : ${fmtNumber(owned)} · Revente : ${fmtGold(i.sell, "or")}</small><button class="mini-button" data-buy="${index}" ${disabled ? "disabled" : ""}>${buttonLabel}</button></article>`;
 }
 
 export function equipmentMarkup() {

@@ -16,20 +16,68 @@ export function shopItemCount() {
   return 4 + (save.run.discoveredZones?.length || 0);
 }
 
+export function eligibleShopItems() {
+  return ITEMS.filter(i => i.price && i.kind !== "special" && !i.craft_only);
+}
+
+function createRandomShopEntry(candidates = eligibleShopItems()) {
+  if (!candidates.length) return null;
+  const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+  return { id: chosen.id, sold: false };
+}
+
 export function refreshShop(notifyPlayer = true) {
-  const candidates = ITEMS.filter(i => i.price && i.kind !== "special" && !i.craft_only);
-  const shuffled = candidates.sort(() => Math.random() - 0.5);
-  save.run.shopStock = shuffled.slice(0, shopItemCount()).map(i => i.id);
+  if (!save.run) return;
+  const candidates = eligibleShopItems();
+  const count = shopItemCount();
+  const nextStock = [];
+  for (let i = 0; i < count; i++) {
+    const entry = createRandomShopEntry(candidates);
+    if (entry) nextStock.push(entry);
+  }
+  save.run.shopStock = nextStock;
   if (notifyPlayer) log("Le commerce se renouvelle pour les cinq prochaines années.");
 }
 
-export function buy(id) {
-  if (combat) return;
-  const i = item(id);
+export function addShopItem(count = 1) {
+  if (!save.run || count <= 0) return;
+  save.run.shopStock = (save.run.shopStock || []).map(entry =>
+    typeof entry === "string"
+      ? { id: entry, sold: false }
+      : { id: entry.id, sold: Boolean(entry.sold) }
+  );
+  const candidates = eligibleShopItems();
+  for (let i = 0; i < count; i++) {
+    const entry = createRandomShopEntry(candidates);
+    if (entry) save.run.shopStock.push(entry);
+  }
+}
+
+export function buy(slotOrId) {
+  if (combat || !save.run) return;
+  save.run.shopStock = (save.run.shopStock || []).map(entry =>
+    typeof entry === "string"
+      ? { id: entry, sold: false }
+      : { id: entry.id, sold: Boolean(entry.sold) }
+  );
+
+  const isIndex =
+    typeof slotOrId === "number" ||
+    (typeof slotOrId === "string" && /^\d+$/.test(slotOrId));
+  const slotIndex = isIndex
+    ? Number(slotOrId)
+    : save.run.shopStock.findIndex(entry => entry.id === slotOrId && !entry.sold);
+
+  const slot = save.run.shopStock[slotIndex];
+  if (!slot || slot.sold) return;
+
+  const i = item(slot.id);
   if (!i || save.run.gold < i.price) return;
+
   spendGold(i.price);
-  grantRunItem(id, 1, { countAsFound: false });
-  log(`Achat : ${itemName(id)} x1.`);
+  grantRunItem(slot.id, 1, { countAsFound: false });
+  slot.sold = true;
+  log(`Achat : ${itemName(slot.id)} x1.`);
   persist();
   renderGame();
 }
