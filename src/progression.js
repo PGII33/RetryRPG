@@ -1,14 +1,8 @@
-import {
-  MASTERY_LEVELS, MASTERY_XP, MASTERY_DOMAINS, WEAPONS, ELEMENTS, CLASSES, ATTACKS, CLASS_STARTING_EQUIPMENT, ITEMS
-} from "./game-data.js";
+import { MASTERY_LEVELS, MASTERY_XP, MASTERY_DOMAINS, WEAPONS, ELEMENTS, CLASSES, ATTACKS, CLASS_STARTING_EQUIPMENT, ITEMS } from "./game-data.js";
 import { fmtNumber, item, countPlayerRelics } from "./game-helpers.js";
 
 export const DEFAULT_RANK_CURVE = [1, 2, 3, 4, 5, 6, 7];
-
-export const HERITAGE_RANK_VALUES = {
-  class: DEFAULT_RANK_CURVE
-};
-
+export const HERITAGE_RANK_VALUES = { class: DEFAULT_RANK_CURVE };
 export const CLASS_EVOLUTION_STATS = {
   knight: [{ strength: 0.5 }, { strength: 0.5, constitution: 0.5 }],
   lancer: [{ strength: 0.5 }, { strength: 0.5, agility: 0.5 }],
@@ -106,7 +100,7 @@ export function learnAttack(run, id) {
 }
 
 export function classProgressionHistory(run) {
-if (!run) return [];
+  if (!run) return [];
   const history = Array.isArray(run.classHistory) ? [...run.classHistory] : [];
   const seedClasses = [...history, ...(run.classId && run.classId !== "none" ? [run.classId] : [])];
   for (const classId of seedClasses) {
@@ -139,14 +133,7 @@ export function hasEquippedWeapon(run, weaponType) {
  */
 export function attackAvailability(run, attack, effectiveManaCost = null) {
   if (!run || !attack) {
-    return {
-      available: false,
-      reasons: ["Attaque indisponible."],
-      missingClass: null,
-      missingWeapon: null,
-      insufficientMana: false,
-      manaCost: 0
-    };
+    return { available: false, reasons: ["Attaque indisponible."], missingClass: null, missingWeapon: null, insufficientMana: false, manaCost: 0 };
   }
   const reasons = [];
   let missingClass = null;
@@ -170,14 +157,7 @@ export function attackAvailability(run, attack, effectiveManaCost = null) {
     reasons.push(`Or insuffisant (${attack.goldCost} po requis)`);
   }
 
-  return {
-    available: reasons.length === 0,
-    reasons,
-    missingClass,
-    missingWeapon,
-    insufficientMana,
-    manaCost
-  };
+  return { available: reasons.length === 0, reasons, missingClass, missingWeapon, insufficientMana, manaCost };
 }
 
 export function startingEquipmentForClass(classId) {
@@ -214,7 +194,6 @@ export function attackMasteryStats(run, attack) {
     : 0;
 
   const masteryLevel = hasSkillMastery ? level(xp) : 0;
-
   // Progression calée sur les niveaux de maîtrise (0 à 7) uniquement pour les techniques (sans classId)
   const power = Math.round((attack.power || 0) * (1 + masteryLevel * 0.25));
   const accuracy = Math.min(100, (attack.accuracy || 0) + masteryLevel);
@@ -222,13 +201,7 @@ export function attackMasteryStats(run, attack) {
     ? Math.max(0, (attack.mana || 0) - Math.floor(masteryLevel / 2))
     : (attack.mana || 0);
 
-  return {
-    masteryLevel,
-    levelLabel: MASTERY_LEVELS[masteryLevel],
-    power,
-    accuracy,
-    mana
-  };
+  return { masteryLevel, levelLabel: MASTERY_LEVELS[masteryLevel], power, accuracy, mana };
 }
 
 export function effectiveAttackPower(run, attack, statsTotals = null) {
@@ -239,4 +212,48 @@ export function effectiveAttackPower(run, attack, statsTotals = null) {
   const relicBonus = attack.relicScaling ? countPlayerRelics(run) * attack.relicScaling : 0;
   const goldBonus = attack.goldScaling ? Math.min(40, (run.gold || 0) * attack.goldScaling) : 0;
   return +(base + luckBonus + relicBonus + goldBonus).toFixed(2);
+}
+
+export function elementalStats(elemental, run = null) {
+  if (!elemental) return null;
+  const xp = run?.elementMastery?.[elemental.element]?.xp || 0;
+  const affinityLevel = level(xp);
+  const scale = 1 + affinityLevel * 0.25;
+  const hp = Math.round(elemental.baseHp * scale);
+  const mana = Math.round(elemental.baseMana * (1 + affinityLevel * 0.15));
+  return {
+    affinityLevel,
+    affinityLabel: MASTERY_LEVELS[affinityLevel],
+    unlockedReq: affinityLevel >= (elemental.reqLevel || 1),
+    hp,
+    maxHp: hp,
+    mana,
+    maxMana: mana,
+    speed: elemental.baseSpeed + affinityLevel,
+    defense: Math.round(elemental.baseDefense * (1 + affinityLevel * 0.2)),
+    power: Math.round(elemental.basePower * scale),
+    magicPower: Math.round(elemental.baseMagicPower * scale),
+    unlockManaCost: Math.round(elemental.baseUnlockMana * (1 + Math.max(0, affinityLevel - 1) * 0.25)),
+    combatManaCost: Math.round(elemental.baseCombatMana * (1 + affinityLevel * 0.35))
+  };
+}
+
+export function skillLevelBonuses(run) {
+  const out = {};
+  if (!run) return out;
+  Object.keys(WEAPONS).forEach(id => {
+    const lvl = level(run.weaponMastery?.[id]?.xp || 0);
+    if (lvl <= 0) return;
+    Object.entries(MASTERY_DOMAINS[id]?.passive || {}).forEach(([key, value]) => {
+      out[key] = +((out[key] || 0) + value * lvl).toFixed(2);
+    });
+  });
+  Object.keys(ELEMENTS).forEach(id => {
+    const lvl = level(run.elementMastery?.[id]?.xp || 0);
+    if (lvl <= 0) return;
+    Object.entries(MASTERY_DOMAINS[id]?.passive || {}).forEach(([key, value]) => {
+      out[key] = +((out[key] || 0) + value * lvl).toFixed(2);
+    });
+  });
+  return out;
 }

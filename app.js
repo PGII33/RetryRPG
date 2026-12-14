@@ -1,6 +1,6 @@
 import { save, persist, setActiveTab, setActiveActionTab, ensureSaveShape, combat, setLastDeathSummary } from "./src/state.js";
 import { renderCreate, renderGame, legacyUiState, resetLegacyUiState } from "./src/ui.js";
-import { doAction, buy, buyCompanion, sell, useItem, equip, exploreZone, setAttack, removeAttackFromSlot, equipAttackToSlot, chooseClass, chooseJob, startLife, abandonLife } from "./src/actions.js";
+import { doAction, buy, buyCompanion, unlockElemental, sell, useItem, equip, exploreZone, setAttack, removeAttackFromSlot, equipAttackToSlot, chooseClass, chooseJob, startLife, abandonLife, toggleElemental } from "./src/actions.js";
 import { startCombat, startCoopCombat, chooseAttack, autoTurn, selectTarget, toggleCompanion, toggleAllyAuto } from "./src/combat.js";
 import { createHostSession, acceptGuestAnswer, joinHostSession, disconnectCoop } from "./src/coop.js";
 import { notify } from "./src/game-helpers.js";
@@ -45,6 +45,9 @@ function handleGameClick(e) {
   const buyCompanionBtn = e.target.closest("[data-buy-companion]");
   if (buyCompanionBtn) return buyCompanion(buyCompanionBtn.dataset.buyCompanion);
 
+  const unlockElemBtn = e.target.closest("[data-unlock-elemental]");
+  if (unlockElemBtn) return unlockElemental(unlockElemBtn.dataset.unlockElemental);
+
   const sellBtn = e.target.closest("[data-sell]");
   if (sellBtn) return sell(sellBtn.dataset.sell);
 
@@ -62,6 +65,9 @@ function handleGameClick(e) {
 
   const companionBtn = e.target.closest("[data-toggle-companion]");
   if (companionBtn) return toggleCompanion(companionBtn.dataset.toggleCompanion);
+
+  const toggleElemBtn = e.target.closest("[data-toggle-elemental]");
+  if (toggleElemBtn) return toggleElemental(toggleElemBtn.dataset.toggleElemental);
 
   const allyAutoBtn = e.target.closest("[data-toggle-ally-auto]");
   if (allyAutoBtn) return toggleAllyAuto(allyAutoBtn.dataset.toggleAllyAuto);

@@ -40,29 +40,87 @@ export const WEAPONS = { sword: "Épées", axe: "Haches", hammer: "Masses et mar
 export const SLOTS = { main: "Arme principale", off: "Arme secondaire", helmet: "Casque", chest: "Plastron", legs: "Jambières", boots: "Bottes", gloves: "Gants", accessory1: "Accessoire 1", accessory2: "Accessoire 2" };
 export const MASTERY_LEVELS = ["Débutant", "Apprenti", "Initié", "Adepte", "Confirmé", "Expert", "Maître", "Légende"];
 export const MASTERY_XP = [0, 5, 20, 45, 80, 125, 180, 500];
-export const BASE_XP = 0.5
+export const BASE_XP = 0.5;
 export const BASE_JOB_XP = BASE_XP;
 export const BASE_TRAIN_XP = BASE_XP;
 export const BASE_WEAPON_XP = BASE_XP;
 export const BASE_WIN_XP = BASE_XP;
-export const BASE_DIFFICULTY_BONUS_XP = BASE_XP/2;
+export const BASE_DIFFICULTY_BONUS_XP = BASE_XP / 2;
 
 export const MASTERY_DOMAINS = {
-  ...Object.fromEntries(Object.entries(WEAPONS).map(([id, name]) => [id, { label: name, source: "Armes", passive: id === "hammer" ? { bluntRes: 1.2, damage: 1.5 } : id === "bow" ? { accuracy: 1.5, attackSpeed: 1 } : id === "dagger" ? { accuracy: 1, evasion: 1.2 } : id === "catalyst" ? { magicPower: 1.5, manaRegen: .3 } : id === "unarmed" ? { defense: 1, damage: 1 } : { damage: 1.2, accuracy: .5 } }])),
-  ...Object.fromEntries(Object.entries(ELEMENTS).map(([id, name]) => [id, { label: name, source: "Éléments", passive: { magicPower: 1.5, [`${id}Res`]: 1.5 } }])),
-  farmer: { label: "Fermier", source: "Métiers", passive: { workGold: 1, lifeRegen: .4 } },
+  ...Object.fromEntries(Object.entries(WEAPONS).map(([id, name]) => [
+    id,
+    {
+      label: name,
+      source: "Armes",
+      passive: id === "hammer"
+        ? { bluntRes: 1.2, damage: 1.5 }
+        : id === "bow"
+          ? { accuracy: 1.5, attackSpeed: 1 }
+          : id === "dagger"
+            ? { accuracy: 1, evasion: 1.2 }
+            : id === "catalyst"
+              ? { magicPower: 1.5, manaRegen: 0.3 }
+              : id === "unarmed"
+                ? { defense: 1, damage: 1 }
+                : { damage: 1.2, accuracy: 0.5 }
+    }
+  ])),
+  ...Object.fromEntries(Object.entries(ELEMENTS).map(([id, name]) => [
+    id,
+    { label: name, source: "Éléments", passive: { magicPower: 1.5, [`${id}Res`]: 1.5 } }
+  ])),
+  farmer: { label: "Fermier", source: "Métiers", passive: { workGold: 1, lifeRegen: 0.4 } },
   merchant: { label: "Marchand", source: "Métiers", passive: { workGold: 1, sellBonus: 2 } },
-  scholar: { label: "Érudit", source: "Métiers", passive: { workGold: 1, studyYield: .8, magicPower: 1 } },
+  scholar: { label: "Érudit", source: "Métiers", passive: { workGold: 1, studyYield: 0.8, magicPower: 1 } },
   blacksmith: { label: "Forgeron", source: "Métiers", passive: { workGold: 1, equipmentPower: 1 } },
-  alchemist: { label: "Alchimiste", source: "Métiers", passive: { workGold: 1, lifeRegen: 1, magicPower: .5 } },
+  alchemist: { label: "Alchimiste", source: "Métiers", passive: { workGold: 1, lifeRegen: 1, magicPower: 0.5 } },
   gambler: { label: "Parieur", source: "Métiers", passive: { workGold: 1, luck: 0.5 } },
-  concentration: { label: "Concentration du mana", source: "Techniques", passive: { manaRegen: .8, manaEfficiency: 1.5 } },
+  concentration: { label: "Concentration du mana", source: "Techniques", passive: { manaRegen: 0.8, manaEfficiency: 1.5 } },
   manaExpansion: { label: "Expansion de mana", source: "Techniques", passive: { maxMana: 10 } }
 };
 
-export const STAT_LABELS = { accuracy: "Précision", evasion: "Esquive", crit: "Coup critique", critDamage: "Dégâts critiques", attackSpeed: "Vitesse d'attaque", defense: "Défense physique", lifeRegen: "Régénération de vie", maxMana: "Mana maximal", manaRegen: "Régénération de mana", magicPower: "Puissance magique", magicResistance: "Résistance magique", slashRes: "Résistance tranchante", pierceRes: "Résistance perforante", bluntRes: "Résistance contondante", fireRes: "Résistance au feu", iceRes: "Résistance à la glace", windRes: "Résistance au vent", earthRes: "Résistance à la terre" };
-export const PASSIVE_LABELS = { damage: "Dégâts", lifeExpectancy: "ans d'espérance de vie", workGold: "or par travail", sellBonus: "Bonus de vente", studyYield: "Rendement d'étude", equipmentPower: "Efficacité d'équipement", manaEfficiency: "Efficacité de récupération du mana" };
-export const RES_KEYS = { slash: "slashRes", pierce: "pierceRes", blunt: "bluntRes", fire: "fireRes", ice: "iceRes", wind: "windRes", earth: "earthRes", magic: "magicResistance" };
+export const STAT_LABELS = {
+  accuracy: "Précision",
+  evasion: "Esquive",
+  crit: "Coup critique",
+  critDamage: "Dégâts critiques",
+  attackSpeed: "Vitesse d'attaque",
+  defense: "Défense physique",
+  lifeRegen: "Régénération de vie",
+  maxMana: "Mana maximal",
+  manaRegen: "Régénération de mana",
+  magicPower: "Puissance magique",
+  magicResistance: "Résistance magique",
+  slashRes: "Résistance tranchante",
+  pierceRes: "Résistance perforante",
+  bluntRes: "Résistance contondante",
+  fireRes: "Résistance au feu",
+  iceRes: "Résistance à la glace",
+  windRes: "Résistance au vent",
+  earthRes: "Résistance à la terre"
+};
+
+export const PASSIVE_LABELS = {
+  damage: "Dégâts",
+  lifeExpectancy: "ans d'espérance de vie",
+  workGold: "or par travail",
+  sellBonus: "Bonus de vente",
+  studyYield: "Rendement d'étude",
+  equipmentPower: "Efficacité d'équipement",
+  manaEfficiency: "Efficacité de récupération du mana"
+};
+
+export const RES_KEYS = {
+  slash: "slashRes",
+  pierce: "pierceRes",
+  blunt: "bluntRes",
+  fire: "fireRes",
+  ice: "iceRes",
+  wind: "windRes",
+  earth: "earthRes",
+  magic: "magicResistance"
+};
 
 export const CLASSES = {
   none: { name: "Sans classe", description: "Une voie libre, sans bonus de spécialisation.", stat: null, unlock: UNLOCK.always },
@@ -87,6 +145,29 @@ export const CLASSES = {
   fateProdigy: { name: "Prodige du destin", description: "Continuité du Fortuneur capable de plier les probabilités à sa volonté.", stat: "luck", parent: "luckyman", hidden: true, unlock: s => s.run.classId === "luckyman" && (s.run.clearedZones || []).includes("catacombs") }
 };
 
+export const CLASS_STARTING_EQUIPMENT = {
+  none: null,
+  warrior: null,
+  mage: null,
+  ranger: null,
+  luckyman: null,
+  richman: null,
+  fateProdigy: null,
+  relicHunter: null,
+  fireMage: null,
+  iceMage: null,
+  windMage: null,
+  earthMage: null,
+  primordial: null,
+  knight: "iron-sword",
+  lancer: "wooden-spear",
+  hammerer: "mallet-hammer",
+  reaver: "wood-axe",
+  evoker: "oak-staff",
+  archer: "short-bow",
+  rogue: "iron-dagger"
+};
+
 export const JOBS = {
   none: { name: "Sans métier", description: "Travail simple, revenus faibles.", stat: null, unlock: UNLOCK.always, work: 12 },
   farmer: { name: "Fermier", description: "Agriculture : revenus stables et constitution.", stat: "constitution", unlock: UNLOCK.jobCount("workActions"), work: 28 },
@@ -98,10 +179,10 @@ export const JOBS = {
 };
 
 Object.entries(CLASSES).filter(([id]) => id !== "none").forEach(([id, data]) => {
-  MASTERY_DOMAINS[id] = { label: data.name, source: "Classes", passive: { lifeExpectancy: .5 } };
+  MASTERY_DOMAINS[id] = { label: data.name, source: "Classes", passive: { lifeExpectancy: 0.5 } };
 });
 Object.keys(JOBS).filter(id => id !== "none").forEach(id => {
-  MASTERY_DOMAINS[id].passive.lifeExpectancy = .5;
+  MASTERY_DOMAINS[id].passive.lifeExpectancy = 0.5;
 });
 
 export const ITEMS = [
@@ -157,11 +238,128 @@ export const ITEMS = [
   { id: "lucky-coin", name: "Pièce porte-bonheur", kind: "equipment", rarity: "Commun", slot: "accessory2", price: 30, sell: 15, bonus: { luck: 1 }, req: {}, description: "Une pièce usée qui semble attirer la fortune." }
 ];
 
-export const CLASS_STARTING_EQUIPMENT = {
-  none: null, warrior: null, mage: null, ranger: null, luckyman: null, richman: null, fateProdigy: null,
-  relicHunter: null, fireMage: null, iceMage: null, windMage: null, earthMage: null, primordial: null,
-  knight: "iron-sword", lancer: "wooden-spear", hammerer: "mallet-hammer", reaver: "wood-axe",
-  evoker: "oak-staff", archer: "short-bow", rogue: "iron-dagger"
+export const COMPANIONS = [
+  { id: "lyra", name: "Lyra l'Herboriste", role: "Soutien", hp: 90, maxHp: 90, mana: 55, maxMana: 55, speed: 11, defense: 5, power: 8, magicPower: 14, attacks: ["heal", "wind", "ice"], auto: true, unlockCost: 150, combatCost: 20, description: "Soigne les alliés blessés et ralentit les ennemis." },
+  { id: "kael", name: "Kael le Rempart", role: "Avant-garde", hp: 135, maxHp: 135, mana: 30, maxMana: 30, speed: 8, defense: 12, power: 14, magicPower: 2, attacks: ["smash", "guard", "hammerer-smash"], auto: true, unlockCost: 220, combatCost: 30, description: "Encaisse les coups et assène des dégâts contondants." },
+  { id: "sylva", name: "Sylva la Pisteur", role: "Tireuse", hp: 92, maxHp: 92, mana: 35, maxMana: 35, speed: 16, defense: 6, power: 13, magicPower: 4, attacks: ["pierce", "shot", "rogue-strike"], auto: true, unlockCost: 280, combatCost: 40, description: "Très rapide, excelle contre les cibles vulnérables au perçant." },
+  { id: "ignis", name: "Ignis le Pyromancien", role: "Mage", hp: 85, maxHp: 85, mana: 65, maxMana: 65, speed: 12, defense: 4, power: 10, magicPower: 18, attacks: ["fire", "fire-sphere", "slash"], auto: true, unlockCost: 360, combatCost: 55, description: "Inflige de lourds dégâts de feu et des brûlures." }
+];
+
+export const ELEMENTALS = [
+  {
+    id: "elem-fire",
+    name: "Élémentaire de feu",
+    element: "fire",
+    role: "Invocation · Feu",
+    reqLevel: 1,
+    baseHp: 75,
+    baseMana: 55,
+    baseSpeed: 12,
+    baseDefense: 5,
+    basePower: 9,
+    baseMagicPower: 15,
+    attacks: ["fire", "fire-sphere"],
+    auto: true,
+    baseUnlockMana: 25,
+    baseCombatMana: 8,
+    description: "Esprit ardent lié à l'affinité du Feu. Inflige de lourds dégâts ignés et des brûlures."
+  },
+  {
+    id: "elem-ice",
+    name: "Élémentaire de glace",
+    element: "ice",
+    role: "Invocation · Glace",
+    reqLevel: 1,
+    baseHp: 85,
+    baseMana: 55,
+    baseSpeed: 10,
+    baseDefense: 7,
+    basePower: 8,
+    baseMagicPower: 14,
+    attacks: ["ice", "ice-spear"],
+    auto: true,
+    baseUnlockMana: 25,
+    baseCombatMana: 8,
+    description: "Esprit givré lié à l'affinité de la Glace. Ralentit les ennemis et encaisse les assauts."
+  },
+  {
+    id: "elem-wind",
+    name: "Élémentaire de vent",
+    element: "wind",
+    role: "Invocation · Vent",
+    reqLevel: 1,
+    baseHp: 70,
+    baseMana: 50,
+    baseSpeed: 16,
+    baseDefense: 4,
+    basePower: 9,
+    baseMagicPower: 13,
+    attacks: ["wind", "wind-cyclone"],
+    auto: true,
+    baseUnlockMana: 22,
+    baseCombatMana: 7,
+    description: "Esprit vif lié à l'affinité du Vent. Frappe rapidement et harcèle les lignes ennemies."
+  },
+  {
+    id: "elem-earth",
+    name: "Élémentaire de terre",
+    element: "earth",
+    role: "Invocation · Terre",
+    reqLevel: 1,
+    baseHp: 110,
+    baseMana: 45,
+    baseSpeed: 7,
+    baseDefense: 11,
+    basePower: 11,
+    baseMagicPower: 13,
+    attacks: ["earth", "earth-shard"],
+    auto: true,
+    baseUnlockMana: 28,
+    baseCombatMana: 9,
+    description: "Colosse minéral lié à l'affinité de la Terre. Protège le groupe et fissure les défenses."
+  }
+];
+
+export const CREATURES = {
+  "ancient-wolf": { id: "ancient-wolf", name: "Loup ancien", hp: 62, defense: 3, speed: 5, power: 5, res: { slash: -15, pierce: 0, blunt: 0, fire: -25, ice: 10, wind: 5, earth: 10, magic: 0 }, attacks: ["bite", "claw"] },
+  "goblin-prowler": { id: "goblin-prowler", name: "Gobelin rôdeur", hp: 60, defense: 2, speed: 4, power: 5, res: { slash: 0, pierce: -10, blunt: -15, fire: 0, ice: 0, wind: 10, earth: 0, magic: 0 }, attacks: ["club-hit", "dart"] },
+  "rusted-sentinel": { id: "rusted-sentinel", name: "Sentinelle rouillée", hp: 85, defense: 9, speed: 7, power: 8, res: { slash: 45, pierce: 40, blunt: -30, fire: 10, ice: 15, wind: 20, earth: -15, magic: 5 }, attacks: ["heavy-slam", "shield-bash"] },
+  "cave-bat": { id: "cave-bat", name: "Chauve-souris", hp: 58, defense: 3, speed: 17, power: 7, res: { slash: 0, pierce: -25, blunt: 10, fire: -20, ice: 5, wind: 35, earth: 0, magic: 5 }, attacks: ["sonic-screech", "fang-bite"] },
+  "cliff-harpy": { id: "cliff-harpy", name: "Harpie des falaises", hp: 76, defense: 5, speed: 19, power: 9, res: { slash: 5, pierce: -30, blunt: 10, fire: -15, ice: 5, wind: 50, earth: 20, magic: 5 }, attacks: ["talon-rend", "gale-gust"] },
+  "breeze-spirit": { id: "breeze-spirit", name: "Esprit de brise", hp: 72, defense: 4, speed: 18, power: 8, res: { slash: 25, pierce: 20, blunt: 15, fire: 0, ice: 10, wind: 85, earth: -30, magic: -15 }, attacks: ["gale-gust", "wind-heal"] },
+  "cursed-skeleton": { id: "cursed-skeleton", name: "Squelette maudit", hp: 92, defense: 8, speed: 10, power: 11, res: { slash: 25, pierce: 65, blunt: -40, fire: -30, ice: 55, wind: 10, earth: 10, magic: 0 }, attacks: ["bone-slash", "chill-touch"] },
+  "spectral-priest": { id: "spectral-priest", name: "Prêtre spectral", hp: 84, defense: 5, speed: 12, power: 10, res: { slash: 45, pierce: 45, blunt: 45, fire: -25, ice: 40, wind: 15, earth: 10, magic: -30 }, attacks: ["dark-bolt", "unholy-mend"] },
+  "phantom-looter": { id: "phantom-looter", name: "Pillard fantôme", hp: 88, defense: 6, speed: 15, power: 11, res: { slash: 20, pierce: 35, blunt: 40, fire: -20, ice: 30, wind: 15, earth: 5, magic: -30 }, attacks: ["shadow-stab", "venom-blade"] },
+  "mimic": { id: "mimic", name: "Mimique", hp: 115, defense: 12, speed: 9, power: 13, res: { slash: 35, pierce: 30, blunt: -20, fire: -35, ice: 15, wind: 10, earth: 20, magic: 20 }, attacks: ["crushing-bite", "acid-spit"] },
+  "iron-golem": { id: "iron-golem", name: "Golem de fer", hp: 150, defense: 18, speed: 6, power: 15, res: { slash: 70, pierce: 75, blunt: -25, fire: 30, ice: 25, wind: 20, earth: 35, magic: -35 }, attacks: ["iron-crush", "fortify"] },
+  "kobold-queen": { id: "kobold-queen", name: "Reine des kobolds", hp: 105, defense: 8, speed: 14, power: 12, res: { slash: -15, pierce: 10, blunt: 10, fire: 25, ice: -25, wind: 10, earth: 35, magic: 10 }, attacks: ["pick-strike", "rally-cry"] },
+  "earth-elemental": { id: "earth-elemental", name: "Élémentaire de terre", hp: 145, defense: 16, speed: 7, power: 14, res: { slash: 50, pierce: 55, blunt: -20, fire: 25, ice: 15, wind: -35, earth: 90, magic: 10 }, attacks: ["quake-stomp", "stone-skin"] },
+  "rock-worm": { id: "rock-worm", name: "Ver des roches", hp: 125, defense: 12, speed: 11, power: 13, res: { slash: 15, pierce: -20, blunt: 20, fire: 30, ice: -30, wind: 0, earth: 60, magic: 5 }, attacks: ["tremor-bite", "acid-spit"] },
+  "toxic-slime": { id: "toxic-slime", name: "Slime toxique", hp: 130, defense: 10, speed: 9, power: 13, res: { slash: 20, pierce: 55, blunt: 65, fire: -35, ice: 15, wind: 10, earth: 40, magic: -25 }, attacks: ["toxic-splash", "venom-wave"] },
+  "swamp-hydra": { id: "swamp-hydra", name: "Hydre des marais", hp: 175, defense: 11, speed: 13, power: 16, res: { slash: -20, pierce: 10, blunt: 15, fire: -35, ice: 30, wind: 10, earth: 30, magic: 10 }, attacks: ["hydra-fangs", "venom-wave"] },
+  "storm-griffin": { id: "storm-griffin", name: "Griffon des tempêtes", hp: 145, defense: 10, speed: 23, power: 16, res: { slash: 20, pierce: -20, blunt: 15, fire: 10, ice: 15, wind: 65, earth: -30, magic: 10 }, attacks: ["tempest-dive", "gale-gust"] },
+  "wind-elemental": { id: "wind-elemental", name: "Élémentaire de vent", hp: 130, defense: 8, speed: 25, power: 15, res: { slash: 35, pierce: 35, blunt: 25, fire: -15, ice: 15, wind: 95, earth: -40, magic: 15 }, attacks: ["cyclone-burst", "wind-heal"] },
+  "ice-elemental": { id: "ice-elemental", name: "Élémentaire de glace", hp: 165, defense: 13, speed: 12, power: 16, res: { slash: 25, pierce: 45, blunt: -25, fire: -45, ice: 95, wind: 30, earth: 15, magic: 15 }, attacks: ["frost-nova", "chill-touch"] },
+  "winter-warden": { id: "winter-warden", name: "Gardienne hivernale", hp: 180, defense: 15, speed: 15, power: 17, res: { slash: 30, pierce: 20, blunt: -15, fire: -35, ice: 75, wind: 25, earth: 10, magic: 25 }, attacks: ["glacial-lance", "ice-barrier"] },
+  "salamander": { id: "salamander", name: "Salamandre", hp: 185, defense: 12, speed: 17, power: 18, res: { slash: 10, pierce: -15, blunt: 15, fire: 85, ice: -45, wind: 10, earth: 30, magic: 10 }, attacks: ["flame-lash", "lava-breath"] },
+  "ember-lord": { id: "ember-lord", name: "Seigneur de braise", hp: 220, defense: 15, speed: 15, power: 20, res: { slash: 35, pierce: 20, blunt: 25, fire: 95, ice: -40, wind: 15, earth: 25, magic: -15 }, attacks: ["inferno-wave", "ember-guard"] },
+  "arcane-construct": { id: "arcane-construct", name: "Construct arcanique", hp: 210, defense: 18, speed: 13, power: 19, res: { slash: -20, pierce: 25, blunt: -35, fire: 40, ice: 40, wind: 40, earth: 40, magic: 75 }, attacks: ["arcane-beam", "iron-crush"] },
+  "wandering-archmage": { id: "wandering-archmage", name: "Archimage errant", hp: 195, defense: 11, speed: 18, power: 22, res: { slash: -25, pierce: -30, blunt: 0, fire: 45, ice: 45, wind: 30, earth: 25, magic: 70 }, attacks: ["arcane-storm", "arcane-mend"] },
+  "silver-valkyrie": { id: "silver-valkyrie", name: "Valkyrie d'argent", hp: 215, defense: 15, speed: 22, power: 21, res: { slash: 45, pierce: 20, blunt: -25, fire: 15, ice: 20, wind: 45, earth: -20, magic: 35 }, attacks: ["celestial-slash", "tempest-dive"] },
+  "celestial-guard": { id: "celestial-guard", name: "Garde céleste", hp: 245, defense: 20, speed: 14, power: 20, res: { slash: 55, pierce: 55, blunt: 30, fire: -20, ice: 25, wind: 25, earth: 30, magic: -30 }, attacks: ["halberd-thrust", "fortify"] },
+  "shattered-titan": { id: "shattered-titan", name: "Titan brisé", hp: 290, defense: 22, speed: 10, power: 24, res: { slash: 60, pierce: 60, blunt: 20, fire: 35, ice: 20, wind: -25, earth: 60, magic: -35 }, attacks: ["titan-slam", "quake-stomp"] },
+  "abyssal-eye": { id: "abyssal-eye", name: "Œil abyssal", hp: 230, defense: 12, speed: 20, power: 23, res: { slash: -20, pierce: -35, blunt: 15, fire: 40, ice: 40, wind: 25, earth: 25, magic: 65 }, attacks: ["void-gaze", "dark-bolt"] },
+  "primordial-guardian": { id: "primordial-guardian", name: "Gardien primordial", hp: 360, defense: 20, speed: 17, power: 26, res: { slash: 35, pierce: 35, blunt: 35, fire: 50, ice: 50, wind: 50, earth: 50, magic: 20 }, attacks: ["primal-burst", "titan-slam", "arcane-mend"] },
+  "warlord": { id: "warlord", name: "Seigneur de guerre", hp: 330, defense: 22, speed: 18, power: 27, res: { slash: 55, pierce: 45, blunt: 40, fire: 20, ice: -20, wind: 15, earth: 25, magic: -30 }, attacks: ["warlord-cleave", "rally-cry"] },
+  "obsidian-colossus": { id: "obsidian-colossus", name: "Colosse d'obsidienne", hp: 390, defense: 26, speed: 11, power: 28, res: { slash: 65, pierce: 65, blunt: -30, fire: 80, ice: -25, wind: 20, earth: 55, magic: 20 }, attacks: ["obsidian-smash", "fortify"] },
+  "elemental-avatar": { id: "elemental-avatar", name: "Avatar élémentaire", hp: 350, defense: 18, speed: 21, power: 29, res: { slash: -20, pierce: -20, blunt: -20, fire: 60, ice: 60, wind: 60, earth: 60, magic: 45 }, attacks: ["primal-burst", "cyclone-burst", "frost-nova"] },
+  "void-archon": { id: "void-archon", name: "Archonte du vide", hp: 340, defense: 17, speed: 23, power: 30, res: { slash: 20, pierce: 20, blunt: -25, fire: -25, ice: 45, wind: 45, earth: 20, magic: 80 }, attacks: ["void-gaze", "arcane-storm", "arcane-mend"] },
+  "shadow-reaper": { id: "shadow-reaper", name: "Faucheur d'ombres", hp: 360, defense: 18, speed: 28, power: 31, res: { slash: 45, pierce: 45, blunt: 15, fire: -25, ice: 25, wind: 50, earth: 15, magic: -20 }, attacks: ["shadow-reap", "venom-blade"] },
+  "chaos-sphinx": { id: "chaos-sphinx", name: "Sphinx du chaos", hp: 410, defense: 21, speed: 20, power: 30, res: { slash: 25, pierce: -25, blunt: 40, fire: 30, ice: -20, wind: 25, earth: 50, magic: 55 }, attacks: ["chaos-riddle", "inferno-wave"] },
+  "telluric-behemoth": { id: "telluric-behemoth", name: "Béhémoth tellurique", hp: 470, defense: 28, speed: 13, power: 34, res: { slash: 60, pierce: 60, blunt: 30, fire: 40, ice: 20, wind: -35, earth: 90, magic: -25 }, attacks: ["cataclysm-quake", "stone-skin"] },
+  "ash-dragon": { id: "ash-dragon", name: "Dragon de cendre", hp: 450, defense: 23, speed: 24, power: 35, res: { slash: 30, pierce: -20, blunt: 25, fire: 90, ice: -40, wind: 40, earth: 45, magic: 25 }, attacks: ["ash-breath", "talon-rend"] },
+  "eternal-sovereign": { id: "eternal-sovereign", name: "Souverain éternel", hp: 540, defense: 26, speed: 22, power: 38, res: { slash: 50, pierce: 50, blunt: 50, fire: 45, ice: 45, wind: 45, earth: 45, magic: 55 }, attacks: ["sovereign-judgment", "celestial-slash", "arcane-mend"] },
+  "soul-architect": { id: "soul-architect", name: "Architecte des âmes", hp: 500, defense: 24, speed: 25, power: 37, res: { slash: 30, pierce: 30, blunt: -20, fire: -20, ice: 55, wind: 55, earth: 30, magic: 75 }, attacks: ["soul-shatter", "void-gaze", "unholy-mend"] }
 };
 
 export const ATTACKS = [
@@ -188,7 +386,7 @@ export const ATTACKS = [
   { id: "ice-spear", name: "Lance de glace", type: "magic", damage: "ice", element: "ice", power: 17, accuracy: 93, mana: 9, classId: "iceMage", status: ["slow"], desc: "Un projectile glacé du Mage de glace." },
   { id: "wind-cyclone", name: "Cyclone tranchant", type: "magic", damage: "wind", element: "wind", power: 17, accuracy: 97, mana: 8, classId: "windMage", desc: "Un courant violent du Mage de vent." },
   { id: "earth-shard", name: "Éclat tellurique", type: "magic", damage: "earth", element: "earth", power: 19, accuracy: 86, mana: 10, classId: "earthMage", status: ["defenseDown"], desc: "Une masse de terre condensée qui fissure la défense." },
-  { id: "origin-ray", name: "Rayon des origines", type: "magic", damage: "magic", power: 24, accuracy: 89, mana: 13, classId: "primordial", desc: "La puissance des quatre éléments réunis." },
+  { id: "origin-ray", name: "Rayon des origines", type: "magic", damage: "magic", power: 24, accuracy: 89, mana: 13, classId: "primordial", status: ["burn", "slow", "defenseDown"], desc: "La puissance des quatre éléments réunis. Applique Brûlure, Ralentissement et Défense réduite." },
   { id: "lucky-punch", name: "Lucky Punch", type: "physical", damage: "blunt", power: 6, accuracy: 88, mana: 0, classId: "luckyman", luckScaling: 0.6, luckCritBonus: 10, desc: "Un coup imprévisible dont la puissance et les chances de critique augmentent avec la Chance." },
   { id: "gold-rain", name: "Pluie d'or", type: "physical", damage: "blunt", power: 16, accuracy: 95, mana: 0, goldCost: 15, luckScaling: 0.7, goldScaling: 0.04, classId: "richman", desc: "Projette 15 pièces d'or à pleine puissance. Les dégâts augmentent avec votre Chance et votre or en poche." },
   { id: "fate-draw", name: "Tirage du destin", type: "magic", damage: "magic", power: 15, accuracy: 96, mana: 8, luckScaling: 0.9, luckCritBonus: 18, randomStatus: ["burn", "slow", "poison", "defenseDown"], classId: "fateProdigy", desc: "Manipule le destin pour frapper avec une chance critique décuplée et infliger une altération aléatoire." },
@@ -277,55 +475,6 @@ export const ENEMY_ATTACKS = {
   "soul-shatter": { id: "soul-shatter", name: "Brisure d'âme", type: "magic", damage: "magic", power: 16, accuracy: 95, target: "single", status: ["slow"], statusChance: 0.5 }
 };
 
-export const CREATURES = {
-  "ancient-wolf": { id: "ancient-wolf", name: "Loup ancien", hp: 62, defense: 3, speed: 5, power: 5, res: { slash: -15, pierce: 0, blunt: 0, fire: -25, ice: 10, wind: 5, earth: 10, magic: 0 }, attacks: ["bite", "claw"] },
-  "goblin-prowler": { id: "goblin-prowler", name: "Gobelin rôdeur", hp: 60, defense: 2, speed: 4, power: 5, res: { slash: 0, pierce: -10, blunt: -15, fire: 0, ice: 0, wind: 10, earth: 0, magic: 0 }, attacks: ["club-hit", "dart"] },
-  "rusted-sentinel": { id: "rusted-sentinel", name: "Sentinelle rouillée", hp: 85, defense: 9, speed: 7, power: 8, res: { slash: 45, pierce: 40, blunt: -30, fire: 10, ice: 15, wind: 20, earth: -15, magic: 5 }, attacks: ["heavy-slam", "shield-bash"] },
-  "cave-bat": { id: "cave-bat", name: "Chauve-souris", hp: 58, defense: 3, speed: 17, power: 7, res: { slash: 0, pierce: -25, blunt: 10, fire: -20, ice: 5, wind: 35, earth: 0, magic: 5 }, attacks: ["sonic-screech", "fang-bite"] },
-  "cliff-harpy": { id: "cliff-harpy", name: "Harpie des falaises", hp: 76, defense: 5, speed: 19, power: 9, res: { slash: 5, pierce: -30, blunt: 10, fire: -15, ice: 5, wind: 50, earth: 20, magic: 5 }, attacks: ["talon-rend", "gale-gust"] },
-  "breeze-spirit": { id: "breeze-spirit", name: "Esprit de brise", hp: 72, defense: 4, speed: 18, power: 8, res: { slash: 25, pierce: 20, blunt: 15, fire: 0, ice: 10, wind: 85, earth: -30, magic: -15 }, attacks: ["gale-gust", "wind-heal"] },
-  "cursed-skeleton": { id: "cursed-skeleton", name: "Squelette maudit", hp: 92, defense: 8, speed: 10, power: 11, res: { slash: 25, pierce: 65, blunt: -40, fire: -30, ice: 55, wind: 10, earth: 10, magic: 0 }, attacks: ["bone-slash", "chill-touch"] },
-  "spectral-priest": { id: "spectral-priest", name: "Prêtre spectral", hp: 84, defense: 5, speed: 12, power: 10, res: { slash: 45, pierce: 45, blunt: 45, fire: -25, ice: 40, wind: 15, earth: 10, magic: -30 }, attacks: ["dark-bolt", "unholy-mend"] },
-  "phantom-looter": { id: "phantom-looter", name: "Pillard fantôme", hp: 88, defense: 6, speed: 15, power: 11, res: { slash: 20, pierce: 35, blunt: 40, fire: -20, ice: 30, wind: 15, earth: 5, magic: -30 }, attacks: ["shadow-stab", "venom-blade"] },
-  "mimic": { id: "mimic", name: "Mimique", hp: 115, defense: 12, speed: 9, power: 13, res: { slash: 35, pierce: 30, blunt: -20, fire: -35, ice: 15, wind: 10, earth: 20, magic: 20 }, attacks: ["crushing-bite", "acid-spit"] },
-  "iron-golem": { id: "iron-golem", name: "Golem de fer", hp: 150, defense: 18, speed: 6, power: 15, res: { slash: 70, pierce: 75, blunt: -25, fire: 30, ice: 25, wind: 20, earth: 35, magic: -35 }, attacks: ["iron-crush", "fortify"] },
-  "kobold-queen": { id: "kobold-queen", name: "Reine des kobolds", hp: 105, defense: 8, speed: 14, power: 12, res: { slash: -15, pierce: 10, blunt: 10, fire: 25, ice: -25, wind: 10, earth: 35, magic: 10 }, attacks: ["pick-strike", "rally-cry"] },
-  "earth-elemental": { id: "earth-elemental", name: "Élémentaire de terre", hp: 145, defense: 16, speed: 7, power: 14, res: { slash: 50, pierce: 55, blunt: -20, fire: 25, ice: 15, wind: -35, earth: 90, magic: 10 }, attacks: ["quake-stomp", "stone-skin"] },
-  "rock-worm": { id: "rock-worm", name: "Ver des roches", hp: 125, defense: 12, speed: 11, power: 13, res: { slash: 15, pierce: -20, blunt: 20, fire: 30, ice: -30, wind: 0, earth: 60, magic: 5 }, attacks: ["tremor-bite", "acid-spit"] },
-  "toxic-slime": { id: "toxic-slime", name: "Slime toxique", hp: 130, defense: 10, speed: 9, power: 13, res: { slash: 20, pierce: 55, blunt: 65, fire: -35, ice: 15, wind: 10, earth: 40, magic: -25 }, attacks: ["toxic-splash", "venom-wave"] },
-  "swamp-hydra": { id: "swamp-hydra", name: "Hydre des marais", hp: 175, defense: 11, speed: 13, power: 16, res: { slash: -20, pierce: 10, blunt: 15, fire: -35, ice: 30, wind: 10, earth: 30, magic: 10 }, attacks: ["hydra-fangs", "venom-wave"] },
-  "storm-griffin": { id: "storm-griffin", name: "Griffon des tempêtes", hp: 145, defense: 10, speed: 23, power: 16, res: { slash: 20, pierce: -20, blunt: 15, fire: 10, ice: 15, wind: 65, earth: -30, magic: 10 }, attacks: ["tempest-dive", "gale-gust"] },
-  "wind-elemental": { id: "wind-elemental", name: "Élémentaire de vent", hp: 130, defense: 8, speed: 25, power: 15, res: { slash: 35, pierce: 35, blunt: 25, fire: -15, ice: 15, wind: 95, earth: -40, magic: 15 }, attacks: ["cyclone-burst", "wind-heal"] },
-  "ice-elemental": { id: "ice-elemental", name: "Élémentaire de glace", hp: 165, defense: 13, speed: 12, power: 16, res: { slash: 25, pierce: 45, blunt: -25, fire: -45, ice: 95, wind: 30, earth: 15, magic: 15 }, attacks: ["frost-nova", "chill-touch"] },
-  "winter-warden": { id: "winter-warden", name: "Gardienne hivernale", hp: 180, defense: 15, speed: 15, power: 17, res: { slash: 30, pierce: 20, blunt: -15, fire: -35, ice: 75, wind: 25, earth: 10, magic: 25 }, attacks: ["glacial-lance", "ice-barrier"] },
-  "salamander": { id: "salamander", name: "Salamandre", hp: 185, defense: 12, speed: 17, power: 18, res: { slash: 10, pierce: -15, blunt: 15, fire: 85, ice: -45, wind: 10, earth: 30, magic: 10 }, attacks: ["flame-lash", "lava-breath"] },
-  "ember-lord": { id: "ember-lord", name: "Seigneur de braise", hp: 220, defense: 15, speed: 15, power: 20, res: { slash: 35, pierce: 20, blunt: 25, fire: 95, ice: -40, wind: 15, earth: 25, magic: -15 }, attacks: ["inferno-wave", "ember-guard"] },
-  "arcane-construct": { id: "arcane-construct", name: "Construct arcanique", hp: 210, defense: 18, speed: 13, power: 19, res: { slash: -20, pierce: 25, blunt: -35, fire: 40, ice: 40, wind: 40, earth: 40, magic: 75 }, attacks: ["arcane-beam", "iron-crush"] },
-  "wandering-archmage": { id: "wandering-archmage", name: "Archimage errant", hp: 195, defense: 11, speed: 18, power: 22, res: { slash: -25, pierce: -30, blunt: 0, fire: 45, ice: 45, wind: 30, earth: 25, magic: 70 }, attacks: ["arcane-storm", "arcane-mend"] },
-  "silver-valkyrie": { id: "silver-valkyrie", name: "Valkyrie d'argent", hp: 215, defense: 15, speed: 22, power: 21, res: { slash: 45, pierce: 20, blunt: -25, fire: 15, ice: 20, wind: 45, earth: -20, magic: 35 }, attacks: ["celestial-slash", "tempest-dive"] },
-  "celestial-guard": { id: "celestial-guard", name: "Garde céleste", hp: 245, defense: 20, speed: 14, power: 20, res: { slash: 55, pierce: 55, blunt: 30, fire: -20, ice: 25, wind: 25, earth: 30, magic: -30 }, attacks: ["halberd-thrust", "fortify"] },
-  "shattered-titan": { id: "shattered-titan", name: "Titan brisé", hp: 290, defense: 22, speed: 10, power: 24, res: { slash: 60, pierce: 60, blunt: 20, fire: 35, ice: 20, wind: -25, earth: 60, magic: -35 }, attacks: ["titan-slam", "quake-stomp"] },
-  "abyssal-eye": { id: "abyssal-eye", name: "Œil abyssal", hp: 230, defense: 12, speed: 20, power: 23, res: { slash: -20, pierce: -35, blunt: 15, fire: 40, ice: 40, wind: 25, earth: 25, magic: 65 }, attacks: ["void-gaze", "dark-bolt"] },
-  "primordial-guardian": { id: "primordial-guardian", name: "Gardien primordial", hp: 360, defense: 20, speed: 17, power: 26, res: { slash: 35, pierce: 35, blunt: 35, fire: 50, ice: 50, wind: 50, earth: 50, magic: 20 }, attacks: ["primal-burst", "titan-slam", "arcane-mend"] },
-  "warlord": { id: "warlord", name: "Seigneur de guerre", hp: 330, defense: 22, speed: 18, power: 27, res: { slash: 55, pierce: 45, blunt: 40, fire: 20, ice: -20, wind: 15, earth: 25, magic: -30 }, attacks: ["warlord-cleave", "rally-cry"] },
-  "obsidian-colossus": { id: "obsidian-colossus", name: "Colosse d'obsidienne", hp: 390, defense: 26, speed: 11, power: 28, res: { slash: 65, pierce: 65, blunt: -30, fire: 80, ice: -25, wind: 20, earth: 55, magic: 20 }, attacks: ["obsidian-smash", "fortify"] },
-  "elemental-avatar": { id: "elemental-avatar", name: "Avatar élémentaire", hp: 350, defense: 18, speed: 21, power: 29, res: { slash: -20, pierce: -20, blunt: -20, fire: 60, ice: 60, wind: 60, earth: 60, magic: 45 }, attacks: ["primal-burst", "cyclone-burst", "frost-nova"] },
-  "void-archon": { id: "void-archon", name: "Archonte du vide", hp: 340, defense: 17, speed: 23, power: 30, res: { slash: 20, pierce: 20, blunt: -25, fire: -25, ice: 45, wind: 45, earth: 20, magic: 80 }, attacks: ["void-gaze", "arcane-storm", "arcane-mend"] },
-  "shadow-reaper": { id: "shadow-reaper", name: "Faucheur d'ombres", hp: 360, defense: 18, speed: 28, power: 31, res: { slash: 45, pierce: 45, blunt: 15, fire: -25, ice: 25, wind: 50, earth: 15, magic: -20 }, attacks: ["shadow-reap", "venom-blade"] },
-  "chaos-sphinx": { id: "chaos-sphinx", name: "Sphinx du chaos", hp: 410, defense: 21, speed: 20, power: 30, res: { slash: 25, pierce: -25, blunt: 40, fire: 30, ice: -20, wind: 25, earth: 50, magic: 55 }, attacks: ["chaos-riddle", "inferno-wave"] },
-  "telluric-behemoth": { id: "telluric-behemoth", name: "Béhémoth tellurique", hp: 470, defense: 28, speed: 13, power: 34, res: { slash: 60, pierce: 60, blunt: 30, fire: 40, ice: 20, wind: -35, earth: 90, magic: -25 }, attacks: ["cataclysm-quake", "stone-skin"] },
-  "ash-dragon": { id: "ash-dragon", name: "Dragon de cendre", hp: 450, defense: 23, speed: 24, power: 35, res: { slash: 30, pierce: -20, blunt: 25, fire: 90, ice: -40, wind: 40, earth: 45, magic: 25 }, attacks: ["ash-breath", "talon-rend"] },
-  "eternal-sovereign": { id: "eternal-sovereign", name: "Souverain éternel", hp: 540, defense: 26, speed: 22, power: 38, res: { slash: 50, pierce: 50, blunt: 50, fire: 45, ice: 45, wind: 45, earth: 45, magic: 55 }, attacks: ["sovereign-judgment", "celestial-slash", "arcane-mend"] },
-  "soul-architect": { id: "soul-architect", name: "Architecte des âmes", hp: 500, defense: 24, speed: 25, power: 37, res: { slash: 30, pierce: 30, blunt: -20, fire: -20, ice: 55, wind: 55, earth: 30, magic: 75 }, attacks: ["soul-shatter", "void-gaze", "unholy-mend"] }
-};
-
-export const COMPANIONS = [
-  { id: "lyra", name: "Lyra l'Herboriste", role: "Soutien", hp: 90, maxHp: 90, mana: 55, maxMana: 55, speed: 11, defense: 5, power: 8, magicPower: 14, attacks: ["heal", "wind", "ice"], auto: true, unlockCost: 150, combatCost: 20, description: "Soigne les alliés blessés et ralentit les ennemis." },
-  { id: "kael", name: "Kael le Rempart", role: "Avant-garde", hp: 135, maxHp: 135, mana: 30, maxMana: 30, speed: 8, defense: 12, power: 14, magicPower: 2, attacks: ["smash", "guard", "hammerer-smash"], auto: true, unlockCost: 220, combatCost: 30, description: "Encaisse les coups et assène des dégâts contondants." },
-  { id: "sylva", name: "Sylva la Pisteur", role: "Tireuse", hp: 92, maxHp: 92, mana: 35, maxMana: 35, speed: 16, defense: 6, power: 13, magicPower: 4, attacks: ["pierce", "shot", "rogue-strike"], auto: true, unlockCost: 280, combatCost: 40, description: "Très rapide, excelle contre les cibles vulnérables au perçant." },
-  { id: "ignis", name: "Ignis le Pyromancien", role: "Mage", hp: 85, maxHp: 85, mana: 65, maxMana: 65, speed: 12, defense: 4, power: 10, magicPower: 18, attacks: ["fire", "fire-sphere", "slash"], auto: true, unlockCost: 360, combatCost: 55, description: "Inflige de lourds dégâts de feu et des brûlures." }
-];
-
 export const COOP_ENCOUNTERS = [
   { id: "frost-flame-lords", name: "Seigneurs des Élémentaires", difficulty: 8, description: "Duo feu & glace coordonnant brûlures et ralentissements.", enemies: ["ember-lord", "winter-warden"], hpScale: 1.5, reward: ["ember-pendant", "frost-orb", "primal-heart"] },
   { id: "iron-arcane-duo", name: "Gardiens de la Citadelle", difficulty: 10, description: "Un colosse blindé aux frappes physiques et un archimage de soutien.", enemies: ["iron-golem", "wandering-archmage"], hpScale: 1.65, reward: ["guardian-mail", "arcane-robe", "focus-tome"] },
@@ -333,8 +482,17 @@ export const COOP_ENCOUNTERS = [
   { id: "primordial-pantheon", name: "Souverains des Origines", difficulty: 15, description: "Le duo mythique ultime combinant flammes cendreuses et jugement éternel.", enemies: ["ash-dragon", "eternal-sovereign"], hpScale: 1.5, reward: ["primal-heart", "mage-focus", "warrior-blade"] }
 ];
 
-export const STATUS = { burn: "Brûlure", slow: "Ralentissement", stun: "Étourdissement", poison: "Poison", defenseDown: "Défense réduite", guard: "Protection" };
+export const STATUS = {
+  burn: "Brûlure",
+  slow: "Ralentissement",
+  stun: "Étourdissement",
+  poison: "Poison",
+  defenseDown: "Défense réduite",
+  guard: "Protection"
+};
+
 export const emptyMastery = keys => Object.fromEntries(keys.map(id => [id, { xp: 0 }]));
+
 export const GAMBLER_BETS = {
   prudent: { label: "Pari prudent", description: "Miser au moins 10 po ou 20% de votre or pour un gain sûr.", betRatio: 0.20, minBet: 10, multiplier: 1.5, baseChance: 0.62, maxCap: 0.95 },
   moderate: { label: "Pari modéré", description: "Miser au moins 25 po ou 35% de votre or pour doubler la mise.", betRatio: 0.35, minBet: 25, multiplier: 2.0, baseChance: 0.48, maxCap: 0.92 },
@@ -344,4 +502,8 @@ export const GAMBLER_BETS = {
   jackpot: { label: "Coup de folie", description: "Miser l'intégralité de votre fortune (minimum 150 po) sur un tirage extrême.", betRatio: 1.0, minBet: 150, multiplier: 7.0, baseChance: 0.08, maxCap: 0.65 }
 };
 
-export const CLASS_WEAPON_TRAINING = { warrior: ["sword", "axe", "hammer", "spear"], ranger: ["bow", "dagger"], mage: ["catalyst"] };
+export const CLASS_WEAPON_TRAINING = {
+  warrior: ["sword", "axe", "hammer", "spear"],
+  ranger: ["bow", "dagger"],
+  mage: ["catalyst"]
+};

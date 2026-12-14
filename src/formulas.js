@@ -1,11 +1,7 @@
-import {
-  CLASSES, JOBS, STATS, STAT_LABELS, PASSIVE_LABELS, WEAPONS, ELEMENTS, MASTERY_DOMAINS
-} from "./game-data.js";
+import { CLASSES, JOBS, STATS, STAT_LABELS, PASSIVE_LABELS, WEAPONS, ELEMENTS, MASTERY_DOMAINS } from "./game-data.js";
 import { fmtNumber, statName } from "./game-helpers.js";
 import { save, equippedBonuses } from "./state.js";
-import {
-  level, heritageProgress, heritageAcquired
-} from "./progression.js";
+import { level, heritageProgress, heritageAcquired, skillLevelBonuses } from "./progression.js";
 
 export function historicalLevel(id) {
   return save.legacy.heritageDomains?.[id]?.lastLevel || level(save.legacy.masteryBonuses?.[id]?.bestXp || 0);
@@ -71,29 +67,31 @@ export function totals() {
   if (!r) return {};
   const eq = equippedBonuses();
   const s = { ...r.stats };
-  Object.entries(eq).forEach(([k, v]) => s[k] = (s[k] || 0) + v);
+  Object.entries(eq).forEach(([k, v]) => (s[k] = (s[k] || 0) + v));
   const inherited = inheritedBonuses();
+  const skill = skillLevelBonuses(r);
+
   return {
     ...s,
-    accuracy: 80 + s.agility * 2 + (eq.accuracy || 0) + (inherited.accuracy || 0),
-    evasion: 3 + s.agility + (eq.evasion || 0) + (inherited.evasion || 0),
+    accuracy: 80 + s.agility * 2 + (eq.accuracy || 0) + (inherited.accuracy || 0) + (skill.accuracy || 0),
+    evasion: 3 + s.agility + (eq.evasion || 0) + (inherited.evasion || 0) + (skill.evasion || 0),
     crit: 3 + s.luck * 0.4 + (eq.crit || 0),
     critDamage: 150 + s.strength * 2 + (eq.critDamage || 0),
-    attackSpeed: 10 + s.agility + (eq.attackSpeed || 0),
-    defense: s.constitution * 2 + (eq.defense || 0) + (inherited.defense || 0),
+    attackSpeed: 10 + s.agility + (eq.attackSpeed || 0) + (skill.attackSpeed || 0),
+    defense: s.constitution * 2 + (eq.defense || 0) + (inherited.defense || 0) + (skill.defense || 0),
     lifeRegen: Math.floor(s.constitution / 5) + (eq.lifeRegen || 0) + (inherited.lifeRegen || 0),
     maxMana: 25 + s.magic * 4 + s.knowledge * 2 + (eq.maxMana || 0) + (inherited.maxMana || 0),
-    manaRegen: 2 + Math.floor(s.magic / 5) + (eq.manaRegen || 0) + (inherited.manaRegen || 0),
-    magicPower: s.magic * 2 + s.knowledge + (eq.magicPower || 0) + (inherited.magicPower || 0),
+    manaRegen: 2 + Math.floor(s.magic / 5) + (eq.manaRegen || 0) + (inherited.manaRegen || 0) + (skill.manaRegen || 0),
+    magicPower: s.magic * 2 + s.knowledge + (eq.magicPower || 0) + (inherited.magicPower || 0) + (skill.magicPower || 0),
     magicResistance: s.magic + s.knowledge / 2 + (eq.magicResistance || 0),
     slashRes: Math.floor(s.constitution / 2) + (eq.slashRes || 0),
     pierceRes: Math.floor(s.agility / 2) + (eq.pierceRes || 0),
-    bluntRes: Math.floor(s.strength / 3) + (eq.bluntRes || 0) + (inherited.bluntRes || 0),
-    fireRes: Math.floor(s.magic / 3) + (eq.fireRes || 0) + (inherited.fireRes || 0),
-    iceRes: Math.floor(s.magic / 3) + (eq.iceRes || 0) + (inherited.iceRes || 0),
-    windRes: Math.floor(s.agility / 3) + (eq.windRes || 0) + (inherited.windRes || 0),
-    earthRes: Math.floor(s.constitution / 3) + (eq.earthRes || 0) + (inherited.earthRes || 0),
-    damage: inherited.damage || 0
+    bluntRes: Math.floor(s.strength / 3) + (eq.bluntRes || 0) + (inherited.bluntRes || 0) + (skill.bluntRes || 0),
+    fireRes: Math.floor(s.magic / 3) + (eq.fireRes || 0) + (inherited.fireRes || 0) + (skill.fireRes || 0),
+    iceRes: Math.floor(s.magic / 3) + (eq.iceRes || 0) + (inherited.iceRes || 0) + (skill.iceRes || 0),
+    windRes: Math.floor(s.agility / 3) + (eq.windRes || 0) + (inherited.windRes || 0) + (skill.windRes || 0),
+    earthRes: Math.floor(s.constitution / 3) + (eq.earthRes || 0) + (inherited.earthRes || 0) + (skill.earthRes || 0),
+    damage: (inherited.damage || 0) + (skill.damage || 0)
   };
 }
 
@@ -110,9 +108,11 @@ export function estimatedWork() {
 }
 
 export function fmtPassiveValues(values) {
-  return Object.entries(values)
-    .map(([key, value]) => `${value >= 0 ? "+" : ""}${fmtNumber(value)} ${PASSIVE_LABELS[key] || statName(key)}`)
-    .join(", ") || "Aucun effet";
+  return (
+    Object.entries(values)
+      .map(([key, value]) => `${value >= 0 ? "+" : ""}${fmtNumber(value)} ${PASSIVE_LABELS[key] || statName(key)}`)
+      .join(", ") || "Aucun effet"
+  );
 }
 
 export { level, masteryText, masteryDomain, heritageAcquired } from "./progression.js";

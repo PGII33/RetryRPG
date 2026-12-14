@@ -1,22 +1,13 @@
-import { COMPANIONS, ZONES, BASE_WIN_XP, BASE_DIFFICULTY_BONUS_XP } from "./game-data.js";
-import { notify, fmtGold, item, itemName } from "./game-helpers.js";
+import { COMPANIONS, ELEMENTALS, ZONES, BASE_WIN_XP, BASE_DIFFICULTY_BONUS_XP } from "./game-data.js";
+import { notify, fmtGold, fmtNumber, item, itemName } from "./game-helpers.js";
 import { save, combat, setCombat, persist, runState, addItem } from "./state.js";
 import { totals } from "./formulas.js";
+import { elementalStats } from "./progression.js";
 import { gainClassXp, advanceYear, die, log, addShopItem, completeAction, spendGold } from "./actions.js";
 import { sendCoopState, sendCoopFinish } from "./coop.js";
 import { renderGame } from "./ui.js";
-import {
-  attachCombatGetters,
-  enemiesForZone,
-  buildPlayerAlly,
-  buildCompanionAlly
-} from "./combat-units.js";
-import {
-  buildTurnQueue,
-  advanceTurnQueue,
-  clearStepTimer,
-  registerFinishCombat
-} from "./combat-engine.js";
+import { attachCombatGetters, enemiesForZone, buildPlayerAlly, buildCompanionAlly, buildElementalAlly } from "./combat-units.js";
+import { buildTurnQueue, advanceTurnQueue, clearStepTimer, registerFinishCombat } from "./combat-engine.js";
 
 export * from "./combat-statuses.js";
 export * from "./combat-units.js";
@@ -40,6 +31,15 @@ export function startCombat(zoneId, force = false) {
     .map(cid => COMPANIONS.find(c => c.id === cid))
     .filter(Boolean);
   const totalMercenaryCost = selectedConfigs.reduce((sum, c) => sum + (c.combatCost || 0), 0);
+
+  const unlockedElems = r.unlockedElementals || [];
+  const validSelectedElemIds = (r.selectedElementals || [])
+    .filter(eid => unlockedElems.includes(eid))
+    .slice(0, Math.max(0, 2 - validSelectedIds.length));
+  r.selectedElementals = validSelectedElemIds;
+  const selectedElementalConfigs = validSelectedElemIds
+    .map(eid => ELEMENTALS.find(e => e.id === eid))
+    .filter(Boolean);
 
   if (force && (r.gold || 0) < totalMercenaryCost) {
     return notify(`Or insuffisant pour payer la solde de vos mercenaires (${fmtGold(totalMercenaryCost)} requis, ${fmtGold(r.gold || 0)} disponibles).`);
@@ -75,8 +75,22 @@ export function startCombat(zoneId, force = false) {
       spendGold(cost);
       paidTotal += cost;
       paidCompanions.push(comp);
-}    else {
+    } else {
       unpaidNames.push(`${comp.name} (${fmtGold(cost)})`);
+    }
+  }
+
+  const paidElementals = [];
+  const unsummonedElemNames = [];
+  let paidManaTotal = 0;
+  for (const elem of selectedElementalConfigs) {
+    const cost = elementalStats(elem, r).combatManaCost;
+    if ((r.mana || 0) >= cost) {
+      r.mana = Math.max(0, (r.mana || 0) - cost);
+      paidManaTotal += cost;
+      paidElementals.push(elem);
+    } else {
+      unsummonedElemNames.push(`${elem.name} (${fmtNumber(cost)} mana)`);
     }
   }
 
@@ -84,7 +98,10 @@ export function startCombat(zoneId, force = false) {
   const companions = paidCompanions
     .map((comp, idx) => buildCompanionAlly(comp.id, idx + 1, r))
     .filter(Boolean);
-  const allies = [buildPlayerAlly(r), ...companions];
+  const elementals = paidElementals
+    .map((elem, idx) => buildElementalAlly(elem.id, companions.length + idx + 1, r))
+    .filter(Boolean);
+  const allies = [buildPlayerAlly(r), ...companions, ...elementals];
 
   const initialLogs = [
     `Entrée dans ${z.name}. Rencontre contre ${enemies.map(e => e.name).join(", ")} (${Math.round(chance * 100)}%).`
@@ -95,6 +112,13 @@ export function startCombat(zoneId, force = false) {
   }
   if (unpaidNames.length) {
     initialLogs.unshift(`Solde impayée : ${unpaidNames.join(", ")} refuse(nt) de combattre.`);
+  }
+  if (paidManaTotal > 0) {
+    initialLogs.unshift(`Invocation des élémentaires : -${fmtNumber(paidManaTotal)} mana.`);
+    log(`Invocation des élémentaires pour ${z.name} : -${fmtNumber(paidManaTotal)} mana.`);
+  }
+  if (unsummonedElemNames.length) {
+    initialLogs.unshift(`Mana insuffisant : ${unsummonedElemNames.join(", ")} n'a/n'ont pas pu être invoqué(s).`);
   }
 
   const combatObj = attachCombatGetters({
@@ -130,7 +154,9 @@ export function finishCombat(win) {
   c.finished = true;
   c.waitingForAllyIndex = null;
   c.isStepping = false;
-  (c.enemies || []).forEach(e => { e.statuses = []; });
+  (c.enemies || []).forEach(e => {
+    e.statuses = [];
+  });
   if (r) r.statuses = [];
 
   if (!win) {

@@ -1,43 +1,68 @@
-import { STATS, STAT_LABELS, WEAPONS, ELEMENTS, ZONES, ATTACKS, COMPANIONS, COOP_ENCOUNTERS, RES_KEYS, MASTERY_DOMAINS, STATUS } from "./game-data.js";
+import { STATS, STAT_LABELS, WEAPONS, ELEMENTS, ZONES, ATTACKS, COMPANIONS, ELEMENTALS, COOP_ENCOUNTERS, RES_KEYS, MASTERY_DOMAINS, STATUS } from "./game-data.js";
 import { esc, fmtGold, fmtNumber, statName, itemName } from "./game-helpers.js";
 import { save, combat, equippedBonuses } from "./state.js";
-import { totals, masteryText } from "./formulas.js";
-import { attackAvailability, classProgressionHistory, hasEquippedWeapon, attackMasteryStats, effectiveAttackPower } from "./progression.js";
+import { totals, masteryText, level, fmtPassiveValues } from "./formulas.js";
+import { attackAvailability, classProgressionHistory, hasEquippedWeapon, attackMasteryStats, effectiveAttackPower, elementalStats } from "./progression.js";
 import { coopState, isCoopConnected } from "./coop.js";
 import { zoneCard, effectiveAttackCost, attackTagsMarkup, formatAttackDetails } from "./ui-shared.js";
 
 function companionSelectorMarkup() {
   const r = save.run;
   const unlocked = r.unlockedCompanions || [];
+  const unlockedElems = r.unlockedElementals || [];
   const hiredCompanions = COMPANIONS.filter(c => unlocked.includes(c.id));
+  const boundElementals = ELEMENTALS.filter(e => unlockedElems.includes(e.id));
   const selected = (r.selectedCompanions || []).filter(id => unlocked.includes(id));
+  const selectedElems = (r.selectedElementals || []).filter(id => unlockedElems.includes(id));
+  const totalSelected = selected.length + selectedElems.length;
+
   const totalUpkeep = selected.reduce((sum, id) => {
     const comp = COMPANIONS.find(c => c.id === id);
     return sum + (comp?.combatCost || 0);
   }, 0);
+  const totalManaUpkeep = selectedElems.reduce((sum, id) => {
+    const elem = ELEMENTALS.find(e => e.id === id);
+    return sum + (elem ? elementalStats(elem, r).combatManaCost : 0);
+  }, 0);
 
-  if (!hiredCompanions.length) {
+  if (!hiredCompanions.length && !boundElementals.length) {
     return `<div class="panel">
-      <h2>Mercenaires engagés (0/2)</h2>
-      <p class="muted">Aucun mercenaire engagé pour cette vie. Rendez-vous dans l'onglet <b>Commerce</b> pour signer un contrat de mercenaire.</p>
+      <h2>Alliés et invocations (0/2)</h2>
+      <p class="muted">Aucun mercenaire engagé ni élémentaire lié pour cette vie. Rendez-vous dans l'onglet <b>Commerce</b> pour recruter des mercenaires ou invoquer des élémentaires.</p>
     </div>`;
   }
 
+  const mercenaryCards = hiredCompanions.map(c => {
+    const isSelected = selected.includes(c.id);
+    const isAuto = typeof r.allyAutoModes?.[c.id] === "boolean" ? r.allyAutoModes[c.id] : c.auto;
+    return `<article class="zone-card${isSelected ? " selected-card" : ""}">
+      <header><strong>${esc(c.name)}</strong><span class="tag">${esc(c.role)} · Vit. ${c.speed}</span></header>
+      <p>${esc(c.description)}<br><small class="muted">PV ${c.maxHp} · Mana ${c.maxMana} · Déf. ${c.defense} · Solde : <b>${fmtGold(c.combatCost)}/combat</b></small></p>
+      <div class="inline-actions">
+        <button class="mini-button" data-toggle-companion="${c.id}" ${!isSelected && totalSelected >= 2 ? "disabled" : ""}>${isSelected ? "Retirer" : "Embarquer"}</button>
+        <button class="secondary-button mini-button" data-toggle-ally-auto="${c.id}">Auto : ${isAuto ? "ON" : "OFF"}</button>
+      </div>
+    </article>`;
+  }).join("");
+
+  const elementalCards = boundElementals.map(el => {
+    const st = elementalStats(el, r);
+    const isSelected = selectedElems.includes(el.id);
+    const isAuto = typeof r.allyAutoModes?.[el.id] === "boolean" ? r.allyAutoModes[el.id] : el.auto;
+    return `<article class="zone-card${isSelected ? " selected-card" : ""}">
+      <header><strong>${esc(el.name)}</strong><span class="tag">${esc(st.affinityLabel)} (niv. ${st.affinityLevel}) · Vit. ${st.speed}</span></header>
+      <p>${esc(el.description)}<br><small class="muted">PV ${fmtNumber(st.maxHp)} · Mana ${fmtNumber(st.maxMana)} · Puiss. mag. ${fmtNumber(st.magicPower)} · Déf. ${fmtNumber(st.defense)} · Coût : <b>${fmtNumber(st.combatManaCost)} mana/combat</b></small></p>
+      <div class="inline-actions">
+        <button class="mini-button" data-toggle-elemental="${el.id}" ${!isSelected && totalSelected >= 2 ? "disabled" : ""}>${isSelected ? "Retirer" : "Invoquer au combat"}</button>
+        <button class="secondary-button mini-button" data-toggle-ally-auto="${el.id}">Auto : ${isAuto ? "ON" : "OFF"}</button>
+      </div>
+    </article>`;
+  }).join("");
+
   return `<div class="panel">
-    <h2>Mercenaires engagés (${selected.length}/2)</h2>
-    <p class="muted">Sélectionnez jusqu'à 2 mercenaires engagés pour combattre à vos côtés. Solde par combat : <b>${fmtGold(totalUpkeep)}</b> (Or en poche : <b>${fmtGold(r.gold || 0)}</b>).</p>
-    <div class="zone-grid">${hiredCompanions.map(c => {
-      const isSelected = selected.includes(c.id);
-      const isAuto = typeof r.allyAutoModes?.[c.id] === "boolean" ? r.allyAutoModes[c.id] : c.auto;
-      return `<article class="zone-card${isSelected ? " selected-card" : ""}">
-        <header><strong>${esc(c.name)}</strong><span class="tag">${esc(c.role)} · Vit. ${c.speed}</span></header>
-        <p>${esc(c.description)}<br><small class="muted">PV ${c.maxHp} · Mana ${c.maxMana} · Déf. ${c.defense} · Solde : <b>${fmtGold(c.combatCost)}/combat</b></small></p>
-        <div class="inline-actions">
-          <button class="mini-button" data-toggle-companion="${c.id}" ${!isSelected && selected.length >= 2 ? "disabled" : ""}>${isSelected ? "Retirer" : "Embarquer"}</button>
-          <button class="secondary-button mini-button" data-toggle-ally-auto="${c.id}">Auto : ${isAuto ? "ON" : "OFF"}</button>
-        </div>
-      </article>`;
-    }).join("")}</div>
+    <h2>Alliés et invocations (${totalSelected}/2)</h2>
+    <p class="muted">Sélectionnez jusqu'à 2 alliés (mercenaires ou élémentaires) pour combattre à vos côtés. Coût par combat : <b>${fmtGold(totalUpkeep)}</b> (Or : <b>${fmtGold(r.gold || 0)}</b>) · <b>${fmtNumber(totalManaUpkeep)} mana</b> (Mana : <b>${fmtNumber(Math.floor(r.mana || 0))}</b>).</p>
+    <div class="zone-grid">${mercenaryCards}${elementalCards}</div>
   </div>`;
 }
 
@@ -97,16 +122,17 @@ function coopPanelMarkup() {
     </div>`;
   } else if (connected) {
     const partner = cs.remoteSnapshot;
-    const encountersMarkup = cs.role === "host"
-      ? `<div class="zone-grid">${COOP_ENCOUNTERS.map(enc => {
-        const rewards = enc.reward.map(id => itemName(id) || id).join(", ");
-        return `<article class="zone-card">
-          <header><strong>${esc(enc.name)}</strong><span class="tag">2v2 · Diff. ${enc.difficulty}</span></header>
-          <p>${esc(enc.description)}<br><small class="muted">Récompenses : ${esc(rewards)}</small></p>
-          <button class="primary-button" data-coop-combat="${enc.id}">Combattre 2v2</button>
-        </article>`;
-      }).join("")}</div>`
-      : `<p class="notice">Connecté en tant qu'Invité avec <b>${esc(partner.name)}</b>. En attente du lancement du combat par l'Hôte.</p>`;
+    const encountersMarkup =
+      cs.role === "host"
+        ? `<div class="zone-grid">${COOP_ENCOUNTERS.map(enc => {
+            const rewards = enc.reward.map(id => itemName(id) || id).join(", ");
+            return `<article class="zone-card">
+              <header><strong>${esc(enc.name)}</strong><span class="tag">2v2 · Diff. ${enc.difficulty}</span></header>
+              <p>${esc(enc.description)}<br><small class="muted">Récompenses : ${esc(rewards)}</small></p>
+              <button class="primary-button" data-coop-combat="${enc.id}">Combattre 2v2</button>
+            </article>`;
+          }).join("")}</div>`
+        : `<p class="notice">Connecté en tant qu'Invité avec <b>${esc(partner.name)}</b>. En attente du lancement du combat par l'Hôte.</p>`;
 
     controls = `<div class="coop-connected">
       <div class="inline-actions">
@@ -130,7 +156,7 @@ export function combatMarkup() {
 
 function formatStatuses(list) {
   return (list || [])
-    .map(s => typeof s === "string" ? (STATUS[s] || s) : `${STATUS[s.id] || s.id} (${s.duration} t.)`)
+    .map(s => (typeof s === "string" ? (STATUS[s] || s) : `${STATUS[s.id] || s.id} (${s.duration} t.)`))
     .join(", ");
 }
 
@@ -141,7 +167,10 @@ function allyCardMarkup(ally, idx, c) {
   const isActiveTurn = c.waitingForAllyIndex === idx && !c.isStepping;
   const statusStr = formatStatuses(ally.statuses);
   const statusClass = ally.isPlayer ? "player-statuses muted" : "ally-statuses muted";
-  const canToggleAuto = !(c.isCoop && ((coopState.role === "host" && ally.isGuest) || (coopState.role === "guest" && !ally.isGuest)));
+  const canToggleAuto = !(
+    c.isCoop &&
+    ((coopState.role === "host" && ally.isGuest) || (coopState.role === "guest" && !ally.isGuest))
+  );
 
   return `<article class="combat-unit-card${isActing ? " unit-acting" : ""}${isTargeted ? " unit-targeted" : ""}${isActiveTurn ? " unit-active-turn" : ""}${isDown ? " unit-down" : ""}" data-unit-uid="${ally.uid}">
     <header>
@@ -149,7 +178,7 @@ function allyCardMarkup(ally, idx, c) {
       <button class="mini-button" data-toggle-ally-auto="${esc(ally.id)}" ${canToggleAuto ? "" : "disabled"}>Auto : ${ally.auto ? "ON" : "OFF"}</button>
     </header>
     <p class="hp">PV ${fmtNumber(Math.max(0, Math.ceil(ally.hp)))} / ${fmtNumber(ally.maxHp)}</p>
-    <div class="bar"><i style="width:${Math.max(0, Math.min(100, ally.hp / ally.maxHp * 100))}%"></i></div>
+    <div class="bar"><i style="width:${Math.max(0, Math.min(100, (ally.hp / ally.maxHp) * 100))}%"></i></div>
     <p class="mana">Mana ${fmtNumber(Math.max(0, Math.ceil(ally.mana)))} / ${fmtNumber(Math.ceil(ally.maxMana))}</p>
     <p class="muted">Vitesse ${fmtNumber(ally.speed)}${ally.isPlayer ? ` · Or : <b>${fmtGold(save.run.gold || 0)}</b>` : ""}</p>
     <p class="${statusClass}">Statuts : ${statusStr ? esc(statusStr) : "Aucun"}</p>
@@ -173,7 +202,7 @@ function enemyCardMarkup(e, idx, c) {
       <button class="mini-button" data-select-target="${idx}" ${isDown ? "disabled" : ""}>${isSelected ? "Cible active" : "Cibler"}</button>
     </header>
     <p class="hp">PV ${fmtNumber(Math.max(0, Math.ceil(e.hp)))} / ${fmtNumber(e.maxHp)}</p>
-    <div class="bar"><i style="width:${Math.max(0, Math.min(100, e.hp / e.maxHp * 100))}%"></i></div>
+    <div class="bar"><i style="width:${Math.max(0, Math.min(100, (e.hp / e.maxHp) * 100))}%"></i></div>
     <p class="muted">Vitesse ${fmtNumber(e.speed)} · Défense ${fmtNumber(e.defense)}</p>
     <p class="muted"><small>Résistances : ${esc(resText)}</small></p>
     <p class="${statusClass}">Statuts : ${statusStr ? esc(statusStr) : "Aucun"}</p>
@@ -184,9 +213,12 @@ function companionAttackCard(a, ally) {
   if (!a) return "";
   const cost = a.mana || 0;
   const hasMana = ally.mana >= cost;
+  const power = ally.isElemental
+    ? Math.round((a.power || 0) * (1 + (ally.affinityLevel || 0) * 0.15))
+    : (a.power || 0);
   return `<article class="attack-card${hasMana ? "" : " locked"}" data-attack-card="${a.id}">
     <strong>${esc(a.name)}</strong>
-    <small>${a.damage || a.type} · puissance ${a.power || 0} · Précision : ${a.accuracy || 92}% · ${fmtNumber(cost)} mana</small>
+    <small>${a.damage || a.type} · puissance ${power} · Précision : ${a.accuracy || 92}% · ${fmtNumber(cost)} mana</small>
     ${attackTagsMarkup(a)}
     <p>${esc(a.desc)}</p>
     ${hasMana ? "" : `<small class="danger">Mana insuffisant (${fmtNumber(cost)} requis)</small>`}
@@ -298,5 +330,14 @@ export function statsMarkup() {
   const techRows = Object.entries(r.techniqueMastery || {})
     .map(([id, d]) => `<tr><td>${MASTERY_DOMAINS[id]?.label || id}</td><td>${masteryText(typeof d === "object" ? d : { xp: d * 5 })}</td></tr>`)
     .join("");
-  return `<div class="two-columns"><div class="panel"><h2>Statistiques de combat</h2><h3>Maîtrises d'armes</h3><table><tbody>${Object.entries(r.weaponMastery).map(([id, d]) => `<tr><td>${WEAPONS[id]}</td><td>${masteryText(d)}</td></tr>`).join("")}</tbody></table></div><div class="panel"><h2>Maîtrises élémentaires</h2><table><tbody>${Object.entries(r.elementMastery).map(([id, d]) => `<tr><td>${ELEMENTS[id]}</td><td>${masteryText(d)}</td></tr>`).join("")}</tbody></table><h3>Techniques</h3><table><tbody>${techRows}</tbody></table></div><div class="panel"><h2>Statistiques détaillées</h2><div class="stat-grid">${detailed}</div></div><div class="panel"><h2>Emplacements d'attaques</h2><p class="muted">Cliquez sur Équiper pour remplir le premier emplacement libre, ou glissez une attaque pour choisir sa position.</p><div class="attack-slots">${slots}</div><h3>Attaques apprises</h3><div class="attack-grid">${learned}</div></div></div>`;
+  const formatSkillPassive = (id, d) => {
+    const lvl = level(d?.xp || 0);
+    if (lvl <= 0) return "Aucun bonus actif";
+    const scaled = Object.fromEntries(
+      Object.entries(MASTERY_DOMAINS[id]?.passive || {}).map(([k, v]) => [k, +(v * lvl).toFixed(2)])
+    );
+    return fmtPassiveValues(scaled);
+  };
+
+  return `<div class="two-columns"><div class="panel"><h2>Statistiques de combat</h2><h3>Maîtrises d'armes</h3><table><tbody>${Object.entries(r.weaponMastery).map(([id, d]) => `<tr><td>${WEAPONS[id]}</td><td>${masteryText(d)}</td><td><small class="muted">${esc(formatSkillPassive(id, d))}</small></td></tr>`).join("")}</tbody></table></div><div class="panel"><h2>Maîtrises élémentaires</h2><table><tbody>${Object.entries(r.elementMastery).map(([id, d]) => `<tr><td>${ELEMENTS[id]}</td><td>${masteryText(d)}</td><td><small class="muted">${esc(formatSkillPassive(id, d))}</small></td></tr>`).join("")}</tbody></table><h3>Techniques</h3><table><tbody>${techRows}</tbody></table></div><div class="panel"><h2>Statistiques détaillées</h2><div class="stat-grid">${detailed}</div></div><div class="panel"><h2>Emplacements d'attaques</h2><p class="muted">Cliquez sur Équiper pour remplir le premier emplacement libre, ou glissez une attaque pour choisir sa position.</p><div class="attack-slots">${slots}</div><h3>Attaques apprises</h3><div class="attack-grid">${learned}</div></div></div>`;
 }

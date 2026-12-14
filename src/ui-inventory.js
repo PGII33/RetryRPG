@@ -1,7 +1,8 @@
-import { CLASSES, SLOTS, COMPANIONS } from "./game-data.js";
+import { ELEMENTS, CLASSES, SLOTS, COMPANIONS, ELEMENTALS } from "./game-data.js";
 import { esc, fmtBonuses, fmtGold, fmtNumber, item, itemName, itemBonuses, statName } from "./game-helpers.js";
 import { save, qty } from "./state.js";
 import { totals } from "./formulas.js";
+import { elementalStats } from "./progression.js";
 import { canUseClassItem } from "./activities.js";
 
 function formatItemPrerequisites(itemEntry) {
@@ -37,10 +38,32 @@ export function marketMarkup() {
       <button class="mini-button" data-buy-companion="${c.id}" ${hired || cantAfford ? "disabled" : ""}>${hired ? "Engagé pour la vie" : `Recruter (${fmtGold(c.unlockCost, "or")})`}</button>
     </article>`;
   }).join("");
+
+  const unlockedElementals = r.unlockedElementals || [];
+  const elementalsMarkup = ELEMENTALS.map(e => {
+    const bound = unlockedElementals.includes(e.id);
+    const st = elementalStats(e, r);
+    const notEnoughMana = (r.mana || 0) < st.unlockManaCost;
+    const disabled = bound || !st.unlockedReq || notEnoughMana;
+    const btnLabel = bound
+      ? "Invoqué pour la vie"
+      : !st.unlockedReq
+        ? `Affinité ${ELEMENTS[e.element]} niv. ${e.reqLevel} requise`
+        : `Invoquer (${fmtNumber(st.unlockManaCost)} mana)`;
+
+    return `<article class="item-card">
+      <header><strong>${esc(e.name)}</strong><span class="price">${fmtNumber(st.unlockManaCost)} mana</span></header>
+      <small class="muted">${esc(e.role)} · ${esc(st.affinityLabel)} (niv. ${st.affinityLevel}) · PV ${fmtNumber(st.maxHp)} · Mana ${fmtNumber(st.maxMana)} · Puiss. mag. ${fmtNumber(st.magicPower)} · Vit. ${fmtNumber(st.speed)} · Déf. ${fmtNumber(st.defense)}</small>
+      <p class="muted">${esc(e.description)}</p>
+      <small class="muted">Coût par combat : <b>${fmtNumber(st.combatManaCost)} mana</b> (évolue avec l'affinité ${ELEMENTS[e.element]})</small>
+      <button class="mini-button" data-unlock-elemental="${e.id}" ${disabled ? "disabled" : ""}>${btnLabel}</button>
+    </article>`;
+  }).join("");
+
   const stock = (r.shopStock || []).map(entry =>
     typeof entry === "string" ? { id: entry, sold: false } : entry
   );
-  return `<div class="panel"><h2>Commerce</h2><p class="muted">Or en poche : <b>${fmtGold(r.gold || 0)}</b> · Stock actuel · renouvellement à ${r.age % 5 === 0 ? "présent" : `${5 - r.age % 5} an(s)`}. Chaque article est limité à 1 achat par renouvellement.</p><div class="item-grid">${stock.map((entry, index) => marketCard(entry, index)).join("")}</div></div><div class="panel"><h2>Contrats de mercenaires</h2><p class="muted">Engagez un mercenaire pour toute la vie en cours. Il prélève ensuite un salaire en or à chaque combat.</p><div class="item-grid">${contracts}</div></div>`;
+  return `<div class="panel"><h2>Commerce</h2><p class="muted">Or en poche : <b>${fmtGold(r.gold || 0)}</b> · Stock actuel · renouvellement à ${r.age % 5 === 0 ? "présent" : `${5 - r.age % 5} an(s)`}. Chaque article est limité à 1 achat par renouvellement.</p><div class="item-grid">${stock.map((entry, index) => marketCard(entry, index)).join("")}</div></div><div class="panel"><h2>Contrats de mercenaires</h2><p class="muted">Engagez un mercenaire pour toute la vie en cours. Il prélève ensuite un salaire en or à chaque combat.</p><div class="item-grid">${contracts}</div></div><div class="panel"><h2>Invocations élémentaires</h2><p class="muted">Mana actuel : <b>${fmtNumber(Math.floor(r.mana || 0))} / ${fmtNumber(Math.ceil(totals().maxMana || 0))}</b> · Débloquez un élémentaire dès le rang Apprenti (niv. 1) dans son affinité. Vous le conservez toute la vie ; sa puissance et son coût en mana par combat augmentent avec votre niveau d'affinité.</p><div class="item-grid">${elementalsMarkup}</div></div>`;
 }
 
 export function marketCard(entry, index = 0) {
@@ -101,7 +124,13 @@ export function inventoryCard(i, count) {
         ? `<button class="mini-button" data-use="${i.id}">Évoluer vers ${targetClass.name}</button>`
         : ""
     : "";
-  const kindNames = { consumable: "Consommable", material: "Matériau", ingredient: "Ingrédient", valuable: "Objet de valeur", special: "Spécial" };
+  const kindNames = {
+    consumable: "Consommable",
+    material: "Matériau",
+    ingredient: "Ingrédient",
+    valuable: "Objet de valeur",
+    special: "Spécial"
+  };
   const kindLabel = isEquip ? `Équipement (${slotName})` : (kindNames[i.kind] || i.kind);
   const statsBonus = i.bonus ? `<p class="item-stats"><b>${fmtBonuses(itemBonuses(i))}</b></p>` : "";
   const desc = i.description ? `<p class="muted">${i.description}</p>` : "";

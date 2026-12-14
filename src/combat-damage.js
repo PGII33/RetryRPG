@@ -68,11 +68,14 @@ export function computeAttackStatsForAlly(ally, a) {
       check: { available: weaponOk && manaOk, reasons }
     };
   }
-  // Companion
+  // Companion / Elemental
   const cost = a.mana || 0;
   const available = ally.mana >= cost;
+  const scaledPower = ally.isElemental
+    ? Math.round((a.power || 0) * (1 + (ally.affinityLevel || 0) * 0.15))
+    : (a.power || 0);
   return {
-    stats: { power: a.power || 0, accuracy: a.accuracy || 92, mana: cost, levelLabel: "" },
+    stats: { power: scaledPower, accuracy: a.accuracy || 92, mana: cost, levelLabel: "" },
     cost,
     inherited: { damage: 0, manaEfficiency: 0 },
     weaponLegacy: {},
@@ -92,7 +95,8 @@ export function calculateAllyDamage(ally, target, attack, attackContext, run = s
   const goldSource = ally.isPlayer ? (run?.gold || 0) : (ally.snapshot?.gold || 0);
   const goldBonus = attack.goldScaling ? Math.min(40, goldSource * attack.goldScaling) : 0;
 
-  let damage = stats.power +
+  let damage =
+    stats.power +
     (attack.type === "magic" ? (tot.magicPower || 0) + (elementLegacy.magicPower || 0) : (tot.strength || 0) * 0.7) +
     (attack.luckScaling ? (tot.luck || 0) * attack.luckScaling : 0) +
     relicBonus +
@@ -133,16 +137,7 @@ export function calculateAllyDamage(ally, target, attack, attackContext, run = s
   const totalDamage = damage + bonusHitDamage;
   const resLabel = resist < 0 ? `${resist}% vulnérabilité` : `${resist}% résistance appliquée`;
 
-  return {
-    damage,
-    bonusHitDamage,
-    totalDamage,
-    critical,
-    doubleHit,
-    resist,
-    resLabel,
-    notes
-  };
+  return { damage, bonusHitDamage, totalDamage, critical, doubleHit, resist, resLabel, notes };
 }
 
 export function calculateEnemyDamage(enemy, ally, attack, zoneDifficulty = 1) {
@@ -166,9 +161,5 @@ export function calculateEnemyDamage(enemy, ally, attack, zoneDifficulty = 1) {
     ? Math.max(1, Math.round(enemyDamage * PLAYER_STATUS_EFFECTS.guard.damageMultiplier))
     : enemyDamage;
 
-  return {
-    damageTaken,
-    isSlowed,
-    isGuarded
-  };
+  return { damageTaken, isSlowed, isGuarded };
 }

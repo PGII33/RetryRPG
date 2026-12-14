@@ -33,6 +33,31 @@ export function unlockChecks() {
   return before.length !== save.legacy.unlockedClasses.length + save.legacy.unlockedJobs.length;
 }
 
+export function gainStat(key, amount = 0.1) {
+  save.run.stats[key] += amount;
+}
+
+export function gainClassXp(base, domainId = null) {
+  if (!save.run || save.run.classId === "none" || base <= 0) return 0;
+  const current = save.run.classId;
+  let currentGain = 0;
+  const domains = domainId ? [domainId] : classLineage(current);
+  domains.forEach(id => {
+    if (!CLASSES[id]) return;
+    const gained = growthXp(base, id);
+    const beforeXp = save.run.classXPById[id] || 0;
+    save.run.classXPById[id] = beforeXp + gained;
+    if (id === current) {
+      save.run.classXP = save.run.classXPById[id];
+      currentGain = gained;
+    }
+    if (level(save.run.classXPById[id]) > level(beforeXp)) {
+      log(`Niveau de classe atteint : ${CLASSES[id].name} · ${masteryText({ xp: save.run.classXPById[id] })}.`);
+    }
+  });
+  return currentGain;
+}
+
 export function gainJobXp(base) {
   if (!save.run || save.run.jobId === "none" || base <= 0) return 0;
   const gained = growthXp(base, save.run.jobId);
@@ -59,15 +84,21 @@ export function gainMastery(kind, id, amount = 1) {
   const masteryBonus = +(Math.max(beforeLevel, histLevel) * 0.5).toFixed(2);
   const totalAmount = +(amount + masteryBonus).toFixed(2);
   d.xp = +(d.xp + totalAmount).toFixed(2);
-  const unlocks = kind === "elementMastery"
-    ? { fire: ["fire"], ice: ["ice"], wind: ["wind"], earth: ["earth"] }
-    : { sword: ["slash"], spear: ["pierce"], hammer: ["smash"], bow: ["shot"], catalyst: ["wind"] };
+  const unlocks =
+    kind === "elementMastery"
+      ? { fire: ["fire"], ice: ["ice"], wind: ["wind"], earth: ["earth"] }
+      : { sword: ["slash"], spear: ["pierce"], hammer: ["smash"], bow: ["shot"], catalyst: ["wind"] };
   const technique = unlocks[id]?.[0];
   if (technique && d.xp >= 8 && !save.run.learned.includes(technique)) {
     learnAttack(save.run, technique);
     log(`Technique débloquée : ${ATTACKS.find(a => a.id === technique)?.name}.`);
   }
-  const label = kind === "weaponMastery" ? WEAPONS[id] : kind === "elementMastery" ? ELEMENTS[id] : MASTERY_DOMAINS[id]?.label || id;
+  const label =
+    kind === "weaponMastery"
+      ? WEAPONS[id]
+      : kind === "elementMastery"
+        ? ELEMENTS[id]
+        : MASTERY_DOMAINS[id]?.label || id;
   if (level(d.xp) > beforeLevel) {
     log(`Niveau de compétence atteint : ${label} · ${masteryText(d)}.`);
   }
@@ -81,15 +112,6 @@ export function contractDisease() {
   save.run.diseases.push({ name: d[0], severity: d[1], progression: d[2] });
   log(`Maladie contractée : ${d[0]} (${d[1]}).`);
   notify(`Vous avez contracté une maladie : ${d[0]} (${d[1]}) !`);
-}
-
-export function deathCauseCategory(reason = "") {
-  const lower = String(reason).toLowerCase();
-  if (lower.includes("volontairement") || lower.includes("suicide")) return "Suicide";
-  if (lower.includes("combat") || lower.includes("coop")) return "Combat";
-  if (lower.includes("maladie")) return "Maladie";
-  if (lower.includes("vieillissement") || lower.includes("vieillesse")) return "Vieillesse";
-  return "Autre";
 }
 
 export function progressDisease() {
@@ -124,34 +146,9 @@ export function advanceYear() {
     die("Le vieillissement probabiliste vous emporte.");
   }
   r.maxStats = { ...r.maxStats };
-  Object.keys(r.stats).forEach(k => r.maxStats[k] = Math.max(r.maxStats[k], r.stats[k]));
+  Object.keys(r.stats).forEach(k => (r.maxStats[k] = Math.max(r.maxStats[k], r.stats[k])));
   unlockChecks();
   persist();
-}
-
-export function gainStat(key, amount = 0.1) {
-  save.run.stats[key] += amount;
-}
-
-export function gainClassXp(base, domainId = null) {
-  if (!save.run || save.run.classId === "none" || base <= 0) return 0;
-  const current = save.run.classId;
-  let currentGain = 0;
-  const domains = domainId ? [domainId] : classLineage(current);
-  domains.forEach(id => {
-    if (!CLASSES[id]) return;
-    const gained = growthXp(base, id);
-    const beforeXp = save.run.classXPById[id] || 0;
-    save.run.classXPById[id] = beforeXp + gained;
-    if (id === current) {
-      save.run.classXP = save.run.classXPById[id];
-      currentGain = gained;
-    }
-    if (level(save.run.classXPById[id]) > level(beforeXp)) {
-      log(`Niveau de classe atteint : ${CLASSES[id].name} · ${masteryText({ xp: save.run.classXPById[id] })}.`);
-    }
-  });
-  return currentGain;
 }
 
 export function completeAction(text, gains = {}, shouldAdvance = true) {
@@ -160,7 +157,7 @@ export function completeAction(text, gains = {}, shouldAdvance = true) {
   const beforeStats = { ...save.run.stats };
   Object.entries(gains).forEach(([k, v]) => gainStat(k, v));
   const classGain = classLineage(save.run.classId)
-    .map(id => CLASSES[id].stat && gains[CLASSES[id].stat] ? gainClassXp(gains[CLASSES[id].stat], id) : 0)
+    .map(id => (CLASSES[id].stat && gains[CLASSES[id].stat] ? gainClassXp(gains[CLASSES[id].stat], id) : 0))
     .reduce((total, value) => total + value, 0);
   const details = Object.entries(gains)
     .filter(([key]) => STATS.some(([id]) => id === key) && save.run.stats[key] !== beforeStats[key])
@@ -314,7 +311,9 @@ export function doAction(id) {
     const type = id.slice(6);
     const study = STUDIES.find(activity => activity.id === type);
     if (!study || !study.available(r)) return notify("Cette étude n'est pas encore accessible.");
-    const masteryGain = type.startsWith("element-") ? gainMastery("elementMastery", type.slice(8), elementalStudyGain(r.classId, type.slice(8))) : 0;
+    const masteryGain = type.startsWith("element-")
+      ? gainMastery("elementMastery", type.slice(8), elementalStudyGain(r.classId, type.slice(8)))
+      : 0;
     r.studyActions++;
     return completeAction(`Étude accomplie${masteryGain ? ` : +${masteryGain} XP de compétence.` : "."}`, study.gains);
   }
@@ -401,7 +400,9 @@ export function doAction(id) {
 
     spendGold(goldCost);
     save.legacy.itemUpgrades[itemId] = lvl + 1;
-    const matSummary = Object.entries(consumed).map(([name, count]) => `${count} ${name}`).join(", ");
+    const matSummary = Object.entries(consumed)
+      .map(([name, count]) => `${count} ${name}`)
+      .join(", ");
     return finishJobWork(
       `Forge : ${it.name} amélioré en ${itemName(itemId)} (-${fmtGold(goldCost, "or")}, -${matSummary})`,
       { strength: 0.25 },
@@ -439,6 +440,24 @@ export function exploreZone(zoneId) {
     reward ? `Exploration de ${z.name} : ${itemName(reward)} trouvé.` : `Exploration de ${z.name} : aucune ressource trouvée.`,
     { agility: 0.2, luck: 0.15 }
   );
+}
+
+export function toggleElemental(id) {
+  if (combat) return notify("Impossible de modifier vos invocations pendant un combat.");
+  const r = runState();
+  if (!r || !(r.unlockedElementals || []).includes(id)) return;
+  r.selectedElementals ||= [];
+  r.selectedCompanions ||= [];
+  if (r.selectedElementals.includes(id)) {
+    r.selectedElementals = r.selectedElementals.filter(eid => eid !== id);
+  } else {
+    if (r.selectedCompanions.length + r.selectedElementals.length >= 2) {
+      return notify("Vous pouvez emmener au maximum 2 alliés (mercenaires ou élémentaires) par combat.");
+    }
+    r.selectedElementals.push(id);
+  }
+  persist();
+  renderGame();
 }
 
 export function setAttack(id) {
@@ -506,6 +525,15 @@ export function chooseJob(id) {
   renderGame();
 }
 
+export function deathCauseCategory(reason = "") {
+  const lower = String(reason).toLowerCase();
+  if (lower.includes("volontairement") || lower.includes("suicide")) return "Suicide";
+  if (lower.includes("combat") || lower.includes("coop")) return "Combat";
+  if (lower.includes("maladie")) return "Maladie";
+  if (lower.includes("vieillissement") || lower.includes("vieillesse")) return "Vieillesse";
+  return "Autre";
+}
+
 export function die(reason) {
   const r = save.run;
   log(reason);
@@ -513,7 +541,7 @@ export function die(reason) {
   save.legacy.deaths++;
   recordLegacyMasteries(r);
   save.legacy.bestAge = Math.max(save.legacy.bestAge, r.age);
-  Object.entries(r.maxStats).forEach(([k, v]) => save.legacy.history[k] = Math.max(save.legacy.history[k] || 0, v));
+  Object.entries(r.maxStats).forEach(([k, v]) => (save.legacy.history[k] = Math.max(save.legacy.history[k] || 0, v)));
   const classLevel = r.classId === "none" ? 0 : historicalLevel(r.classId);
   if (r.classId !== "none" && CLASSES[r.classId].stat) {
     save.legacy.classStatBonuses[r.classId] = Math.max(
@@ -575,9 +603,11 @@ export function startLife(e) {
   const enteredName = String(data.get("name") || "").trim();
   r.name = enteredName || RANDOM_NAMES[Math.floor(Math.random() * RANDOM_NAMES.length)];
   r.maxStats = { ...r.stats };
-  save.legacy.talents.filter(t => !t.classId || t.classId === r.classId).forEach(t => {
-    r.stats[t.stat] += t.amount;
-  });
+  save.legacy.talents
+    .filter(t => !t.classId || t.classId === r.classId)
+    .forEach(t => {
+      r.stats[t.stat] += t.amount;
+    });
   r.talents = [...save.legacy.talents];
   const classStatBonus = save.legacy.classStatBonuses[r.classId];
   if (classStatBonus && CLASSES[r.classId].stat) r.stats[CLASSES[r.classId].stat] += classStatBonus;

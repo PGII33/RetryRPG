@@ -3,6 +3,64 @@ import { getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
 
 export function registerCombatStatusesTests() {
   test.describe("Combat & Altérations d'état", () => {
+    test("Rayon des origines applies all elemental status effects (#24)", async ({ page }) => {
+      await startNewRun(page);
+      const result = await page.evaluate(async () => {
+        const data = await import("/src/game-data.js");
+        const ray = data.ATTACKS.find(a => a.id === "origin-ray");
+        return ray?.status;
+      });
+      expect(result).toEqual(["burn", "slow", "defenseDown"]);
+    });
+
+    test("elementals unlock with mana, persist across affinity upgrades, and scale power and combat mana cost (#42)", async ({ page }) => {
+      await patchSave(page, save => {
+        save.legacy.unlockedClasses = ["none", "mage"];
+      });
+      await startNewRun(page, { classId: "mage" });
+      await patchSave(page, save => {
+        save.run.stats.magic = 10;
+        save.run.mana = 60;
+        save.run.elementMastery.fire.xp = 5; // Rang 1 (Apprenti)
+      });
+
+      await page.getByRole("button", { name: "Commerce" }).click();
+      const fireElemBtn = page.locator('[data-unlock-elemental="elem-fire"]');
+      await expect(fireElemBtn).toBeEnabled();
+      await fireElemBtn.click();
+
+      const saved = await getSave(page);
+      expect(saved.run.unlockedElementals).toContain("elem-fire");
+      expect(saved.run.mana).toBe(35);
+
+      await patchSave(page, save => {
+        save.run.elementMastery.fire.xp = 45; // Rang 3 (Adepte)
+        save.run.selectedElementals = ["elem-fire"];
+        save.run.mana = 50;
+      });
+
+      const scaled = await page.evaluate(async () => {
+        const data = await import("/src/game-data.js");
+        const prog = await import("/src/progression.js");
+        const state = await import("/src/state.js");
+        const fireEl = data.ELEMENTALS.find(e => e.id === "elem-fire");
+        return prog.elementalStats(fireEl, state.save.run);
+      });
+
+      expect(scaled.affinityLevel).toBe(3);
+      expect(scaled.combatManaCost).toBeGreaterThan(8);
+      expect(scaled.magicPower).toBeGreaterThan(15);
+
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator('[data-combat-zone="forest"]').click();
+
+      const liveMana = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        return state.save.run.mana;
+      });
+      expect(liveMana).toBe(50 - scaled.combatManaCost);
+    });
+    
     test("can remove the only equipped punch and still use punch in combat", async ({ page }) => {
       await startNewRun(page);
       await patchSave(page, save => {

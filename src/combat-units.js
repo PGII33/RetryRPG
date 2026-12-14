@@ -1,6 +1,7 @@
-import { CREATURES, COMPANIONS } from "./game-data.js";
+import { CREATURES, COMPANIONS, ELEMENTALS } from "./game-data.js";
 import { save } from "./state.js";
 import { totals } from "./formulas.js";
+import { elementalStats } from "./progression.js";
 import { normalizePlayerStatuses } from "./combat-statuses.js";
 
 export function attachCombatGetters(c) {
@@ -57,28 +58,30 @@ export function enemiesForZone(zone) {
   }
   const fallbackName = zone.enemy[Math.floor(Math.random() * zone.enemy.length)];
   const hp = 42 + zone.difficulty * 18;
-  return [{
-    id: `zone-${zone.id}`,
-    uid: "enemy-0",
-    name: fallbackName,
-    hp,
-    maxHp: hp,
-    defense: 4 + zone.difficulty * 2,
-    speed: 8 + zone.difficulty,
-    power: 5 + zone.difficulty * 2,
-    res: {
-      slash: zone.difficulty * 2,
-      pierce: zone.difficulty,
-      blunt: Math.max(0, zone.difficulty - 2),
-      fire: zone.difficulty % 3 === 0 ? 28 : 5,
-      ice: zone.difficulty % 4 === 0 ? 25 : 5,
-      wind: 5,
-      earth: zone.difficulty % 2 ? 18 : 4,
-      magic: zone.difficulty * 2
-    },
-    attacks: ["bite"],
-    statuses: []
-  }];
+  return [
+    {
+      id: `zone-${zone.id}`,
+      uid: "enemy-0",
+      name: fallbackName,
+      hp,
+      maxHp: hp,
+      defense: 4 + zone.difficulty * 2,
+      speed: 8 + zone.difficulty,
+      power: 5 + zone.difficulty * 2,
+      res: {
+        slash: zone.difficulty * 2,
+        pierce: zone.difficulty,
+        blunt: Math.max(0, zone.difficulty - 2),
+        fire: zone.difficulty % 3 === 0 ? 28 : 5,
+        ice: zone.difficulty % 4 === 0 ? 25 : 5,
+        wind: 5,
+        earth: zone.difficulty % 2 ? 18 : 4,
+        magic: zone.difficulty * 2
+      },
+      attacks: ["bite"],
+      statuses: []
+    }
+  ];
 }
 
 export function enemyFor(zone) {
@@ -127,6 +130,35 @@ export function buildCompanionAlly(compId, index, run) {
     magicPower: c.magicPower,
     attacks: [...c.attacks],
     auto: typeof savedAuto === "boolean" ? savedAuto : c.auto,
+    statuses: []
+  };
+}
+
+export function buildElementalAlly(elemOrId, index, run) {
+  const elemental = typeof elemOrId === "string"
+    ? ELEMENTALS.find(x => x.id === elemOrId)
+    : elemOrId;
+  if (!elemental) return null;
+  const stats = elementalStats(elemental, run);
+  const auto = run.allyAutoModes?.[elemental.id] ?? elemental.auto ?? true;
+  return {
+    id: elemental.id,
+    uid: `ally-${index}`,
+    isElemental: true,
+    element: elemental.element,
+    affinityLevel: stats.affinityLevel,
+    name: `${elemental.name} (${stats.affinityLabel})`,
+    role: elemental.role,
+    hp: stats.hp,
+    maxHp: stats.maxHp,
+    mana: stats.mana,
+    maxMana: stats.maxMana,
+    speed: stats.speed,
+    defense: stats.defense,
+    power: stats.power,
+    magicPower: stats.magicPower,
+    attacks: [...elemental.attacks],
+    auto,
     statuses: []
   };
 }

@@ -1,7 +1,8 @@
-import { CLASSES, ITEMS, COMPANIONS } from "./game-data.js";
+import { ELEMENTS, CLASSES, ITEMS, COMPANIONS, ELEMENTALS } from "./game-data.js";
 import { notify, statName, fmtGold, item, itemName, countAlchemistIngredients } from "./game-helpers.js";
 import { save, persist, runState, qty, removeItem, grantRunItem, combat } from "./state.js";
 import { totals } from "./formulas.js";
+import { elementalStats } from "./progression.js";
 import { canUseClassItem } from "./activities.js";
 import { log, gainStat, unlockChecks, chooseClass } from "./actions.js";
 import { renderGame } from "./ui.js";
@@ -97,6 +98,32 @@ export function buyCompanion(id) {
   spendGold(comp.unlockCost);
   r.unlockedCompanions.push(id);
   log(`Contrat signé : ${comp.name} rejoint vos alliés (-${fmtGold(comp.unlockCost, "or")}, ${fmtGold(comp.combatCost)}/combat).`);
+  persist();
+  renderGame();
+}
+
+export function unlockElemental(id) {
+  if (combat) return notify("Impossible d'invoquer un élémentaire pendant un combat.");
+  const r = runState();
+  const elem = ELEMENTALS.find(e => e.id === id);
+  if (!r || !elem) return;
+
+  r.unlockedElementals ||= [];
+  if (r.unlockedElementals.includes(id)) {
+    return notify(`${elem.name} est déjà lié pour cette vie.`);
+  }
+
+  const stats = elementalStats(elem, r);
+  if (!stats.unlockedReq) {
+    return notify(`Niveau Apprenti requis en affinité ${ELEMENTS[elem.element]}.`);
+  }
+  if ((r.mana || 0) < stats.unlockManaCost) {
+    return notify(`Mana insuffisant (${stats.unlockManaCost} mana requis).`);
+  }
+
+  r.mana = Math.max(0, (r.mana || 0) - stats.unlockManaCost);
+  r.unlockedElementals.push(id);
+  log(`Invocation liée : ${elem.name} rejoint vos alliés (-${stats.unlockManaCost} mana, ${stats.combatManaCost} mana/combat).`);
   persist();
   renderGame();
 }
