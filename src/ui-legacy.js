@@ -19,7 +19,7 @@ export function resetLegacyUiState() {
 }
 
 export function heritageDomainCategory(id) {
-  if (id === "concentration" || id === "manaExpansion") return "technique";
+  if (id === "concentration" || id === "manaExpansion" || id === "poisonResistance") return "technique";
   if (ELEMENTS[id]) return "affinity";
   if (WEAPONS[id]) return "weapon";
   if (JOBS[id]) return "job";
@@ -71,7 +71,7 @@ export function masteryRows(precomputedEntries = null) {
     .map(({ id, domain, inherited, rank }) => {
       const effect = fmtPassiveValues(inherited.permanent || {});
       const hasGrowthBonus = Boolean(
-        CLASSES[id] || JOBS[id] || WEAPONS[id] || ELEMENTS[id] || id === "concentration" || id === "manaExpansion"
+        CLASSES[id] || JOBS[id] || WEAPONS[id] || ELEMENTS[id] || id === "concentration" || id === "manaExpansion" || id === "poisonResistance"
       );
       const growth = hasGrowthBonus
         ? `<br>Bonus de croissance : +${fmtNumber(rank * 0.5)} XP par gain associé.`

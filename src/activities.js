@@ -33,7 +33,7 @@ export const STUDIES = [
     name: "Étude sur le mana",
     description: "Comprendre les flux de mana et préparer les techniques arcaniques.",
     gains: { magic: 0.35, knowledge: 0.15 },
-    available: r => ["mage", "fireMage", "iceMage", "windMage", "earthMage", "primordial"].includes(r.classId)
+    available: r => isClassOrSubclassOf(r.classId, "mage")
   },
   ...Object.entries(ELEMENTS).map(([id, name]) => ({
     id: `element-${id}`,

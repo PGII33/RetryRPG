@@ -8,17 +8,24 @@ export const CLASS_EVOLUTION_STATS = {
   lancer: [{ strength: 0.5 }, { strength: 0.5, agility: 0.5 }],
   hammerer: [{ strength: 0.5 }, { strength: 0.5, constitution: 0.5 }],
   reaver: [{ strength: 0.5 }, { strength: 0.5, agility: 0.5 }],
+  bloodBerserker: [{ strength: 0.5 }, { strength: 0.5, constitution: 0.5 }],
+  dragonSlayer: [{ strength: 0.5 }, { strength: 0.5, constitution: 0.5 }],
   archer: [{ agility: 0.5 }, { agility: 0.5, strength: 0.5 }],
   rogue: [{ agility: 0.5 }, { agility: 0.5, luck: 0.5 }],
   relicHunter: [{ agility: 0.5 }, { agility: 0.5, knowledge: 0.5 }],
+  venomancer: [{ agility: 0.5 }, { agility: 0.5, constitution: 0.5 }],
   fireMage: [{ magic: 0.5 }, { magic: 0.5, luck: 0.5 }],
   evoker: [{ magic: 0.5 }, { magic: 0.5, knowledge: 0.5 }],
   iceMage: [{ magic: 0.5 }, { magic: 0.5, constitution: 0.5 }],
   windMage: [{ magic: 0.5 }, { magic: 0.5, agility: 0.5 }],
   earthMage: [{ magic: 0.5 }, { magic: 0.5, constitution: 0.5 }],
+  darkMage: [{ magic: 0.5 }, { magic: 0.5, knowledge: 0.5 }],
+  chronomancer: [{ magic: 0.5 }, { magic: 0.5, knowledge: 0.5 }],
   primordial: [{ magic: 0.5 }, { magic: 0.5, knowledge: 0.5 }],
   richman: [{ luck: 0.5 }, { luck: 0.5, strength: 0.5 }],
-  fateProdigy: [{ luck: 0.5 }, { luck: 0.5, magic: 0.5 }]
+  fateProdigy: [{ luck: 0.5 }, { luck: 0.5, magic: 0.5 }],
+  fortuneOracle: [{ luck: 0.5 }, { luck: 0.5, knowledge: 0.5 }],
+  chaosHarlequin: [{ luck: 0.5 }, { luck: 0.5, agility: 0.5 }]
 };
 
 export function masteryDomain(id) {
@@ -59,8 +66,8 @@ export function heritageProgress(id, run) {
     const xp = typeof conc === "object" ? (conc?.xp || 0) : (conc || 0) * 5;
     return { xp, level: level(xp) };
   }
-  if (id === "manaExpansion") {
-    const xp = run.techniqueMastery?.manaExpansion?.xp || 0;
+  if (id === "manaExpansion" || id === "poisonResistance") {
+    const xp = run.techniqueMastery?.[id]?.xp || 0;
     return { xp, level: level(xp) };
   }
   const jobXp = run.jobId === id ? run.jobXP || 0 : 0;
@@ -156,6 +163,12 @@ export function attackAvailability(run, attack, effectiveManaCost = null) {
   if (attack.goldCost && (run.gold || 0) < attack.goldCost) {
     reasons.push(`Or insuffisant (${attack.goldCost} po requis)`);
   }
+  if (attack.hpCost) {
+    const hpCostAmount = Math.max(1, Math.round((run.maxHp || 100) * attack.hpCost));
+    if ((run.hp || 0) <= hpCostAmount) {
+      reasons.push(`PV insuffisants (${hpCostAmount + 1} PV requis)`);
+    }
+  }
 
   return { available: reasons.length === 0, reasons, missingClass, missingWeapon, insufficientMana, manaCost };
 }
@@ -204,14 +217,22 @@ export function attackMasteryStats(run, attack) {
   return { masteryLevel, levelLabel: MASTERY_LEVELS[masteryLevel], power, accuracy, mana };
 }
 
-export function effectiveAttackPower(run, attack, statsTotals = null) {
+export function computeLifeExpectancyBonus(lifeExp = 30, age = 16) {
+  const remaining = Math.max(0, (lifeExp || 30) - (age || 16));
+  return +((lifeExp || 30) * 0.2 + remaining * 0.35).toFixed(2);
+}
+
+export function effectiveAttackPower(run, attack, statsTotals = null, lifeExp = null) {
   const base = attackMasteryStats(run, attack).power;
   if (!run || !attack) return base;
   const luck = statsTotals?.luck ?? (run.stats?.luck || 0);
   const luckBonus = attack.luckScaling ? luck * attack.luckScaling : 0;
   const relicBonus = attack.relicScaling ? countPlayerRelics(run) * attack.relicScaling : 0;
   const goldBonus = attack.goldScaling ? Math.min(40, (run.gold || 0) * attack.goldScaling) : 0;
-  return +(base + luckBonus + relicBonus + goldBonus).toFixed(2);
+  const lifeExpBonus = attack.lifeExpectancyScaling
+    ? computeLifeExpectancyBonus(lifeExp ?? 30, run.age ?? 16)
+    : 0;
+  return +(base + luckBonus + relicBonus + goldBonus + lifeExpBonus).toFixed(2);
 }
 
 export function elementalStats(elemental, run = null) {
@@ -274,7 +295,8 @@ export function applyHeritageStartingMasteries(run, legacy) {
     fire: "fire",
     ice: "ice",
     wind: "wind",
-    earth: "earth"
+    earth: "earth",
+    darkness: "darkness"
   };
 
   Object.keys(WEAPONS).forEach(id => {

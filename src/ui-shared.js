@@ -1,9 +1,9 @@
 import {
   CLASSES, WEAPONS, ELEMENTS, ZONES, STATUS
 } from "./game-data.js";
-import { esc, fmtBonuses, itemName, statName } from "./game-helpers.js";
+import { esc, fmtBonuses, fmtGold, fmtNumber, itemName, statName } from "./game-helpers.js";
 import { save, runState } from "./state.js";
-import { totals, level, inheritedBonuses } from "./formulas.js";
+import { totals, level, inheritedBonuses, lifeExpectancy } from "./formulas.js";
 import { attackAvailability, attackMasteryStats, effectiveAttackPower } from "./progression.js";
 
 export function renderActionCard(activity, action, extra = "") {
@@ -52,6 +52,22 @@ export function effectiveAttackCost(a) {
   return Math.max(0, Math.ceil(stats.mana * (1 - manaEff / 100)));
 }
 
+export function formatAttackCost(a, run = save.run) {
+  if (!a) return "0 mana";
+  const parts = [];
+  const manaCost = effectiveAttackCost(a);
+  if (a.goldCost) parts.push(fmtGold(a.goldCost, "or"));
+  if (manaCost > 0 || (!a.goldCost && !a.hpCost && !a.ageCost)) parts.push(`${fmtNumber(manaCost)} mana`);
+  if (a.hpCost) {
+    const hpAmt = Math.max(1, Math.round((run?.maxHp || 100) * a.hpCost));
+    parts.push(`${fmtNumber(hpAmt)} PV (${Math.round(a.hpCost * 100)}%)`);
+  }
+  if (a.ageCost) {
+    parts.push(`${a.ageCost} an${a.ageCost > 1 ? "s" : ""}`);
+  }
+  return parts.join(" + ");
+}
+
 export function attackTagsMarkup(a) {
   const tags = [];
   if (a.classId && CLASSES[a.classId]) tags.push(`Classe : ${CLASSES[a.classId].name}`);
@@ -66,7 +82,7 @@ export function attackTagsMarkup(a) {
 export function formatAttackDetails(a) {
   if (!a) return "";
   const typeLabels = { physical: "Physique", magic: "Magique", heal: "Soin", buff: "Soutien" };
-  const dmgLabels = { blunt: "Contondant", slash: "Tranchant", pierce: "Perforant", fire: "Feu", ice: "Glace", wind: "Vent", earth: "Terre", magic: "Magique" };
+  const dmgLabels = { blunt: "Contondant", slash: "Tranchant", pierce: "Perforant", fire: "Feu", ice: "Glace", wind: "Vent", earth: "Terre", darkness: "Ténèbres", magic: "Magique" };
   const details = [];
 
   const typeStr = typeLabels[a.type] || a.type;
@@ -78,11 +94,11 @@ export function formatAttackDetails(a) {
   }
 
   const stats = attackMasteryStats(save.run, a);
-  const power = effectiveAttackPower(save.run, a, totals());
+  const power = effectiveAttackPower(save.run, a, totals(), lifeExpectancy());
   if (!a.classId && (a.weapon || a.element)) details.push(`Niveau : ${stats.levelLabel}`);
   if (typeof a.power === "number") details.push(`Puissance : ${power}`);
   if (typeof a.accuracy === "number") details.push(`Précision : ${stats.accuracy}%`);
-  details.push(a.goldCost ? `Coût : ${a.goldCost} or` : `Coût : ${effectiveAttackCost(a)} mana`);
+  details.push(`Coût : ${formatAttackCost(a)}`);
   if (a.weapon) details.push(`Arme : ${WEAPONS[a.weapon] || a.weapon}`);
   if (a.element) details.push(`Élément : ${ELEMENTS[a.element] || a.element}`);
   if (a.classId && CLASSES[a.classId]) details.push(`Classe : ${CLASSES[a.classId].name}`);

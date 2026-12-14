@@ -33,11 +33,20 @@ export const DEFENSE_DOWN_DEFENSE_MULTIPLIER = 0.5;
 export const GUARD_DURATION = 1;
 export const GUARD_DAMAGE_MULTIPLIER = 0.55;
 
+// Blind (Aveuglement)
+export const BLIND_DURATION = 2;
+export const BLIND_ACCURACY_PENALTY = 25;
+
 export const PLAYER_STATUS_EFFECTS = {
   guard: {
     duration: GUARD_DURATION,
     damageMultiplier: GUARD_DAMAGE_MULTIPLIER,
     appliedOnPlayerPhase: true
+  },
+  blind: {
+    duration: BLIND_DURATION,
+    accuracyPenalty: BLIND_ACCURACY_PENALTY,
+    preventsAction: false
   }
 };
 
@@ -71,6 +80,11 @@ export const ENEMY_STATUS_EFFECTS = {
     damageMultiplier: DEFENSE_DOWN_DAMAGE_MULTIPLIER,
     defenseMultiplier: DEFENSE_DOWN_DEFENSE_MULTIPLIER,
     appliedOnPlayerPhase: true,
+    preventsAction: false
+  },
+  blind: {
+    duration: BLIND_DURATION,
+    accuracyPenalty: BLIND_ACCURACY_PENALTY,
     preventsAction: false
   }
 };

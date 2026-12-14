@@ -105,7 +105,7 @@ export function registerCombatStatusesTests() {
       await startNewRun(page);
       await page.getByRole("button", { name: "Combat", exact: true }).click();
 
-      await expect(page.locator("[data-combat-zone]")).toHaveCount(20);
+      await expect(page.locator("[data-combat-zone]")).toHaveCount(21);
       await page.locator("[data-combat-zone]").first().click();
       await expect(page.locator("#tab-content")).toContainText("Choisir une attaque");
       await expect(page.locator("#tab-content")).toContainText("Coup de poing");
@@ -1052,6 +1052,227 @@ test("speed-based turn order executes faster enemies sequentially before manual 
       expect(guestSave.run.log.some(l => l.includes("Coop 2v2 remportée"))).toBe(true);
 
       await ctx.close();
+    });
+
+    test("bloodBerserker hpCost deducts HP without killing, boosts damage, and dragonSlayer ignores part of enemy resistance", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.legacy.unlockedClasses.push("warrior", "bloodBerserker", "dragonSlayer");
+        save.run.classId = "bloodBerserker";
+        save.run.classHistory = ["warrior", "bloodBerserker"];
+        save.run.learned = ["punch", "crimson-slash", "blood-frenzy"];
+        save.run.equippedAttacks = ["crimson-slash", "blood-frenzy", "punch", null];
+        save.run.stats.strength = 12;
+        save.run.hp = 100;
+        save.run.maxHp = 100;
+      });
+
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator('[data-combat-zone="forest"]').click();
+
+      await page.evaluate(async () => {
+        Math.random = () => 0.5;
+        const state = await import("/src/state.js");
+        state.combat.stepDelayMs = 0;
+        state.combat.enemies[0].hp = 400;
+        state.combat.enemies[0].maxHp = 400;
+      });
+      await expect(page.locator('[data-attack-card="crimson-slash"]')).toContainText("12 PV (12%)");
+      await page.locator('[data-attack="crimson-slash"]').click();
+
+      const afterSlash = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        const data = await import("/src/game-data.js");
+        const combatMod = await import("/src/combat.js");
+        const r = state.save.run;
+        const hpAfterSlash = r.hp;
+
+        // Low HP check: 12 HP <= 12 hpCostAmount -> crimson-slash blocked
+        r.hp = 12;
+        state.combat.stepDelayMs = 0;
+        combatMod.syncPlayerAllyFromRun(state.combat);
+        const lowHpOk = combatMod.executeAllyAttack(0, data.ATTACKS.find(a => a.id === "crimson-slash"), 0);
+
+        // Dragon Slayer ignores positive resistance on elder-dragon
+        r.classId = "dragonSlayer";
+        r.classHistory = ["warrior", "dragonSlayer"];
+        r.hp = 200;
+        r.maxHp = 200;
+        r.mana = 50;
+        const dragon = combatMod.instantiateCreature("elder-dragon", 0);
+        dragon.hp = 500;
+        dragon.maxHp = 500;
+        state.combat.enemies = [dragon];
+        combatMod.buildTurnQueue(state.combat);
+        const ally = state.combat.allies[0];
+        const ctxWyrm = combatMod.computeAttackStatsForAlly(ally, data.ATTACKS.find(a => a.id === "wyrm-cleaver"));
+        const wyrmHit = combatMod.calculateAllyDamage(ally, dragon, data.ATTACKS.find(a => a.id === "wyrm-cleaver"), ctxWyrm, r);
+
+        return { hpAfterSlash, lowHpOk, wyrmResLabel: wyrmHit.resLabel, wyrmDmg: wyrmHit.totalDamage };
+      });
+
+      expect(afterSlash.hpAfterSlash).toBeLessThan(100);
+      expect(afterSlash.lowHpOk).toBe(false);
+      expect(afterSlash.wyrmResLabel).toContain("perce-défense");
+      expect(afterSlash.wyrmDmg).toBeGreaterThan(20);
+    });
+
+    test("blind debuff reduces accuracy by 25 for both allies and enemies, and darkMage applies blind", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.legacy.unlockedClasses.push("mage", "darkMage");
+        save.run.classId = "darkMage";
+        save.run.classHistory = ["mage", "darkMage"];
+        save.run.learned = ["punch", "darkness", "shadow-veil", "abyssal-nova"];
+        save.run.equippedAttacks = ["shadow-veil", "abyssal-nova", "darkness", "punch"];
+        save.run.mana = 80;
+        save.run.hp = 200;
+        save.run.maxHp = 200;
+      });
+
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator('[data-combat-zone="forest"]').click();
+
+      const res = await page.evaluate(async () => {
+        Math.random = () => 0.1;
+        const state = await import("/src/state.js");
+        const data = await import("/src/game-data.js");
+        const combatMod = await import("/src/combat.js");
+
+        state.combat.stepDelayMs = 0;
+        const e = state.combat.enemies[0];
+        e.hp = 300;
+        e.maxHp = 300;
+        const ally = state.combat.allies[0];
+        const punch = data.ATTACKS.find(a => a.id === "punch");
+
+        const baseAcc = combatMod.computeAttackStatsForAlly(ally, punch).stats.accuracy;
+        combatMod.applyPlayerStatuses(ally, ["blind"]);
+        const blindedAcc = combatMod.computeAttackStatsForAlly(ally, punch).stats.accuracy;
+
+        const enemyAtk = data.ENEMY_ATTACKS["bite"];
+        const baseEnemyAcc = combatMod.calculateEnemyDamage(e, ally, enemyAtk, 1).accuracy;
+
+        combatMod.executeAllyAttack(0, data.ATTACKS.find(a => a.id === "shadow-veil"), 0);
+        const enemyHasBlind = combatMod.hasEnemyStatus(e, "blind");
+        const blindedEnemyAcc = combatMod.calculateEnemyDamage(e, ally, enemyAtk, 1).accuracy;
+
+        return { baseAcc, blindedAcc, baseEnemyAcc, enemyHasBlind, blindedEnemyAcc };
+      });
+
+      expect(res.baseAcc - res.blindedAcc).toBe(25);
+      expect(res.enemyHasBlind).toBe(true);
+      expect(res.baseEnemyAcc - res.blindedEnemyAcc).toBe(25);
+    });
+
+    test("chronomancer ageCost increases age, scales with lifeExpectancy, and can trigger aging death", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.legacy.unlockedClasses.push("mage", "chronomancer");
+        save.run.classId = "chronomancer";
+        save.run.classHistory = ["mage", "chronomancer"];
+        save.run.learned = ["punch", "chrono-bolt", "temporal-collapse"];
+        save.run.equippedAttacks = ["chrono-bolt", "temporal-collapse", "punch", null];
+        save.run.mana = 80;
+        save.run.age = 16;
+      });
+
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator('[data-combat-zone="forest"]').click();
+
+      await expect(page.locator('[data-attack-card="chrono-bolt"]')).toContainText("1 an");
+      await expect(page.locator('[data-attack-card="temporal-collapse"]')).toContainText("2 ans");
+
+      const res = await page.evaluate(async () => {
+        Math.random = () => 0.01;
+        const state = await import("/src/state.js");
+        const data = await import("/src/game-data.js");
+        const combatMod = await import("/src/combat.js");
+
+        state.combat.stepDelayMs = 0;
+        const e = state.combat.enemies[0];
+        e.hp = 500;
+        e.maxHp = 500;
+        const ally = state.combat.allies[0];
+        const bolt = data.ATTACKS.find(a => a.id === "chrono-bolt");
+        const collapse = data.ATTACKS.find(a => a.id === "temporal-collapse");
+
+        const ageBefore = state.save.run.age;
+        const ctxBolt = combatMod.computeAttackStatsForAlly(ally, bolt);
+        const dmgYoung = combatMod.calculateAllyDamage(ally, e, bolt, ctxBolt, state.save.run).totalDamage;
+
+        combatMod.executeAllyAttack(0, bolt, 0);
+        const ageAfterBolt = state.save.run.age;
+
+        state.save.run.age = 31;
+        const dmgOld = combatMod.calculateAllyDamage(ally, e, bolt, ctxBolt, state.save.run).totalDamage;
+        combatMod.executeAllyAttack(0, collapse, 0);
+
+        return {
+          ageBefore,
+          ageAfterBolt,
+          dmgYoung,
+          dmgOld,
+          runAfterMortality: state.save.run,
+          lastCause: state.save.legacy.lastDeathSummary?.causeCategory
+        };
+      });
+
+      expect(res.ageAfterBolt).toBe(res.ageBefore + 1);
+      expect(res.dmgYoung).toBeGreaterThan(res.dmgOld);
+      expect(res.runAfterMortality).toBeNull();
+      expect(res.lastCause).toBe("Vieillesse");
+    });
+
+    test("poison levels 1-7 scale DoT damage, grant poisonResistance mastery XP on player ticks, and venomancer self-poisons", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.legacy.unlockedClasses.push("ranger", "venomancer");
+        save.run.classId = "venomancer";
+        save.run.classHistory = ["ranger", "venomancer"];
+        save.run.learned = ["punch", "toxic-fang", "miasma-burst"];
+        save.run.equippedAttacks = ["toxic-fang", "miasma-burst", "punch", null];
+        save.run.techniqueMastery.poisonResistance.xp = 20; // Rank 2 (Initié) -> poisonLvl = 3
+        save.run.hp = 500;
+        save.run.maxHp = 500;
+        save.run.mana = 80;
+      });
+
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator('[data-combat-zone="forest"]').click();
+
+      const res = await page.evaluate(async () => {
+        Math.random = () => 0.5;
+        const state = await import("/src/state.js");
+        const data = await import("/src/game-data.js");
+        const cfg = await import("/src/status-config.js");
+        const combatMod = await import("/src/combat.js");
+
+        state.combat.stepDelayMs = 0;
+        const e = state.combat.enemies[0];
+        e.hp = 400;
+        e.maxHp = 400;
+
+        const dmgLvl1 = combatMod.calculateStatusDotDamage({ maxHp: 100, isPlayer: false }, cfg.ENEMY_STATUS_EFFECTS.poison, { id: "poison", level: 1 });
+        const dmgLvl7 = combatMod.calculateStatusDotDamage({ maxHp: 100, isPlayer: false }, cfg.ENEMY_STATUS_EFFECTS.poison, { id: "poison", level: 7 });
+
+        const xpBefore = state.save.run.techniqueMastery.poisonResistance.xp;
+        const fang = data.ATTACKS.find(a => a.id === "toxic-fang");
+        combatMod.resolveRound(fang);
+
+        const enemyPoison = e.statuses.find(s => s.id === "poison");
+        const playerPoison = state.save.run.statuses.find(s => s.id === "poison");
+        const xpAfter = state.save.run.techniqueMastery.poisonResistance.xp;
+
+        return { dmgLvl1, dmgLvl7, enemyPoison, playerPoison, xpBefore, xpAfter };
+      });
+
+      expect(res.dmgLvl7).toBeGreaterThan(res.dmgLvl1);
+      expect(res.enemyPoison?.level).toBe(3);
+      expect(res.playerPoison?.level).toBe(3);
+      expect(res.xpAfter).toBeGreaterThan(res.xpBefore);
+      await expect(page.locator(".enemy-statuses")).toContainText("Poison niv. 3");
+      await expect(page.locator(".player-statuses")).toContainText("Poison niv. 3");
     });
   });
 }

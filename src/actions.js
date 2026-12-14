@@ -79,7 +79,7 @@ export function gainMastery(kind, id, amount = 1) {
 
   const unlocks =
     kind === "elementMastery"
-      ? { fire: ["fire"], ice: ["ice"], wind: ["wind"], earth: ["earth"] }
+      ? { fire: ["fire"], ice: ["ice"], wind: ["wind"], earth: ["earth"], darkness: ["darkness"] }
       : { sword: ["slash"], spear: ["pierce"], hammer: ["smash"], bow: ["shot"], catalyst: ["wind"] };
   const technique = unlocks[id]?.[0];
   if (technique && d.xp >= 8 && !save.run.learned.includes(technique)) {
@@ -138,6 +138,17 @@ export function progressDisease() {
   });
 }
 
+export function checkAgingMortality() {
+  const r = save.run;
+  if (!r) return false;
+  const maxAge = lifeExpectancy();
+  if (r.age >= maxAge - 3 && Math.random() < 0.08 + (r.age - (maxAge - 3)) * 0.1) {
+    die("Le vieillissement probabiliste vous emporte.");
+    return true;
+  }
+  return false;
+}
+
 export function advanceYear() {
   const r = save.run;
   r.age++;
@@ -149,10 +160,8 @@ export function advanceYear() {
   if (r.age % 5 === 0) refreshShop();
   progressDisease();
   if (Math.random() < Math.max(0.03, 0.14 - s.constitution * 0.006)) contractDisease();
-  const maxAge = lifeExpectancy();
-  if (r.age >= maxAge - 3 && Math.random() < 0.08 + (r.age - (maxAge - 3)) * 0.1) {
-    die("Le vieillissement probabiliste vous emporte.");
-  }
+  checkAgingMortality();
+  if (!save.run) return;
   r.maxStats = { ...r.maxStats };
   Object.keys(r.stats).forEach(k => (r.maxStats[k] = Math.max(r.maxStats[k], r.stats[k])));
   unlockChecks();

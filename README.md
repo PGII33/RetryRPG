@@ -35,17 +35,24 @@ Une classe de base choisie peut évoluer pendant la run vers une classe cachée 
 | **Lancier** | Guerrier | Guerrier + **20 XP de lances** |
 | **Marteleur** | Guerrier | Guerrier + **20 XP de masses et marteaux** |
 | **Hacheur** | Guerrier | Guerrier + **20 XP de haches** |
+| **Berserker Sanguinaire** | Guerrier | Guerrier + utiliser un **Calice de sang** (*Crypte maudite*) |
+| **Tueur de Dragons** | Guerrier | Guerrier + utiliser une **Écaille draconique** (*Antre du Dragon*) |
 | **Mage de feu** | Mage | Mage + **20 XP d'affinité du feu** |
 | **Mage de glace** | Mage | Mage + **20 XP d'affinité de la glace** |
 | **Mage de vent** | Mage | Mage + **20 XP d'affinité du vent** |
 | **Mage de terre** | Mage | Mage + **20 XP d'affinité de la terre** |
+| **Sorcier des Ténèbres** | Mage | Mage + **20 XP d'affinité des ténèbres** |
+| **Chronomancien** | Mage | Mage + utiliser un **Sablier d'éternité** (*Tour des arcanes*) |
 | **Évocateur** | Mage | Mage + **20 XP de catalyseurs** |
 | **Arcaniste primordial** | Mage | Mage + utiliser un **Cœur primordial** |
 | **Archer** | Rôdeur | Rôdeur + **20 XP d'arcs et arbalètes** |
 | **Voleur** | Rôdeur | Rôdeur + **20 XP de dagues** |
 | **Chasseur de reliques** | Rôdeur | Rôdeur + **5 zones découvertes** et **8 objets trouvés** |
+| **Maître des Venins** | Rôdeur | Rôdeur + rang **Apprenti** en *Résistance au poison* |
 | **Plein aux as** | Fortuneur | Fortuneur + **500 po dépensées ou perdues** en une vie |
 | **Prodige du destin** | Fortuneur | Fortuneur + vaincre un ennemi dans les **Catacombes oubliées** |
+| **Oracle de la Fortune** | Fortuneur | Fortuneur + lancer une **Pièce du Destin** (Pile) |
+| **Arlequin du Chaos** | Fortuneur | Fortuneur + lancer une **Pièce du Destin** (Face) |
 
 ---
 
@@ -72,7 +79,7 @@ Toutes les activités sont regroupées dans l'onglet principal **Actions**, divi
 * **Études** :
   * *Études générales* (tous) : augmente Savoir et Magie.
   * *Étude sur le mana* (voies magiques) : augmente Magie et Savoir.
-  * *Études élémentaires* (Mage et évolutions) : développe l'affinité choisie (Feu, Glace, Vent, Terre) avec un gain accru pour l'élément de spécialisation.
+  * *Études élémentaires* (Mage et évolutions) : développe l'affinité choisie (Feu, Glace, Vent, Terre, Ténèbres) avec un gain accru pour l'élément de spécialisation.
 * **Entraînement** :
   * *Développement physique* : augmente Force, Agilité et Constitution.
   * *Techniques de combat par arme* : réservées aux branches correspondantes (**Guerrier** pour épées, haches, masses et lances ; **Rôdeur** pour arcs et dagues ; **Mage** pour catalyseurs) à condition de posséder une arme du type visé dans l'inventaire.
@@ -84,10 +91,10 @@ Toutes les activités sont regroupées dans l'onglet principal **Actions**, divi
 
 ## Zones, combat et économie
 
-* **20 zones progressives** : de la *Forêt ancienne* (difficulté 1) jusqu'au *Panthéon de l'éternité* (difficulté 15), avec prérequis de statistiques ou d'affinités élémentaires.
+* **21 zones progressives** : de la *Forêt ancienne* (difficulté 1) jusqu'au *Panthéon de l'éternité* (difficulté 15), incluant l'*Antre du Dragon* (difficulté 8), avec prérequis de statistiques ou d'affinités élémentaires.
 * **Exploration vs Combat** : explorer une zone permet de la découvrir et de récolter des ressources sans lancer d'affrontement ; les combats se lancent directement depuis le menu **Combat**.
 * **Combat au tour par tour** : jouable en mode **Manuel** ou **Automatique**, avec **4 emplacements d'attaques** personnalisables dans *Stats combat* (par glisser-déposer ou sélection). Un combat compte pour **une seule année** quelle que soit sa durée en tours.
-* **Techniques et altérations d'état** : les attaques liées à une arme exigent que celle-ci soit équipée ; les techniques gagnent en puissance (+25 % par rang) et précision (+1 % par rang) avec la maîtrise associée. Les combats gèrent six altérations d'état (*Brûlure*, *Poison*, *Ralentissement*, *Étourdissement*, *Défense réduite* et *Protection*).
+* **Techniques et altérations d'état** : les attaques liées à une arme exigent que celle-ci soit équipée ; les techniques gagnent en puissance (+25 % par rang) et précision (+1 % par rang) avec la maîtrise associée. Les combats gèrent sept altérations d'état (*Brûlure*, *Poison* de niveau 1 à 7, *Ralentissement*, *Étourdissement*, *Défense réduite*, *Aveuglement* et *Protection*).
 * **Commerce et équipement** : le stock marchand se renouvelle tous les **5 ans** (4 objets de base + 1 par zone découverte). L'équipement couvre **9 emplacements** soumis à des prérequis statistiques, et les améliorations de forge (`+1`, `+2`, …) s'appliquent durablement à l'objet à travers toutes les générations.
 
 ---

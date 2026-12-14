@@ -166,5 +166,108 @@ export function registerClassesJobsTests() {
       expect(afterReload.learned).toEqual(evolvedFireMage.learned);
       expect(afterReload.equipment.main).toBeUndefined();
     });
+
+    test("destiny-coin is shop-only, requires luckyman, flips 50/50 between fortuneOracle and chaosHarlequin, and triggers their combat mechanics", async ({ page }) => {
+      await startNewRun(page);
+
+      const shopCheck = await page.evaluate(async () => {
+        const data = await import("/src/game-data.js");
+        const econ = await import("/src/economy.js");
+        const inShop = econ.eligibleShopItems().some(i => i.id === "destiny-coin");
+        const inZones = data.ZONES.some(z => (z.reward || []).includes("destiny-coin"));
+        return { inShop, inZones };
+      });
+      expect(shopCheck.inShop).toBe(true);
+      expect(shopCheck.inZones).toBe(false);
+
+      await patchSave(page, save => {
+        save.run.classId = "warrior";
+        save.run.inventory["destiny-coin"] = 1;
+      });
+      await page.getByRole("button", { name: "Équipement & Inventaire" }).click();
+      await expect(page.getByRole("button", { name: "Prérequis : Fortuneur" })).toBeDisabled();
+
+      // Heads -> fortuneOracle
+      await patchSave(page, save => {
+        save.run.classId = "luckyman";
+        save.run.stats.luck = 10;
+        save.run.inventory["destiny-coin"] = 1;
+      });
+      await page.getByRole("button", { name: "Équipement & Inventaire" }).click();
+      await page.evaluate(() => { Math.random = () => 0.1; });
+      await page.locator('[data-use="destiny-coin"]').click();
+
+      let saved = await getSave(page);
+      expect(saved.run.classId).toBe("fortuneOracle");
+      expect(saved.run.inventory["destiny-coin"]).toBeUndefined();
+      expect(saved.legacy.unlockedClasses).toContain("fortuneOracle");
+      expect(saved.run.log.some(l => l.includes("Lancer de la Pièce du Destin : PILE ! La fortune vous sourit."))).toBe(true);
+
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator('[data-combat-zone="forest"]').click();
+      const goldBefore = (await getSave(page)).run.gold;
+      await page.evaluate(async () => {
+        Math.random = () => 0.1;
+        const state = await import("/src/state.js");
+        state.combat.stepDelayMs = 0;
+        state.combat.enemies[0].hp = 400;
+        state.combat.enemies[0].maxHp = 400;
+      });
+      await page.locator('[data-attack="golden-verdict"]').click();
+      const goldAfter = (await getSave(page)).run.gold;
+      expect(goldAfter).toBeGreaterThan(goldBefore);
+
+      // Tails -> chaosHarlequin
+      await patchSave(page, save => {
+        save.run = null;
+      });
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.classId = "luckyman";
+        save.run.stats.luck = 10;
+        save.run.inventory["destiny-coin"] = 1;
+      });
+      await page.getByRole("button", { name: "Équipement & Inventaire" }).click();
+      await page.evaluate(() => { Math.random = () => 0.9; });
+      await page.locator('[data-use="destiny-coin"]').click();
+
+      saved = await getSave(page);
+      expect(saved.run.classId).toBe("chaosHarlequin");
+      expect(saved.legacy.unlockedClasses).toContain("chaosHarlequin");
+      expect(saved.run.log.some(l => l.includes("Lancer de la Pièce du Destin : FACE ! Le chaos s'empare de votre destin."))).toBe(true);
+
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator('[data-combat-zone="forest"]').click();
+      const chaosResult = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        const data = await import("/src/game-data.js");
+        const combatMod = await import("/src/combat.js");
+        state.combat.stepDelayMs = 0;
+        const e = state.combat.enemies[0];
+        e.hp = 500;
+        e.maxHp = 500;
+        const ally = state.combat.allies[0];
+        const toss = data.ATTACKS.find(a => a.id === "chaos-toss");
+        const ctx = combatMod.computeAttackStatsForAlly(ally, toss);
+
+        Math.random = () => 0.0;
+        const lowHit = combatMod.calculateAllyDamage(ally, e, toss, ctx, state.save.run);
+        Math.random = () => 0.99;
+        const highHit = combatMod.calculateAllyDamage(ally, e, toss, ctx, state.save.run);
+        Math.random = () => 0.5;
+        combatMod.executeAllyAttack(0, toss, 0);
+        return {
+          lowNotes: lowHit.notes,
+          highNotes: highHit.notes,
+          lowDmg: lowHit.damage,
+          highDmg: highHit.damage,
+          statuses: e.statuses.map(s => s.id),
+          allowedStatuses: toss.randomStatus
+        };
+      });
+      expect(chaosResult.highDmg).toBeGreaterThan(chaosResult.lowDmg);
+      expect(chaosResult.statuses.length).toBeGreaterThanOrEqual(1);
+      expect(chaosResult.allowedStatuses).toContain(chaosResult.statuses[0]);
+    });
   });
 }

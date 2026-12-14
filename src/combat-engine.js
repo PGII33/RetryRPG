@@ -2,10 +2,10 @@ import { WEAPONS, CLASSES, ATTACKS, ENEMY_ATTACKS, COMPANIONS, BASE_WEAPON_XP } 
 import { ENEMY_STATUS_EFFECTS } from "./status-config.js";
 import { notify, fmtGold } from "./game-helpers.js";
 import { save, combat, persist, runState } from "./state.js";
-import { totals } from "./formulas.js";
+import { totals, lifeExpectancy } from "./formulas.js";
 import { classLineage } from "./activities.js";
-import { classProgressionHistory } from "./progression.js";
-import { gainClassXp, gainMastery, log, spendGold } from "./actions.js";
+import { classProgressionHistory, level } from "./progression.js";
+import { gainClassXp, gainMastery, log, spendGold, checkAgingMortality } from "./actions.js";
 import { coopState, sendCoopMessage, sendCoopState } from "./coop.js";
 import { renderGame } from "./ui.js";
 import {
@@ -120,6 +120,20 @@ if (a.goldCost && ally.isPlayer) {
     spendGold(a.goldCost);
     line += ` (-${fmtGold(a.goldCost, "or")})`;
   }
+  if (a.hpCost) {
+    const hpCostAmount = Math.max(1, Math.round((ally.maxHp || 100) * a.hpCost));
+    if (ally.hp <= hpCostAmount) {
+      if (ally.isPlayer) notify(`PV insuffisants (${hpCostAmount + 1} PV requis).`);
+      return false;
+    }
+    ally.hp = Math.max(1, ally.hp - hpCostAmount);
+    if (ally.isPlayer) r.hp = ally.hp;
+    line += ` (-${hpCostAmount} PV)`;
+  }
+  if (a.ageCost && ally.isPlayer) {
+    r.age += a.ageCost;
+    line += ` (+${a.ageCost} an${a.ageCost > 1 ? "s" : ""} d'âge)`;
+  }
   if (ally.isPlayer && a.classId && (classLineage(r.classId).includes(a.classId) || classProgressionHistory(r).includes(a.classId))) {
     const classXp = gainClassXp(0.25, classLineage(r.classId).includes(a.classId) ? null : a.classId);
     line += ` +${classXp} XP de classe.`;
@@ -167,14 +181,30 @@ if (a.goldCost && ally.isPlayer) {
         const masteryGain = gainMastery("weaponMastery", a.weapon, BASE_WEAPON_XP);
         log(`Attaque avec ${WEAPONS[a.weapon]} : +${masteryGain} XP de compétence.`);
       }
+      if (a.goldGain && ally.isPlayer) {
+        const bonusGold = Math.max(1, Math.round(a.goldGain + (tot.luck || 0) * 0.5));
+        r.gold = (r.gold || 0) + bonusGold;
+        save.legacy.goldEarned = (save.legacy.goldEarned || 0) + bonusGold;
+        line += ` (+${fmtGold(bonusGold, "or")})`;
+      }
+      const poisonLvl = a.selfPoison
+        ? (ally.isPlayer ? Math.min(7, level(r.techniqueMastery?.poisonResistance?.xp || 0) + 1) : 1)
+        : 1;
       if (e.hp > 0 && a.status?.length) {
-        const statusMessages = applyEnemyStatuses(e, a.status, a.statusChance ?? 1);
+        const statusSpecs = a.selfPoison
+          ? a.status.map(st => (st === "poison" ? { id: "poison", level: poisonLvl } : st))
+          : a.status;
+        const statusMessages = applyEnemyStatuses(e, statusSpecs, a.statusChance ?? 1);
         if (statusMessages.length) line += ` ${statusMessages.join(", ")}.`;
       }
       if (e.hp > 0 && a.randomStatus?.length) {
         const picked = a.randomStatus[Math.floor(Math.random() * a.randomStatus.length)];
         const statusMessages = applyEnemyStatuses(e, [picked], a.statusChance ?? 1);
         if (statusMessages.length) line += ` ${statusMessages.join(", ")}.`;
+      }
+      if (a.selfPoison) {
+        const selfMsgs = applyPlayerStatuses(ally, [{ id: "poison", level: poisonLvl }]);
+        if (selfMsgs.length) line += ` Auto-poison : ${selfMsgs.join(", ")}.`;
       }
       if (e.hp <= 0) {
         line += ` ${e.name} est vaincu !`;
@@ -185,6 +215,9 @@ if (a.goldCost && ally.isPlayer) {
 
   c.log.unshift(line);
   if (ally.isPlayer) syncRunFromPlayerAlly(c);
+  if (a.ageCost && ally.isPlayer && r.age > lifeExpectancy()) {
+    if (checkAgingMortality()) return true;
+  }
   if (allEnemiesDead(c)) {
     triggerFinishCombat(true);
     return true;
@@ -304,8 +337,10 @@ export function executeEnemyTurn(enemyIndex) {
     c.lastTargetId = ally.uid;
     const tot = allyTotals(ally);
 
-    if (Math.random() * 100 > (chosen.accuracy ?? 92)) {
-      c.log.unshift(`${e.name} utilise ${chosen.name} sur ${ally.name}, mais échoue !`);
+    const { damageTaken, isGuarded, isBlinded, accuracy } = calculateEnemyDamage(e, ally, chosen, c.zone?.difficulty || 1);
+
+    if (Math.random() * 100 > accuracy) {
+      c.log.unshift(`${e.name} utilise ${chosen.name} sur ${ally.name}${isBlinded ? " (aveuglé)" : ""}, mais échoue !`);
       continue;
     }
 
@@ -314,8 +349,6 @@ export function executeEnemyTurn(enemyIndex) {
       c.log.unshift(`${ally.name} esquive ${chosen.name} de ${e.name} !`);
       continue;
     }
-
-    const { damageTaken, isGuarded } = calculateEnemyDamage(e, ally, chosen, c.zone?.difficulty || 1);
 
     ally.hp -= damageTaken;
     let statusMsg = "";

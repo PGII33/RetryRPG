@@ -1,10 +1,10 @@
 import { STATS, STAT_LABELS, WEAPONS, ELEMENTS, ZONES, ATTACKS, COMPANIONS, ELEMENTALS, COOP_ENCOUNTERS, RES_KEYS, MASTERY_DOMAINS, STATUS } from "./game-data.js";
 import { esc, fmtGold, fmtNumber, statName, itemName } from "./game-helpers.js";
 import { save, combat, equippedBonuses } from "./state.js";
-import { totals, masteryText, level, fmtPassiveValues } from "./formulas.js";
+import { totals, masteryText, level, fmtPassiveValues, lifeExpectancy } from "./formulas.js";
 import { attackAvailability, classProgressionHistory, hasEquippedWeapon, attackMasteryStats, effectiveAttackPower, elementalStats } from "./progression.js";
 import { coopState, isCoopConnected } from "./coop.js";
-import { zoneCard, effectiveAttackCost, attackTagsMarkup, formatAttackDetails } from "./ui-shared.js";
+import { zoneCard, effectiveAttackCost, formatAttackCost, attackTagsMarkup, formatAttackDetails } from "./ui-shared.js";
 
 function companionSelectorMarkup() {
   const r = save.run;
@@ -156,7 +156,12 @@ export function combatMarkup() {
 
 function formatStatuses(list) {
   return (list || [])
-    .map(s => (typeof s === "string" ? (STATUS[s] || s) : `${STATUS[s.id] || s.id} (${s.duration} t.)`))
+    .map(s => {
+      if (typeof s === "string") return STATUS[s] || s;
+      const label = STATUS[s.id] || s.id;
+      const levelSuffix = s.id === "poison" ? ` niv. ${s.level || 1}` : "";
+      return `${label}${levelSuffix} (${s.duration} t.)`;
+    })
     .join(", ");
 }
 
@@ -289,18 +294,18 @@ export function attackCard(a) {
   if (!a) return '<article class="attack-card locked"><strong>Emplacement vide</strong><p>Aucune technique équipée.</p></article>';
   const cost = effectiveAttackCost(a);
   const stats = attackMasteryStats(save.run, a);
-  const power = effectiveAttackPower(save.run, a, totals());
+  const power = effectiveAttackPower(save.run, a, totals(), lifeExpectancy());
   const levelBadge = (!a.classId && (a.weapon || a.element)) ? ` · ${stats.levelLabel}` : "";
   const check = attackAvailability(save.run, a, cost);
   const lockNote = !check.available ? `<small class="danger">${esc(check.reasons.join(" · "))}</small>` : "";
-  return `<article class="attack-card${check.available ? "" : " locked"}" data-attack-card="${a.id}"><strong>${esc(a.name)}${levelBadge}</strong><small>${a.damage || a.type} · puissance ${power} · Précision : ${stats.accuracy}% · ${a.goldCost ? fmtGold(a.goldCost, "or") : `${fmtNumber(cost)} mana`}</small>${attackTagsMarkup(a)}<p>${esc(a.desc)}</p>${lockNote}<button class="mini-button" data-attack="${a.id}" ${check.available ? "" : "disabled"}>Utiliser</button></article>`;
+  return `<article class="attack-card${check.available ? "" : " locked"}" data-attack-card="${a.id}"><strong>${esc(a.name)}${levelBadge}</strong><small>${a.damage || a.type} · puissance ${power} · Précision : ${stats.accuracy}% · ${formatAttackCost(a)}</small>${attackTagsMarkup(a)}<p>${esc(a.desc)}</p>${lockNote}<button class="mini-button" data-attack="${a.id}" ${check.available ? "" : "disabled"}>Utiliser</button></article>`;
 }
 
 export function lockedAttackCard(a) {
   const cost = effectiveAttackCost(a);
   const check = attackAvailability(save.run, a, cost);
   const lockReasons = check.reasons.filter(reason => !reason.startsWith("Mana insuffisant"));
-  return `<article class="attack-card locked" data-locked-attack="${a.id}"><strong>${esc(a.name)} 🔒</strong><small>${a.damage || a.type} · puissance ${a.power} · Précision : ${a.accuracy}% · ${fmtNumber(cost)} mana</small>${attackTagsMarkup(a)}<small class="danger">${esc(lockReasons.join(" · ") || "Verrouillée")}</small></article>`;
+  return `<article class="attack-card locked" data-locked-attack="${a.id}"><strong>${esc(a.name)} 🔒</strong><small>${a.damage || a.type} · puissance ${a.power} · Précision : ${a.accuracy}% · ${formatAttackCost(a)}</small>${attackTagsMarkup(a)}<small class="danger">${esc(lockReasons.join(" · ") || "Verrouillée")}</small></article>`;
 }
 
 export function statsMarkup() {

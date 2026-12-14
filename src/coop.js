@@ -1,7 +1,7 @@
 import { ATTACKS, COOP_ENCOUNTERS } from "./game-data.js";
 import { item, countPlayerRelics } from "./game-helpers.js";
 import { runState } from "./state.js";
-import { totals, inheritedBonuses } from "./formulas.js";
+import { totals, inheritedBonuses, lifeExpectancy } from "./formulas.js";
 import { attackAvailability, attackMasteryStats } from "./progression.js";
 
 const ICE_CONFIG = {
@@ -129,6 +129,8 @@ export function createPlayerSnapshot() {
     mana: Math.max(0, Math.ceil(r.mana)),
     maxMana: Math.ceil(tot.maxMana),
     classId: r.classId,
+    age: r.age,
+    lifeExpectancy: lifeExpectancy(),
     gold: r.gold || 0,
     relicsCount: countPlayerRelics(r),
     totals: {
@@ -149,6 +151,8 @@ export function createPlayerSnapshot() {
       iceRes: tot.iceRes || 0,
       windRes: tot.windRes || 0,
       earthRes: tot.earthRes || 0,
+      darknessRes: tot.darknessRes || 0,
+      poisonRes: tot.poisonRes || 0,
       magicResistance: tot.magicResistance || 0
     },
     inheritedDamage: inh.damage || 0,

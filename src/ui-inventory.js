@@ -135,7 +135,14 @@ export function inventoryCard(i, count) {
   const statsBonus = i.bonus ? `<p class="item-stats"><b>${fmtBonuses(itemBonuses(i))}</b></p>` : "";
   const desc = i.description ? `<p class="muted">${i.description}</p>` : "";
   const equipDetails = isEquip ? `<small class="muted">Emplacement : ${slotName} · Prérequis : ${prereqs.text}</small>` : "";
-  return `<article class="item-card"><header><strong>${itemName(i.id)}</strong><span class="tag">x${fmtNumber(count)}</span></header><small class="muted">${i.rarity} · ${kindLabel} · ${fmtGold(i.sell, "or")} à la vente</small>${statsBonus}${desc}${equipDetails}${isEquip ? `<button class="mini-button" data-equip="${i.id}" ${prereqs.missingCount ? "disabled" : ""}>${equipped ? "Déséquiper" : "Équiper"}</button>${classAction}` : i.kind === "consumable" || i.classUnlock ? `<button class="mini-button" data-use="${i.id}" ${alreadyTargetClass || !canUseUnlock ? "disabled" : ""}>${alreadyTargetClass ? `Déjà ${targetClass.name}` : canUseUnlock ? "Utiliser" : `Prérequis : ${CLASSES[targetClass?.parent]?.name || "classe requise"}`}</button>` : ""}<button class="secondary-button" data-sell="${i.id}">Vendre (${fmtGold(i.sell, "or")})</button></article>`;
+  const isDestinyCoin = i.id === "destiny-coin";
+  const canUseDestinyCoin = isDestinyCoin && save.run.classId === "luckyman";
+  const useButton = isDestinyCoin
+    ? `<button class="mini-button" data-use="${i.id}" ${canUseDestinyCoin ? "" : "disabled"}>${canUseDestinyCoin ? "Utiliser" : "Prérequis : Fortuneur"}</button>`
+    : (i.kind === "consumable" || i.classUnlock)
+      ? `<button class="mini-button" data-use="${i.id}" ${alreadyTargetClass || !canUseUnlock ? "disabled" : ""}>${alreadyTargetClass ? `Déjà ${targetClass.name}` : canUseUnlock ? "Utiliser" : `Prérequis : ${CLASSES[targetClass?.parent]?.name || "classe requise"}`}</button>`
+      : "";
+  return `<article class="item-card"><header><strong>${itemName(i.id)}</strong><span class="tag">x${fmtNumber(count)}</span></header><small class="muted">${i.rarity} · ${kindLabel} · ${fmtGold(i.sell, "or")} à la vente</small>${statsBonus}${desc}${equipDetails}${isEquip ? `<button class="mini-button" data-equip="${i.id}" ${prereqs.missingCount ? "disabled" : ""}>${equipped ? "Déséquiper" : "Équiper"}</button>${classAction}` : useButton}<button class="secondary-button" data-sell="${i.id}">Vendre (${fmtGold(i.sell, "or")})</button></article>`;
 }
 
 export function equipmentInventoryMarkup() {

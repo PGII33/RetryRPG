@@ -39,7 +39,9 @@ export function registerAllUnlocksTests() {
         const actions = await import("/src/actions.js");
         const data = await import("/src/game-data.js");
 
+        const origRandom = Math.random;
         const baseState = () => {
+          Math.random = origRandom;
           state.save.legacy.unlockedClasses = ["none"];
           state.save.legacy.primalHeart = false;
           state.save.run.classId = "none";
@@ -53,6 +55,7 @@ export function registerAllUnlocksTests() {
           state.save.run.itemsFound = 0;
           Object.keys(state.save.run.weaponMastery).forEach(k => (state.save.run.weaponMastery[k].xp = 0));
           Object.keys(state.save.run.elementMastery).forEach(k => (state.save.run.elementMastery[k].xp = 0));
+          state.save.run.techniqueMastery.poisonResistance.xp = 0;
         };
 
         const cfg = data.GAME_CONFIG;
@@ -69,10 +72,44 @@ export function registerAllUnlocksTests() {
           { id: "lancer", wrongClass: "mage", setup: () => { state.save.run.classId = "warrior"; state.save.run.weaponMastery.spear.xp = cfg.EXP_UNLOCK; } },
           { id: "hammerer", wrongClass: "mage", setup: () => { state.save.run.classId = "warrior"; state.save.run.weaponMastery.hammer.xp = cfg.EXP_UNLOCK; } },
           { id: "reaver", wrongClass: "mage", setup: () => { state.save.run.classId = "warrior"; state.save.run.weaponMastery.axe.xp = cfg.EXP_UNLOCK; } },
+          {
+            id: "bloodBerserker",
+            wrongClass: "mage",
+            setup: () => {
+              state.save.run.classId = "warrior";
+              state.save.run.inventory["blood-chalice"] = 1;
+            },
+            trigger: () => {
+              actions.useItem("blood-chalice");
+            }
+          },
+          {
+            id: "dragonSlayer",
+            wrongClass: "mage",
+            setup: () => {
+              state.save.run.classId = "warrior";
+              state.save.run.inventory["dragon-scale"] = 1;
+            },
+            trigger: () => {
+              actions.useItem("dragon-scale");
+            }
+          },
           { id: "fireMage", wrongClass: "warrior", setup: () => { state.save.run.classId = "mage"; state.save.run.elementMastery.fire.xp = cfg.EXP_UNLOCK; } },
           { id: "iceMage", wrongClass: "warrior", setup: () => { state.save.run.classId = "mage"; state.save.run.elementMastery.ice.xp = cfg.EXP_UNLOCK; } },
           { id: "windMage", wrongClass: "warrior", setup: () => { state.save.run.classId = "mage"; state.save.run.elementMastery.wind.xp = cfg.EXP_UNLOCK; } },
           { id: "earthMage", wrongClass: "warrior", setup: () => { state.save.run.classId = "mage"; state.save.run.elementMastery.earth.xp = cfg.EXP_UNLOCK; } },
+          { id: "darkMage", wrongClass: "warrior", setup: () => { state.save.run.classId = "mage"; state.save.run.elementMastery.darkness.xp = cfg.EXP_UNLOCK; } },
+          {
+            id: "chronomancer",
+            wrongClass: "warrior",
+            setup: () => {
+              state.save.run.classId = "mage";
+              state.save.run.inventory["hourglass-eternity"] = 1;
+            },
+            trigger: () => {
+              actions.useItem("hourglass-eternity");
+            }
+          },
           { id: "evoker", wrongClass: "warrior", setup: () => { state.save.run.classId = "mage"; state.save.run.weaponMastery.catalyst.xp = cfg.EXP_UNLOCK; } },
           {
             id: "primordial",
@@ -96,13 +133,46 @@ export function registerAllUnlocksTests() {
               state.save.run.itemsFound = 8;
             }
           },
+          {
+            id: "venomancer",
+            wrongClass: "warrior",
+            setup: () => {
+              state.save.run.classId = "ranger";
+              state.save.run.techniqueMastery.poisonResistance.xp = data.MASTERY_XP[1];
+            }
+          },
           { id: "richman", wrongClass: "warrior", setup: () => { state.save.run.classId = "luckyman"; state.save.run.goldSpent = cfg.GOLD_SPENT_UNLOCK; } },
-          { id: "fateProdigy", wrongClass: "warrior", setup: () => { state.save.run.classId = "luckyman"; state.save.run.clearedZones = ["catacombs"]; } }
+          { id: "fateProdigy", wrongClass: "warrior", setup: () => { state.save.run.classId = "luckyman"; state.save.run.clearedZones = ["catacombs"]; } },
+          {
+            id: "fortuneOracle",
+            wrongClass: "warrior",
+            setup: () => {
+              state.save.run.classId = "luckyman";
+              state.save.run.inventory["destiny-coin"] = 1;
+              Math.random = () => 0.1;
+            },
+            trigger: () => {
+              actions.useItem("destiny-coin");
+            }
+          },
+          {
+            id: "chaosHarlequin",
+            wrongClass: "warrior",
+            setup: () => {
+              state.save.run.classId = "luckyman";
+              state.save.run.inventory["destiny-coin"] = 1;
+              Math.random = () => 0.9;
+            },
+            trigger: () => {
+              actions.useItem("destiny-coin");
+            }
+          }
         ];
 
         const allClassIds = Object.keys(data.CLASSES).filter(id => id !== "none");
         const report = [];
 
+        try {
         for (const sc of scenarios) {
           baseState();
           if (sc.setupBefore) sc.setupBefore();
@@ -141,6 +211,9 @@ export function registerAllUnlocksTests() {
             unlockFn: data.CLASSES[sc.id]?.unlock?.toString()
           });
         }
+        } finally {
+          Math.random = origRandom;
+        }
 
         return {
           coveredCount: scenarios.length,
@@ -165,7 +238,9 @@ export function registerAllUnlocksTests() {
         const actions = await import("/src/actions.js");
         const data = await import("/src/game-data.js");
 
+        const origRandom = Math.random;
         const baseState = () => {
+          Math.random = origRandom;
           state.save.legacy.unlockedJobs = ["none"];
           state.save.legacy.goldEarned = 0;
           state.save.run.stats = { strength: 3, magic: 3, agility: 3, constitution: 3, knowledge: 3, luck: 3 };

@@ -56,7 +56,7 @@ export function newRun() {
     equipment: {},
     weaponMastery: emptyMastery(Object.keys(WEAPONS)),
     elementMastery: emptyMastery(Object.keys(ELEMENTS)),
-    techniqueMastery: { concentration: { xp: 0 }, manaExpansion: { xp: 0 } },
+    techniqueMastery: { concentration: { xp: 0 }, manaExpansion: { xp: 0 }, poisonResistance: { xp: 0 } },
     discoveredZones: [],
     clearedZones: [],
     goldSpent: 0,
@@ -99,6 +99,7 @@ export function normalizeRun(r) {
     r.techniqueMastery.concentration = { xp: 0 };
   }
   r.techniqueMastery.manaExpansion ||= { xp: 0 };
+  r.techniqueMastery.poisonResistance ||= { xp: 0 };
 
   r.discoveredZones ||= [];
   r.clearedZones ||= [];

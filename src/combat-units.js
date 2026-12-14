@@ -30,7 +30,7 @@ export function instantiateCreature(creatureId, index = 0, hpScale = 1) {
       defense: 4,
       speed: 8,
       power: 6,
-      res: { slash: 0, pierce: 0, blunt: 0, fire: 0, ice: 0, wind: 0, earth: 0, magic: 0 },
+      res: { slash: 0, pierce: 0, blunt: 0, fire: 0, ice: 0, wind: 0, earth: 0, darkness: 0, magic: 0 },
       attacks: ["bite"],
       statuses: []
     };

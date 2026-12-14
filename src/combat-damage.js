@@ -2,8 +2,8 @@ import { WEAPONS, RES_KEYS } from "./game-data.js";
 import { ENEMY_STATUS_EFFECTS, PLAYER_STATUS_EFFECTS } from "./status-config.js";
 import { countPlayerRelics } from "./game-helpers.js";
 import { save } from "./state.js";
-import { totals, inheritedBonuses, inheritedDomainBonuses } from "./formulas.js";
-import { attackAvailability, attackMasteryStats } from "./progression.js";
+import { totals, inheritedBonuses, inheritedDomainBonuses, lifeExpectancy } from "./formulas.js";
+import { attackAvailability, attackMasteryStats, computeLifeExpectancyBonus } from "./progression.js";
 import { hasPlayerStatus, hasEnemyStatus } from "./combat-statuses.js";
 
 export function allyTotals(ally) {
@@ -27,15 +27,22 @@ export function allyTotals(ally) {
     iceRes: 0,
     windRes: 0,
     earthRes: 0,
+    darknessRes: 0,
+    poisonRes: 0,
     magicResistance: 0
   };
 }
 
 export function computeAttackStatsForAlly(ally, a) {
+  const blindPenalty = hasPlayerStatus(ally, "blind")
+    ? (PLAYER_STATUS_EFFECTS.blind?.accuracyPenalty ?? 25)
+    : 0;
+  const applyBlind = s => (blindPenalty ? { ...s, accuracy: Math.max(0, (s.accuracy ?? 95) - blindPenalty) } : s);
+
   if (ally.isPlayer) {
     const r = save.run;
     const inherited = inheritedBonuses();
-    const stats = attackMasteryStats(r, a);
+    const stats = applyBlind(attackMasteryStats(r, a));
     const cost = Math.max(0, Math.ceil(stats.mana * (1 - (inherited.manaEfficiency || 0) / 100)));
     return {
       stats,
@@ -56,31 +63,40 @@ export function computeAttackStatsForAlly(ally, a) {
     };
     const weaponOk = !a.weapon || (ally.snapshot.equippedWeapons || []).includes(a.weapon);
     const manaOk = ally.mana >= det.mana;
+    const hpCostAmount = a.hpCost ? Math.max(1, Math.round((ally.maxHp || 100) * a.hpCost)) : 0;
+    const hpOk = !hpCostAmount || ally.hp > hpCostAmount;
     const reasons = [];
     if (!weaponOk) reasons.push(`Arme requise : ${WEAPONS[a.weapon] || a.weapon}`);
     if (!manaOk) reasons.push(`Mana insuffisant (${det.mana} requis)`);
+    if (!hpOk) reasons.push(`PV insuffisants (${hpCostAmount + 1} PV requis)`);
     return {
-      stats: { power: det.power, accuracy: det.accuracy, mana: det.mana, levelLabel: det.levelLabel || "" },
+      stats: applyBlind({ power: det.power, accuracy: det.accuracy, mana: det.mana, levelLabel: det.levelLabel || "" }),
       cost: det.mana,
       inherited: { damage: ally.snapshot.inheritedDamage || 0, manaEfficiency: 0 },
       weaponLegacy: {},
       elementLegacy: {},
-      check: { available: weaponOk && manaOk, reasons }
+      check: { available: weaponOk && manaOk && hpOk, reasons }
     };
   }
   // Companion / Elemental
   const cost = a.mana || 0;
-  const available = ally.mana >= cost;
+  const manaOk = ally.mana >= cost;
+  const hpCostAmount = a.hpCost ? Math.max(1, Math.round((ally.maxHp || 100) * a.hpCost)) : 0;
+  const hpOk = !hpCostAmount || ally.hp > hpCostAmount;
+  const available = manaOk && hpOk;
+  const reasons = [];
+  if (!manaOk) reasons.push(`Mana insuffisant (${cost} requis)`);
+  if (!hpOk) reasons.push(`PV insuffisants (${hpCostAmount + 1} PV requis)`);
   const scaledPower = ally.isElemental
     ? Math.round((a.power || 0) * (1 + (ally.affinityLevel || 0) * 0.15))
     : (a.power || 0);
   return {
-    stats: { power: scaledPower, accuracy: a.accuracy || 92, mana: cost, levelLabel: "" },
+    stats: applyBlind({ power: scaledPower, accuracy: a.accuracy || 92, mana: cost, levelLabel: "" }),
     cost,
     inherited: { damage: 0, manaEfficiency: 0 },
     weaponLegacy: {},
     elementLegacy: {},
-    check: { available, reasons: available ? [] : [`Mana insuffisant (${cost} requis)`] }
+    check: { available, reasons }
   };
 }
 
@@ -94,6 +110,12 @@ export function calculateAllyDamage(ally, target, attack, attackContext, run = s
     : 0;
   const goldSource = ally.isPlayer ? (run?.gold || 0) : (ally.snapshot?.gold || 0);
   const goldBonus = attack.goldScaling ? Math.min(40, goldSource * attack.goldScaling) : 0;
+  const lifeExpBonus = attack.lifeExpectancyScaling
+    ? computeLifeExpectancyBonus(
+        ally.isPlayer ? lifeExpectancy() : (ally.snapshot?.lifeExpectancy || 30),
+        ally.isPlayer ? (run?.age || 16) : (ally.snapshot?.age || 16)
+      )
+    : 0;
 
   let damage =
     stats.power +
@@ -101,9 +123,23 @@ export function calculateAllyDamage(ally, target, attack, attackContext, run = s
     (attack.luckScaling ? (tot.luck || 0) * attack.luckScaling : 0) +
     relicBonus +
     goldBonus +
+    lifeExpBonus +
     (weaponLegacy.damage || 0) +
     (inherited.damage || 0);
 
+  const hpMult = attack.hpDamageMult || (attack.hpCost ? +(1 + attack.hpCost * 4).toFixed(2) : 1);
+  if (hpMult > 1) {
+    damage *= hpMult;
+    notes.push(`Sacrifice vital (×${hpMult}).`);
+  }
+  if (Array.isArray(attack.chaosVariance) && attack.chaosVariance.length === 2) {
+    const [minMult, maxMult] = attack.chaosVariance;
+    const luckShift = Math.min(0.4, (tot.luck || 0) * 0.01);
+    const effectiveMin = Math.min(maxMult, minMult + luckShift);
+    const mult = +(effectiveMin + Math.random() * (maxMult - effectiveMin)).toFixed(2);
+    damage *= mult;
+    notes.push(`Chaos ×${mult}.`);
+  }
   if (ally.hp < ally.maxHp * 0.3) {
     damage *= 1.15;
     notes.push("Berserker augmente les dégâts.");
@@ -120,7 +156,10 @@ export function calculateAllyDamage(ally, target, attack, attackContext, run = s
     notes.push("Défense réduite augmente les dégâts.");
   }
 
-  const resist = target.res?.[attack.damage] || 0;
+  const rawResist = target.res?.[attack.damage] || 0;
+  const resist = (rawResist > 0 && attack.ignoreDefense)
+    ? Math.round(rawResist * (1 - attack.ignoreDefense))
+    : rawResist;
   damage *= Math.max(0.1, 1 - resist / 100);
 
   const critChance = (tot.crit || 0) + (attack.luckCritBonus ? (tot.luck || 0) * 0.5 + attack.luckCritBonus : 0);
@@ -135,7 +174,11 @@ export function calculateAllyDamage(ally, target, attack, attackContext, run = s
   const doubleHit = Math.random() < doubleHitChance;
   const bonusHitDamage = doubleHit ? Math.max(1, Math.round(damage * 0.5)) : 0;
   const totalDamage = damage + bonusHitDamage;
-  const resLabel = resist < 0 ? `${resist}% vulnérabilité` : `${resist}% résistance appliquée`;
+  const resLabel = resist < 0
+    ? `${resist}% vulnérabilité`
+    : (rawResist > 0 && attack.ignoreDefense)
+      ? `${resist}% résistance appliquée (perce-défense)`
+      : `${resist}% résistance appliquée`;
 
   return { damage, bonusHitDamage, totalDamage, critical, doubleHit, resist, resLabel, notes };
 }
@@ -143,6 +186,9 @@ export function calculateAllyDamage(ally, target, attack, attackContext, run = s
 export function calculateEnemyDamage(enemy, ally, attack, zoneDifficulty = 1) {
   const tot = allyTotals(ally);
   const isSlowed = hasEnemyStatus(enemy, "slow");
+  const isBlinded = hasEnemyStatus(enemy, "blind");
+  const blindPenalty = isBlinded ? (ENEMY_STATUS_EFFECTS.blind?.accuracyPenalty ?? 25) : 0;
+  const accuracy = Math.max(0, (attack.accuracy ?? 92) - blindPenalty);
   const rawBase = (enemy.power || (5 + zoneDifficulty * 2)) + (attack.power || 0);
   let enemyDamage = Math.max(1, Math.round(rawBase - (tot.defense || 0) * 0.18));
 
@@ -161,5 +207,5 @@ export function calculateEnemyDamage(enemy, ally, attack, zoneDifficulty = 1) {
     ? Math.max(1, Math.round(enemyDamage * PLAYER_STATUS_EFFECTS.guard.damageMultiplier))
     : enemyDamage;
 
-  return { damageTaken, isSlowed, isGuarded };
+  return { damageTaken, isSlowed, isGuarded, isBlinded, accuracy };
 }

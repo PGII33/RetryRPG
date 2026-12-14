@@ -91,6 +91,8 @@ export function totals() {
     iceRes: Math.floor(s.magic / 3) + (eq.iceRes || 0) + (inherited.iceRes || 0) + (skill.iceRes || 0),
     windRes: Math.floor(s.agility / 3) + (eq.windRes || 0) + (inherited.windRes || 0) + (skill.windRes || 0),
     earthRes: Math.floor(s.constitution / 3) + (eq.earthRes || 0) + (inherited.earthRes || 0) + (skill.earthRes || 0),
+    darknessRes: Math.floor(s.magic / 3) + (eq.darknessRes || 0) + (inherited.darknessRes || 0) + (skill.darknessRes || 0),
+    poisonRes: (eq.poisonRes || 0) + (inherited.poisonRes || 0) + level(r.techniqueMastery?.poisonResistance?.xp || 0) * (MASTERY_DOMAINS.poisonResistance?.passive?.poisonRes || 1),
     damage: (inherited.damage || 0) + (skill.damage || 0)
   };
 }

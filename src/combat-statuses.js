@@ -1,6 +1,9 @@
 import { STATUS } from "./game-data.js";
 import { ENEMY_STATUS_EFFECTS, PLAYER_STATUS_EFFECTS } from "./status-config.js";
-import { combat } from "./state.js";
+import { save, combat } from "./state.js";
+import { level } from "./progression.js";
+import { totals } from "./formulas.js";
+import { gainMastery } from "./actions.js";
 
 export { ENEMY_STATUS_EFFECTS, PLAYER_STATUS_EFFECTS };
 
@@ -28,6 +31,9 @@ function normalizeEntityStatuses(entity) {
     normalized.push({
       id,
       duration,
+      ...(typeof entry === "object" && Number.isFinite(entry.level)
+        ? { level: Math.max(1, Math.min(7, Math.floor(entry.level))) }
+        : {}),
       ...(typeof entry === "object" && entry.appliedThisTurn ? { appliedThisTurn: true } : {})
     });
   }
@@ -60,14 +66,30 @@ function tickEntityStatuses(entity) {
  * Calculates damage-over-time for a status using static damage if configured,
  * otherwise percentage of unit maxHp clamped to configured minimum damage.
  */
-export function calculateStatusDotDamage(unit, config) {
+export function calculateStatusDotDamage(unit, config, entry = null) {
   if (!unit || !config) return 0;
   if (Number.isFinite(config.damage)) {
     return Math.max(0, Math.round(config.damage));
   }
   if (Number.isFinite(config.damagePercent)) {
     const minDamage = Number.isFinite(config.minDamage) ? config.minDamage : 0;
-    return Math.max(minDamage, Math.round(unit.maxHp * config.damagePercent));
+    const poisonLevel = entry?.id === "poison"
+      ? Math.max(1, Math.min(7, Math.floor(entry.level || 1)))
+      : 1;
+    const pct = entry?.id === "poison"
+      ? config.damagePercent + (poisonLevel - 1) * 0.02
+      : config.damagePercent;
+    let dmg = Math.max(minDamage, Math.round(unit.maxHp * pct));
+    if (entry?.id === "poison" && unit.isPlayer && save.run) {
+      const rank = level(save.run.techniqueMastery?.poisonResistance?.xp || 0);
+      const totPoisonRes = totals().poisonRes || 0;
+      const inheritedOrEquip = Math.max(0, totPoisonRes - rank);
+      const reduction = Math.min(0.75, rank * 0.1 + inheritedOrEquip * 0.02);
+      if (reduction > 0) {
+        dmg = Math.max(1, Math.round(dmg * (1 - reduction)));
+      }
+    }
+    return dmg;
   }
   return 0;
 }
@@ -101,15 +123,21 @@ export function applyPlayerStatuses(run, statusIds, defaultChance = 1) {
     const duration = typeof spec === "object" && Number.isFinite(spec.duration)
       ? Math.max(1, Math.floor(spec.duration))
       : config.duration;
-    const label = STATUS[id] || id;
+    const incomingLevel = typeof spec === "object" && Number.isFinite(spec.level)
+      ? Math.max(1, Math.min(7, Math.floor(spec.level)))
+      : null;
+    const levelTag = id === "poison" && incomingLevel ? ` niv. ${incomingLevel}` : "";
+    const label = `${STATUS[id] || id}${levelTag}`;
     const existing = statuses.find(entry => entry.id === id);
 
     if (existing) {
       existing.duration = Math.max(existing.duration, duration);
+      if (incomingLevel !== null) existing.level = Math.max(existing.level || 1, incomingLevel);
       if (config.appliedOnPlayerPhase) existing.appliedThisTurn = true;
       messages.push(`${label} prolongée (${existing.duration} tours)`);
     } else {
       const next = { id, duration };
+      if (incomingLevel !== null) next.level = incomingLevel;
       if (config.appliedOnPlayerPhase) next.appliedThisTurn = true;
       statuses.push(next);
       messages.push(`${label} active (${duration} tours)`);
@@ -158,16 +186,22 @@ export function applyEnemyStatuses(enemy, statusSpecs, defaultChance = 1) {
     const duration = typeof spec === "object" && Number.isFinite(spec.duration)
       ? Math.max(1, Math.floor(spec.duration))
       : config.duration;
+    const incomingLevel = typeof spec === "object" && Number.isFinite(spec.level)
+      ? Math.max(1, Math.min(7, Math.floor(spec.level)))
+      : null;
     const existing = statuses.find(entry => entry.id === id);
-    const label = STATUS[id] || id;
+    const levelTag = id === "poison" && incomingLevel ? ` niv. ${incomingLevel}` : "";
+    const label = `${STATUS[id] || id}${levelTag}`;
     const turnUnit = duration > 1 ? "tours" : "tour";
 
     if (existing) {
       existing.duration = Math.max(existing.duration, duration);
+      if (incomingLevel !== null) existing.level = Math.max(existing.level || 1, incomingLevel);
       if (config.appliedOnPlayerPhase) existing.appliedThisTurn = true;
       messages.push(`Effet prolongé : ${label} (${existing.duration} ${existing.duration > 1 ? "tours" : "tour"})`);
     } else {
       const next = { id, duration };
+      if (incomingLevel !== null) next.level = incomingLevel;
       if (config.appliedOnPlayerPhase) next.appliedThisTurn = true;
       statuses.push(next);
       messages.push(`Effet appliqué : ${label} (${duration} ${turnUnit})`);
@@ -189,9 +223,13 @@ export function processEnemyTurnStatuses(unit) {
     if (!config) continue;
 
     if (config.damage != null || config.damagePercent != null) {
-      const dmg = calculateStatusDotDamage(unit, config);
+      const dmg = calculateStatusDotDamage(unit, config, entry);
       unit.hp = Math.max(0, unit.hp - dmg);
-      combat?.log.unshift(`${unit.name} subit ${dmg} dégâts (${STATUS[entry.id] || entry.id}).`);
+      const levelTag = entry.id === "poison" && entry.level ? ` niv. ${entry.level}` : "";
+      combat?.log.unshift(`${unit.name} subit ${dmg} dégâts (${STATUS[entry.id] || entry.id}${levelTag}).`);
+      if (entry.id === "poison" && unit.isPlayer && save.run?.techniqueMastery?.poisonResistance) {
+        gainMastery("techniqueMastery", "poisonResistance", 1);
+      }
       if (unit.hp <= 0) {
         combat?.log.unshift(`${unit.name} succombe à ses effets de statut.`);
         return { diedFromStatus: true, stunned };

@@ -35,7 +35,7 @@ export const STATS = [
 ];
 
 export const RANDOM_NAMES = ["Ari", "Arthur", "Jade", "Oscar", "Ambre", "Emma", "Alice", "Bob", "Charlie", "Mira", "Nora", "Iris", "Léo", "Sacha", "Noé", "Alix", "Micky", "Vincent", "Ethan", "Lucien", "Aloyse", "Anna", "Léa", "Thiméo", "Sandy", "Alyson", "Clément", "Nicolas", "Ruben", "Déborah", "Antoine", "Gabriel", "Louise", "Thomas", "Paul", "Marie", "Sophie", "Julien", "Camille", "Lucas", "Chloe", "Maxime", "Manon", "Raphaël", "Aura"];
-export const ELEMENTS = { fire: "Feu", ice: "Glace", wind: "Vent", earth: "Terre" };
+export const ELEMENTS = { fire: "Feu", ice: "Glace", wind: "Vent", earth: "Terre", darkness: "Ténèbres" };
 export const WEAPONS = { sword: "Épées", axe: "Haches", hammer: "Masses et marteaux", spear: "Lances", bow: "Arcs et arbalètes", dagger: "Dagues", unarmed: "Mains nues", catalyst: "Catalyseurs" };
 export const SLOTS = { main: "Arme principale", off: "Arme secondaire", helmet: "Casque", chest: "Plastron", legs: "Jambières", boots: "Bottes", gloves: "Gants", accessory1: "Accessoire 1", accessory2: "Accessoire 2" };
 export const MASTERY_LEVELS = ["Débutant", "Apprenti", "Initié", "Adepte", "Confirmé", "Expert", "Maître", "Légende"];
@@ -77,7 +77,8 @@ export const MASTERY_DOMAINS = {
   alchemist: { label: "Alchimiste", source: "Métiers", passive: { workGold: 1, lifeRegen: 1, magicPower: 0.5 } },
   gambler: { label: "Parieur", source: "Métiers", passive: { workGold: 1, luck: 0.5 } },
   concentration: { label: "Concentration du mana", source: "Techniques", passive: { manaRegen: 0.8, manaEfficiency: 1.5 } },
-  manaExpansion: { label: "Expansion de mana", source: "Techniques", passive: { maxMana: 10 } }
+  manaExpansion: { label: "Expansion de mana", source: "Techniques", passive: { maxMana: 10 } },
+  poisonResistance: { label: "Résistance au poison", source: "Techniques", passive: { poisonRes: 1 } }
 };
 
 export const STAT_LABELS = {
@@ -98,7 +99,9 @@ export const STAT_LABELS = {
   fireRes: "Résistance au feu",
   iceRes: "Résistance à la glace",
   windRes: "Résistance au vent",
-  earthRes: "Résistance à la terre"
+  earthRes: "Résistance à la terre",
+  darknessRes: "Résistance aux ténèbres",
+  poisonRes: "Résistance au poison"
 };
 
 export const PASSIVE_LABELS = {
@@ -119,6 +122,7 @@ export const RES_KEYS = {
   ice: "iceRes",
   wind: "windRes",
   earth: "earthRes",
+  darkness: "darknessRes",
   magic: "magicResistance"
 };
 
@@ -129,20 +133,27 @@ export const CLASSES = {
   lancer: { name: "Lancier", description: "Évolution du Guerrier spécialisée dans les lances.", stat: "strength", parent: "warrior", hidden: true, weapon: "spear", unlock: UNLOCK.weaponEvo("warrior", "spear") },
   hammerer: { name: "Marteleur", description: "Évolution du Guerrier spécialisée dans les marteaux.", stat: "strength", parent: "warrior", hidden: true, weapon: "hammer", unlock: UNLOCK.weaponEvo("warrior", "hammer") },
   reaver: { name: "Hacheur", description: "Évolution du Guerrier spécialisée dans les haches.", stat: "strength", parent: "warrior", hidden: true, weapon: "axe", unlock: UNLOCK.weaponEvo("warrior", "axe") },
+  bloodBerserker: { name: "Berserker Sanguinaire", description: "Évolution du Guerrier qui sacrifie ses propres PV pour déchaîner des frappes sanglantes.", stat: "strength", parent: "warrior", hidden: true, unlock: () => false },
+  dragonSlayer: { name: "Tueur de Dragons", description: "Évolution du Guerrier spécialisée dans la traque et l'abattage des dragons.", stat: "strength", parent: "warrior", hidden: true, unlock: () => false },
   mage: { name: "Mage", description: "Mana, puissance magique et théorie arcanique.", stat: "magic", unlock: UNLOCK.stat("magic") },
   fireMage: { name: "Mage de feu", description: "Spécialiste des sorts ardents et des dégâts prolongés.", stat: "magic", element: "fire", parent: "mage", hidden: true, unlock: UNLOCK.elementEvo("mage", "fire") },
   iceMage: { name: "Mage de glace", description: "Spécialiste du contrôle et du ralentissement.", stat: "magic", element: "ice", parent: "mage", hidden: true, unlock: UNLOCK.elementEvo("mage", "ice") },
   windMage: { name: "Mage de vent", description: "Spécialiste des sorts rapides et de l'esquive.", stat: "magic", element: "wind", parent: "mage", hidden: true, unlock: UNLOCK.elementEvo("mage", "wind") },
   earthMage: { name: "Mage de terre", description: "Spécialiste des sorts lourds et de la résistance.", stat: "magic", element: "earth", parent: "mage", hidden: true, unlock: UNLOCK.elementEvo("mage", "earth") },
+  darkMage: { name: "Sorcier des Ténèbres", description: "Spécialiste des sorts d'ombre, d'aveuglement et de magie abyssale.", stat: "magic", element: "darkness", parent: "mage", hidden: true, unlock: UNLOCK.elementEvo("mage", "darkness") },
+  chronomancer: { name: "Chronomancien", description: "Évolution du Mage qui manipule le temps et sacrifie son âge pour frapper.", stat: "magic", parent: "mage", hidden: true, unlock: () => false },
   evoker: { name: "Évocateur", description: "Spécialiste des catalyseurs, de la canalisation du mana et de l'amplification des sorts.", stat: "magic", parent: "mage", hidden: true, unlock: UNLOCK.weaponEvo("mage", "catalyst") },
   primordial: { name: "Arcaniste primordial", description: "Affinité rare avec les quatre éléments.", stat: "magic", parent: "mage", hidden: true, unlock: s => s.run.classId === "mage" && s.legacy.primalHeart === true },
   ranger: { name: "Rôdeur", description: "Exploration et survie.", stat: "agility", unlock: UNLOCK.stat("agility") },
   archer: { name: "Archer", description: "Évolution du Rôdeur spécialisée dans les arcs.", stat: "agility", parent: "ranger", hidden: true, weapon: "bow", unlock: UNLOCK.weaponEvo("ranger", "bow") },
   rogue: { name: "Voleur", description: "Évolution du Rôdeur spécialisée dans la précision et les dagues.", stat: "agility", parent: "ranger", hidden: true, weapon: "dagger", unlock: UNLOCK.weaponEvo("ranger", "dagger") },
   relicHunter: { name: "Chasseur de reliques", description: "Évolution du Rôdeur dont la puissance croît avec les trésors et reliques qu'il transporte.", stat: "agility", parent: "ranger", hidden: true, unlock: s => s.run.classId === "ranger" && (s.run.discoveredZones?.length || 0) >= 5 && (s.run.itemsFound || 0) >= 8 },
+  venomancer: { name: "Maître des Venins", description: "Évolution du Rôdeur qui manipule les toxines mortelles tout en résistant au poison.", stat: "agility", parent: "ranger", hidden: true, unlock: s => s.run.classId === "ranger" && (s.run.techniqueMastery?.poisonResistance?.xp || 0) >= MASTERY_XP[1] },
   luckyman: { name: "Fortuneur", description: "Chance élevée pour des tirages avantageux.", stat: "luck", unlock: UNLOCK.liveStat("luck") },
   richman: { name: "Plein aux as", description: "Évolution du Fortuneur qui convertit sa fortune brute en puissance de frappe.", stat: "luck", parent: "luckyman", hidden: true, unlock: s => s.run.classId === "luckyman" && (s.run.goldSpent || 0) >= GAME_CONFIG.GOLD_SPENT_UNLOCK },
-  fateProdigy: { name: "Prodige du destin", description: "Continuité du Fortuneur capable de plier les probabilités à sa volonté.", stat: "luck", parent: "luckyman", hidden: true, unlock: s => s.run.classId === "luckyman" && (s.run.clearedZones || []).includes("catacombs") }
+  fateProdigy: { name: "Prodige du destin", description: "Continuité du Fortuneur capable de plier les probabilités à sa volonté.", stat: "luck", parent: "luckyman", hidden: true, unlock: s => s.run.classId === "luckyman" && (s.run.clearedZones || []).includes("catacombs") },
+  fortuneOracle: { name: "Oracle de la Fortune", description: "Évolution du Fortuneur guidée par la chance pure, frappant avec précision et attirant l'or.", stat: "luck", parent: "luckyman", hidden: true, unlock: () => false },
+  chaosHarlequin: { name: "Arlequin du Chaos", description: "Évolution du Fortuneur qui embrasse le hasard total pour infliger des dégâts imprévisibles et des altérations.", stat: "luck", parent: "luckyman", hidden: true, unlock: () => false }
 };
 
 export const CLASS_STARTING_EQUIPMENT = {
@@ -153,11 +164,18 @@ export const CLASS_STARTING_EQUIPMENT = {
   luckyman: null,
   richman: null,
   fateProdigy: null,
+  fortuneOracle: null,
+  chaosHarlequin: null,
   relicHunter: null,
+  venomancer: null,
+  bloodBerserker: null,
+  dragonSlayer: null,
   fireMage: null,
   iceMage: null,
   windMage: null,
   earthMage: null,
+  darkMage: null,
+  chronomancer: null,
   primordial: null,
   knight: "iron-sword",
   lancer: "wooden-spear",
@@ -235,7 +253,11 @@ export const ITEMS = [
   { id: "mallet-hammer", name: "Masse d'arme", kind: "equipment", rarity: "Commun", slot: "main", weapon: "hammer", price: 46, sell: 23, bonus: { strength: 1, bluntRes: 2 }, req: {}, description: "Une masse lourde conçue pour asséner des chocs violents." },
   { id: "short-bow", name: "Arc court", kind: "equipment", rarity: "Commun", slot: "main", weapon: "bow", price: 40, sell: 20, bonus: { agility: 1, accuracy: 2 }, req: {}, description: "Un arc maniable pour les tireurs débutants." },
   { id: "iron-dagger", name: "Poignard de fer", kind: "equipment", rarity: "Commun", slot: "main", weapon: "dagger", price: 38, sell: 19, bonus: { agility: 1, crit: 1 }, req: {}, description: "Une lame courte facile à dissimuler." },
-  { id: "lucky-coin", name: "Pièce porte-bonheur", kind: "equipment", rarity: "Commun", slot: "accessory2", price: 30, sell: 15, bonus: { luck: 1 }, req: {}, description: "Une pièce usée qui semble attirer la fortune." }
+  { id: "lucky-coin", name: "Pièce porte-bonheur", kind: "equipment", rarity: "Commun", slot: "accessory2", price: 30, sell: 15, bonus: { luck: 1 }, req: {}, description: "Une pièce usée qui semble attirer la fortune." },
+  { id: "blood-chalice", name: "Calice de sang", kind: "special", rarity: "Rare", price: 0, sell: 120, classUnlock: "bloodBerserker", description: "Une relique écarlate permettant à un Guerrier d'évoluer en Berserker Sanguinaire." },
+  { id: "dragon-scale", name: "Écaille draconique", kind: "special", rarity: "Mythique", price: 0, sell: 200, classUnlock: "dragonSlayer", description: "Une écaille impénétrable permettant à un Guerrier d'évoluer en Tueur de Dragons." },
+  { id: "hourglass-eternity", name: "Sablier d'éternité", kind: "special", rarity: "Mythique", price: 0, sell: 220, classUnlock: "chronomancer", description: "Un artefact temporel permettant à un Mage d'évoluer en Chronomancien." },
+  { id: "destiny-coin", name: "Pièce du Destin", kind: "special", rarity: "Mythique", price: 120, sell: 40, shopEligible: true, description: "Une pièce mystique réservée au Fortuneur : Pile ou Face scelle votre évolution." }
 ];
 
 export const COMPANIONS = [
@@ -317,6 +339,24 @@ export const ELEMENTALS = [
     baseUnlockMana: 28,
     baseCombatMana: 9,
     description: "Colosse minéral lié à l'affinité de la Terre. Protège le groupe et fissure les défenses."
+  },
+  {
+    id: "elem-darkness",
+    name: "Élémentaire des ténèbres",
+    element: "darkness",
+    role: "Invocation · Ténèbres",
+    reqLevel: 1,
+    baseHp: 80,
+    baseMana: 60,
+    baseSpeed: 13,
+    baseDefense: 5,
+    basePower: 10,
+    baseMagicPower: 16,
+    attacks: ["darkness", "abyssal-nova"],
+    auto: true,
+    baseUnlockMana: 28,
+    baseCombatMana: 9,
+    description: "Esprit d'ombre lié à l'affinité des Ténèbres. Aveugle et affaiblit ses cibles."
   }
 ];
 
@@ -358,6 +398,7 @@ export const CREATURES = {
   "chaos-sphinx": { id: "chaos-sphinx", name: "Sphinx du chaos", hp: 410, defense: 21, speed: 20, power: 30, res: { slash: 25, pierce: -25, blunt: 40, fire: 30, ice: -20, wind: 25, earth: 50, magic: 55 }, attacks: ["chaos-riddle", "inferno-wave"] },
   "telluric-behemoth": { id: "telluric-behemoth", name: "Béhémoth tellurique", hp: 470, defense: 28, speed: 13, power: 34, res: { slash: 60, pierce: 60, blunt: 30, fire: 40, ice: 20, wind: -35, earth: 90, magic: -25 }, attacks: ["cataclysm-quake", "stone-skin"] },
   "ash-dragon": { id: "ash-dragon", name: "Dragon de cendre", hp: 450, defense: 23, speed: 24, power: 35, res: { slash: 30, pierce: -20, blunt: 25, fire: 90, ice: -40, wind: 40, earth: 45, magic: 25 }, attacks: ["ash-breath", "talon-rend"] },
+  "elder-dragon": { id: "elder-dragon", name: "Dragon ancien", hp: 320, defense: 20, speed: 16, power: 24, res: { slash: 25, pierce: -15, blunt: 20, fire: 85, ice: -25, wind: 25, earth: 35, darkness: 20, magic: 30 }, attacks: ["dragon-breath", "dragon-claws"] },
   "eternal-sovereign": { id: "eternal-sovereign", name: "Souverain éternel", hp: 540, defense: 26, speed: 22, power: 38, res: { slash: 50, pierce: 50, blunt: 50, fire: 45, ice: 45, wind: 45, earth: 45, magic: 55 }, attacks: ["sovereign-judgment", "celestial-slash", "arcane-mend"] },
   "soul-architect": { id: "soul-architect", name: "Architecte des âmes", hp: 500, defense: 24, speed: 25, power: 37, res: { slash: 30, pierce: 30, blunt: -20, fire: -20, ice: 55, wind: 55, earth: 30, magic: 75 }, attacks: ["soul-shatter", "void-gaze", "unholy-mend"] }
 };
@@ -372,6 +413,7 @@ export const ATTACKS = [
   { id: "ice", name: "Éclat de glace", type: "magic", damage: "ice", element: "ice", power: 12, accuracy: 94, mana: 7, status: ["slow"], desc: "Ralentit la cible." },
   { id: "wind", name: "Lame de vent", type: "magic", damage: "wind", element: "wind", power: 11, accuracy: 97, mana: 6, desc: "Rapide et précise." },
   { id: "earth", name: "Secousse tellurique", type: "magic", damage: "earth", element: "earth", power: 17, accuracy: 84, mana: 10, desc: "Frappe lourde et lente." },
+  { id: "darkness", name: "Trait d'ombre", type: "magic", damage: "darkness", element: "darkness", power: 13, accuracy: 92, mana: 8, status: ["blind"], statusChance: 0.35, desc: "Projette un trait de ténèbres pouvant aveugler la cible." },
   { id: "heal", name: "Soin", type: "heal", power: 0, accuracy: 100, mana: 10, desc: "Restaure des PV." },
   { id: "guard", name: "Garde", type: "buff", power: 0, accuracy: 100, mana: 4, desc: "Protection temporaire réduisant les dégâts subis." },
   { id: "mana-sphere", name: "Sphère de mana", type: "magic", damage: "magic", power: 14, accuracy: 94, mana: 7, classId: "mage", desc: "Une sphère arcanique qui renforce la maîtrise du Mage." },
@@ -392,14 +434,28 @@ export const ATTACKS = [
   { id: "fate-draw", name: "Tirage du destin", type: "magic", damage: "magic", power: 15, accuracy: 96, mana: 8, luckScaling: 0.9, luckCritBonus: 18, randomStatus: ["burn", "slow", "poison", "defenseDown"], classId: "fateProdigy", desc: "Manipule le destin pour frapper avec une chance critique décuplée et infliger une altération aléatoire." },
   { id: "hammerer-smash", name: "Impact dévastateur", type: "physical", damage: "blunt", power: 19, accuracy: 83, mana: 6, weapon: "hammer", classId: "hammerer", status: ["stun"], statusChance: 0.4, desc: "Un coup de marteau écrasant pouvant étourdir la cible." },
   { id: "reaver-cleave", name: "Entaille sauvage", type: "physical", damage: "slash", power: 18, accuracy: 90, mana: 5, weapon: "axe", classId: "reaver", desc: "Un puissant coup de hache capable de fendre les défenses adverses." },
-  { id: "evoker-overload", name: "Surcharge arcanique", type: "magic", damage: "magic", power: 20, accuracy: 93, mana: 11, weapon: "catalyst", classId: "evoker", desc: "Le catalyseur concentre le mana pour libérer une décharge arcanique dévastatrice." }
+  { id: "evoker-overload", name: "Surcharge arcanique", type: "magic", damage: "magic", power: 20, accuracy: 93, mana: 11, weapon: "catalyst", classId: "evoker", desc: "Le catalyseur concentre le mana pour libérer une décharge arcanique dévastatrice." },
+  { id: "crimson-slash", name: "Entaille écarlate", type: "physical", damage: "slash", power: 20, accuracy: 93, mana: 0, hpCost: 0.12, hpDamageMult: 1.5, classId: "bloodBerserker", desc: "Sacrifie 12% de vos PV max pour asséner une entaille sanglante (dégâts ×1.5)." },
+  { id: "blood-frenzy", name: "Frénésie sanglante", type: "physical", damage: "slash", power: 26, accuracy: 90, mana: 0, hpCost: 0.18, hpDamageMult: 1.85, classId: "bloodBerserker", desc: "Sacrifie 18% de vos PV max pour déchaîner une rage dévastatrice (dégâts ×1.85)." },
+  { id: "dragon-piercer", name: "Perce-dragon", type: "physical", damage: "pierce", power: 22, accuracy: 94, mana: 6, ignoreDefense: 0.5, classId: "dragonSlayer", desc: "Une frappe perforante lourde qui ignore 50% des résistances positives de la cible." },
+  { id: "wyrm-cleaver", name: "Fendeur de wyrm", type: "physical", damage: "slash", power: 26, accuracy: 90, mana: 8, ignoreDefense: 0.65, classId: "dragonSlayer", desc: "Un coup colossal qui fend les écailles et ignore 65% des résistances positives." },
+  { id: "shadow-veil", name: "Voile d'ombre", type: "magic", damage: "darkness", element: "darkness", power: 13, accuracy: 96, mana: 7, classId: "darkMage", status: ["blind"], desc: "Enveloppe l'ennemi d'obscurité et l'aveugle (-25 Précision)." },
+  { id: "abyssal-nova", name: "Nova abyssale", type: "magic", damage: "darkness", element: "darkness", power: 21, accuracy: 91, mana: 11, classId: "darkMage", status: ["blind"], statusChance: 0.6, desc: "Libère une explosion de ténèbres pouvant aveugler la cible." },
+  { id: "chrono-bolt", name: "Trait temporel", type: "magic", damage: "magic", power: 17, accuracy: 95, mana: 6, ageCost: 1, lifeExpectancyScaling: true, classId: "chronomancer", desc: "Consomme 1 an d'âge. Les dégâts augmentent selon votre espérance de vie et les années restantes." },
+  { id: "temporal-collapse", name: "Effondrement temporel", type: "magic", damage: "magic", power: 24, accuracy: 92, mana: 10, ageCost: 2, lifeExpectancyScaling: true, classId: "chronomancer", desc: "Consomme 2 ans d'âge pour libérer une distorsion temporelle dévastatrice." },
+  { id: "toxic-fang", name: "Croc toxique", type: "physical", damage: "pierce", power: 16, accuracy: 96, mana: 5, classId: "venomancer", selfPoison: true, status: ["poison"], desc: "Empoisonne la cible et le lanceur avec un venin (niv. 1 à 7 selon votre Résistance au poison)." },
+  { id: "miasma-burst", name: "Éruption de miasmes", type: "magic", damage: "magic", power: 21, accuracy: 93, mana: 9, classId: "venomancer", selfPoison: true, status: ["poison"], desc: "Libère un nuage toxique qui infecte la cible et le lanceur (poison niv. 1 à 7)." },
+  { id: "golden-verdict", name: "Verdict doré", type: "magic", damage: "magic", power: 16, accuracy: 99, mana: 5, luckScaling: 0.9, luckCritBonus: 12, goldGain: 10, classId: "fortuneOracle", desc: "Une frappe quasi immanquable portée par la Chance qui rapporte de l'or en combat." },
+  { id: "predestined-strike", name: "Frappe prédestinée", type: "physical", damage: "blunt", power: 20, accuracy: 100, mana: 7, luckScaling: 1.1, luckCritBonus: 18, goldGain: 18, classId: "fortuneOracle", desc: "Un coup inéluctable amplifié par la Chance qui génère un bonus d'or." },
+  { id: "chaos-toss", name: "Lancer chaotique", type: "physical", damage: "pierce", power: 14, accuracy: 92, mana: 4, luckScaling: 0.6, chaosVariance: [0.5, 2.5], randomStatus: ["burn", "slow", "stun", "poison", "defenseDown", "blind"], classId: "chaosHarlequin", desc: "Inflige des dégâts imprévisibles (×0.5 à ×2.5 selon la Chance) et une altération aléatoire." },
+  { id: "jester-roulette", name: "Roulette du bouffon", type: "magic", damage: "magic", power: 18, accuracy: 90, mana: 8, luckScaling: 0.8, luckCritBonus: 12, chaosVariance: [0.5, 2.5], randomStatus: ["burn", "slow", "stun", "poison", "defenseDown", "blind"], classId: "chaosHarlequin", desc: "Déclenche une décharge chaotique à variance extrême (×0.5 à ×2.5) avec altération aléatoire." }
 ];
 
 export const ZONES = [
   { id: "forest", name: "Forêt ancienne", difficulty: 1, description: "Loups et gobelins entre les racines.", enemy: ["Loup ancien", "Gobelin rôdeur"], encounters: [["ancient-wolf"], ["goblin-prowler"]], reward: ["ore", "health-potion", "medicinal-herb"] },
   { id: "ruins", name: "Ruines oubliées", difficulty: 2, description: "Des sentinelles gardent les pierres.", enemy: ["Sentinelle rouillée", "Chauve-souris"], encounters: [["rusted-sentinel", "cave-bat"], ["cave-bat", "cave-bat"]], reward: ["old-gem", "ore"], req: { stat: "knowledge", value: 5 } },
   { id: "canyon", name: "Gorges venteuses", difficulty: 2, description: "Des courants violents balaient les parois rocheuses.", enemy: ["Harpie des falaises", "Esprit de brise"], encounters: [["cliff-harpy", "breeze-spirit"], ["cliff-harpy", "cliff-harpy"]], reward: ["wind-feather", "wanderer-boots", "medicinal-herb"], req: { stat: "agility", value: 5 } },
-  { id: "crypt", name: "Crypte maudite", difficulty: 3, description: "Les morts y refusent le repos.", enemy: ["Squelette maudit", "Prêtre spectral"], encounters: [["cursed-skeleton", "spectral-priest"], ["cursed-skeleton", "cursed-skeleton"]], reward: ["mana-potion", "old-gem"], req: { stat: "constitution", value: 6 } },
+  { id: "crypt", name: "Crypte maudite", difficulty: 3, description: "Les morts y refusent le repos.", enemy: ["Squelette maudit", "Prêtre spectral"], encounters: [["cursed-skeleton", "spectral-priest"], ["cursed-skeleton", "cursed-skeleton"]], reward: ["mana-potion", "old-gem", "blood-chalice"], req: { stat: "constitution", value: 6 } },
   { id: "catacombs", name: "Catacombes oubliées", difficulty: 3, description: "Des passages cachés regorgent de trésors piégés.", enemy: ["Pillard fantôme", "Mimique"], encounters: [["phantom-looter", "mimic"], ["phantom-looter", "phantom-looter"]], reward: ["luck-charm", "old-gem", "iron-dagger"], req: { stat: "luck", value: 6 } },
   { id: "mines", name: "Mines profondes", difficulty: 4, description: "La roche tremble sous les marteaux.", enemy: ["Golem de fer", "Reine des kobolds"], encounters: [["iron-golem", "kobold-queen"], ["kobold-queen", "rusted-sentinel"]], reward: ["ore", "war-hammer"], req: { stat: "strength", value: 7 } },
   { id: "cavern", name: "Caverne tellurique", difficulty: 4, description: "Les cristaux souterrains résonnent d'une énergie lourde.", enemy: ["Élémentaire de terre", "Ver des roches"], encounters: [["earth-elemental", "rock-worm"], ["rock-worm", "rock-worm"]], reward: ["ore", "oak-staff", "iron-greaves"], req: { element: "earth", value: 1 } },
@@ -407,7 +463,8 @@ export const ZONES = [
   { id: "peaks", name: "Cimes des tempêtes", difficulty: 5, description: "La foudre et les bourrasques frappent sans relâche.", enemy: ["Griffon des tempêtes", "Élémentaire de vent"], encounters: [["storm-griffin", "wind-elemental"], ["storm-griffin", "cliff-harpy"]], reward: ["wind-feather", "traveler-boots", "moon-dew"], req: { element: "wind", value: 1 } },
   { id: "sanctuary", name: "Sanctuaire gelé", difficulty: 6, description: "La glace conserve une magie ancienne.", enemy: ["Élémentaire de glace", "Gardienne hivernale"], encounters: [["ice-elemental", "winter-warden"], ["ice-elemental", "cursed-skeleton"]], reward: ["mana-potion", "wisdom-ring", "moon-dew"], req: { element: "ice", value: 1 } },
   { id: "volcano", name: "Volcan ardent", difficulty: 7, description: "La lave nourrit des monstres furieux.", enemy: ["Salamandre", "Seigneur de braise"], encounters: [["salamander", "ember-lord"], ["salamander", "salamander"]], reward: ["ember", "primal-heart"], req: { element: "fire", value: 2 } },
-  { id: "tower", name: "Tour des arcanes", difficulty: 8, description: "Les sorts y prennent vie.", enemy: ["Construct arcanique", "Archimage errant"], encounters: [["arcane-construct", "wandering-archmage"], ["arcane-construct", "arcane-construct"]], reward: ["wisdom-ring", "ember", "mystic-root"], req: { stat: "magic", value: 10 } },
+  { id: "tower", name: "Tour des arcanes", difficulty: 8, description: "Les sorts y prennent vie.", enemy: ["Construct arcanique", "Archimage errant"], encounters: [["arcane-construct", "wandering-archmage"], ["arcane-construct", "arcane-construct"]], reward: ["wisdom-ring", "ember", "mystic-root", "hourglass-eternity"], req: { stat: "magic", value: 10 } },
+  { id: "dragon-lair", name: "Antre du Dragon", difficulty: 8, description: "Une caverne calcinée où sommeille un dragon millénaire.", enemy: ["Dragon ancien"], encounters: [["elder-dragon"]], reward: ["dragon-scale", "ember", "guardian-mail"], req: { stat: "strength", value: 10 } },
   { id: "citadel", name: "Citadelle céleste", difficulty: 8, description: "Une forteresse suspendue gardée par des duellistes d'élite.", enemy: ["Valkyrie d'argent", "Garde céleste"], encounters: [["silver-valkyrie", "celestial-guard"], ["silver-valkyrie", "silver-valkyrie"]], reward: ["swift-greaves", "arcane-robe", "mystic-root"], req: { stat: "agility", value: 11 } },
   { id: "abyss", name: "Abîme des titans", difficulty: 9, description: "Les colosses ne tolèrent aucune faiblesse.", enemy: ["Titan brisé", "Œil abyssal"], encounters: [["shattered-titan", "abyssal-eye"], ["abyssal-eye", "abyssal-eye"]], reward: ["guardian-mail", "old-gem"], req: { stat: "constitution", value: 12 } },
   { id: "origins", name: "Donjon des origines", difficulty: 10, description: "Le Gardien primordial attend au commencement.", enemy: ["Gardien primordial"], encounters: [["primordial-guardian"]], reward: ["primal-heart"], boss: true, req: { stat: "magic", value: 13 } },
@@ -472,7 +529,9 @@ export const ENEMY_ATTACKS = {
   "cataclysm-quake": { id: "cataclysm-quake", name: "Séisme du cataclysme", type: "magic", damage: "earth", power: 15, accuracy: 90, target: "all", status: ["stun"], statusChance: 0.25 },
   "ash-breath": { id: "ash-breath", name: "Souffle de cendre", type: "magic", damage: "fire", power: 15, accuracy: 93, target: "all", status: ["burn"], statusChance: 0.6 },
   "sovereign-judgment": { id: "sovereign-judgment", name: "Jugement éternel", type: "magic", damage: "magic", power: 16, accuracy: 96, target: "all", status: ["defenseDown"], statusChance: 0.45 },
-  "soul-shatter": { id: "soul-shatter", name: "Brisure d'âme", type: "magic", damage: "magic", power: 16, accuracy: 95, target: "single", status: ["slow"], statusChance: 0.5 }
+  "soul-shatter": { id: "soul-shatter", name: "Brisure d'âme", type: "magic", damage: "magic", power: 16, accuracy: 95, target: "single", status: ["slow"], statusChance: 0.5 },
+  "dragon-breath": { id: "dragon-breath", name: "Souffle draconique", type: "magic", damage: "fire", power: 11, accuracy: 92, target: "all", status: ["burn"], statusChance: 0.5 },
+  "dragon-claws": { id: "dragon-claws", name: "Griffes du wyrm", type: "physical", damage: "slash", power: 11, accuracy: 94, target: "single", status: ["defenseDown"], statusChance: 0.35 }
 };
 
 export const COOP_ENCOUNTERS = [
@@ -488,6 +547,7 @@ export const STATUS = {
   stun: "Étourdissement",
   poison: "Poison",
   defenseDown: "Défense réduite",
+  blind: "Aveuglement",
   guard: "Protection"
 };
 

@@ -18,7 +18,7 @@ export function shopItemCount() {
 }
 
 export function eligibleShopItems() {
-  return ITEMS.filter(i => i.price && i.kind !== "special" && !i.craft_only);
+  return ITEMS.filter(i => i.price && (i.kind !== "special" || i.shopEligible) && !i.craft_only);
 }
 
 function createRandomShopEntry(candidates = eligibleShopItems()) {
@@ -144,6 +144,22 @@ export function useItem(id) {
   const i = item(id);
   if (!i || !qty(id)) return;
   const r = save.run;
+  if (i.id === "destiny-coin") {
+    if (r.classId !== "luckyman") {
+      return notify("Cette pièce ne peut être lancée que par un Fortuneur.");
+    }
+    removeItem(id);
+    const isHeads = Math.random() < 0.5;
+    const targetId = isHeads ? "fortuneOracle" : "chaosHarlequin";
+    log(isHeads
+      ? "Lancer de la Pièce du Destin : PILE ! La fortune vous sourit."
+      : "Lancer de la Pièce du Destin : FACE ! Le chaos s'empare de votre destin.");
+    if (!save.legacy.unlockedClasses.includes(targetId)) {
+      save.legacy.unlockedClasses.push(targetId);
+    }
+    chooseClass(targetId, true);
+    return;
+  }
   const targetClassId = i.classUnlock || i.classWeapon;
   if (targetClassId) {
     const target = CLASSES[targetClassId];
