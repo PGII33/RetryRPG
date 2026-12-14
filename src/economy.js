@@ -1,5 +1,5 @@
 import { CLASSES, ITEMS, COMPANIONS } from "./game-data.js";
-import { notify, statName, item, itemName, countAlchemistIngredients } from "./game-helpers.js";
+import { notify, statName, fmtGold, item, itemName, countAlchemistIngredients } from "./game-helpers.js";
 import { save, persist, runState, qty, removeItem, grantRunItem, combat } from "./state.js";
 import { totals } from "./formulas.js";
 import { canUseClassItem } from "./activities.js";
@@ -44,11 +44,11 @@ export function buyCompanion(id) {
     return notify(`${comp.name} est déjà engagé pour cette vie.`);
   }
   if ((r.gold || 0) < comp.unlockCost) {
-    return notify(`Or insuffisant (${comp.unlockCost} po requis).`);
+    return notify(`Or insuffisant (${fmtGold(comp.unlockCost)} requis).`);
   }
   spendGold(comp.unlockCost);
   r.unlockedCompanions.push(id);
-  log(`Contrat signé : ${comp.name} rejoint vos alliés (-${comp.unlockCost} or, ${comp.combatCost} po/combat).`);
+  log(`Contrat signé : ${comp.name} rejoint vos alliés (-${fmtGold(comp.unlockCost, "or")}, ${fmtGold(comp.combatCost)}/combat).`);
   persist();
   renderGame();
 }

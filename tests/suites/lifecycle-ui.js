@@ -150,4 +150,42 @@ test("turns Terminer sa vie into a voluntary death and shows life summary screen
       expect(spawnState.mana).toBe(spawnState.maxMana);
     });
 
+    test("formats large gold amounts readably across summary, market and death screen", async ({ page }) => {
+  await startNewRun(page, { name: "Cresus" });
+  await patchSave(page, save => {
+    save.run.gold = 1250000;
+    save.run.goldSpent = 45800;
+  });
+
+  await expect(page.locator("#tab-content")).toContainText("Or en poche : 1.25 M po");
+  await expect(page.locator("#tab-content")).toContainText("Or dépensé/perdu : 45 800 po");
+
+  await page.getByRole("button", { name: "Commerce" }).click();
+  await expect(page.locator("#tab-content")).toContainText("Or en poche : 1.25 M po");
+
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "Terminer sa vie" }).click();
+  await expect(page.locator("#death-screen")).toContainText("1.25 M po en poche");
+  await expect(page.locator("#death-screen")).toContainText("45 800 po dépensées ou perdues");
+});
+
+test("shows equipped item stat bonuses on death screen and legacy character history", async ({ page }) => {
+  await startNewRun(page, { name: "Valen" });
+  await patchSave(page, save => {
+    save.run.stats.luck = 3;
+    save.run.stats.strength = 4;
+    save.run.inventory["luck-charm"] = 1;
+    save.run.equipment.accessory1 = "luck-charm";
+  });
+
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "Terminer sa vie" }).click();
+
+  await expect(page.locator("#death-screen")).toContainText("Chance");
+  await expect(page.locator("#death-screen")).toContainText("5 (2)");
+
+  await page.getByRole("button", { name: "Passer à la vie suivante" }).click();
+  await expect(page.locator("#legacy-preview")).toContainText("Valen");
+  await expect(page.locator("#legacy-preview")).toContainText("Chance 5 (2)");
+});
 }

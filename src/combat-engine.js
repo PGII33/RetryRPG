@@ -1,6 +1,6 @@
 import { WEAPONS, CLASSES, ATTACKS, ENEMY_ATTACKS, COMPANIONS, BASE_WEAPON_XP } from "./game-data.js";
 import { ENEMY_STATUS_EFFECTS } from "./status-config.js";
-import { notify } from "./game-helpers.js";
+import { notify, fmtGold } from "./game-helpers.js";
 import { save, combat, persist, runState } from "./state.js";
 import { totals } from "./formulas.js";
 import { classLineage } from "./activities.js";
@@ -116,9 +116,9 @@ export function executeAllyAttack(allyIndex, a, targetIndex) {
   const actorPrefix = c.allies.length > 1 ? `${ally.name} · ` : "";
   let line = `Tour ${c.turn} : ${actorPrefix}${a.name}${levelTag}.`;
 
-  if (a.goldCost && ally.isPlayer) {
+if (a.goldCost && ally.isPlayer) {
     spendGold(a.goldCost);
-    line += ` (-${a.goldCost} or)`;
+    line += ` (-${fmtGold(a.goldCost, "or")})`;
   }
   if (ally.isPlayer && a.classId && (classLineage(r.classId).includes(a.classId) || classProgressionHistory(r).includes(a.classId))) {
     const classXp = gainClassXp(0.25, classLineage(r.classId).includes(a.classId) ? null : a.classId);

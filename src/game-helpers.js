@@ -1,14 +1,16 @@
 import { ELEMENTS, ITEMS, STAT_LABELS, STATS, WEAPONS, GAMBLER_BETS } from "./game-data.js";
 import { qty, save } from "./state.js";
 
+const COMPACT_NUMBER_UNITS = [
+  [1e18, "T"],
+  [1e15, "Bd"],
+  [1e12, "B"],
+  [1e9, "Md"],
+  [1e6, "M"]
+];
+
 export function esc(value) {
-  return String(value).replace(/[&<>"']/g, ch => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-  })[ch]);
+  return String(value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
 }
 
 export function statName(id) {
@@ -18,7 +20,29 @@ export function statName(id) {
 export function fmtNumber(value) {
   const number = Number(value);
   if (!Number.isFinite(number)) return String(value);
-  return String(Math.round((number + Number.EPSILON) * 100) / 100);
+
+  const sign = number < 0 ? "-" : "";
+  const abs = Math.abs(number);
+
+  if (abs >= 1e21) {
+    return `${sign}${abs.toExponential(2)}`;
+  }
+
+  for (const [threshold, suffix] of COMPACT_NUMBER_UNITS) {
+    if (abs >= threshold) {
+      const scaled = Math.round(((abs / threshold) + Number.EPSILON) * 100) / 100;
+      return `${sign}${scaled} ${suffix}`;
+    }
+  }
+
+  const rounded = Math.round((abs + Number.EPSILON) * 100) / 100;
+  const [intPart, decPart] = String(rounded).split(".");
+  const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  return decPart !== undefined ? `${sign}${formattedInt}.${decPart}` : `${sign}${formattedInt}`;
+}
+
+export function fmtGold(value, unit = "po") {
+  return `${fmtNumber(value)} ${unit}`;
 }
 
 export function fmtBonuses(obj = {}) {
@@ -72,13 +96,11 @@ export function gamblerBetAmount(gold, betCfg) {
   return Math.max(betCfg.minBet, Math.floor(gold * betCfg.betRatio));
 }
 
-
 export function countAlchemistIngredients() {
   return ITEMS
     .filter(i => i.kind === "ingredient")
     .reduce((sum, i) => sum + qty(i.id), 0);
 }
-
 
 export function estimatedAlchemistHarvest(stats) {
   return Math.max(1, 1 + Math.floor(((stats.luck || 0) + (stats.knowledge || 0)) / 4));

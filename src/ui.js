@@ -1,5 +1,5 @@
 import { CLASSES, JOBS, STATS } from "./game-data.js";
-import { esc, fmtNumber } from "./game-helpers.js";
+import { esc, fmtGold, fmtNumber } from "./game-helpers.js";
 import { save, activeTab, combat, equippedBonuses, ensureSaveShape, lastDeathSummary } from "./state.js";
 import { totals, lifeExpectancy, masteryText, heritageAcquired } from "./formulas.js";
 import { unlockChecks } from "./actions.js";
@@ -52,7 +52,7 @@ export function summaryMarkup() {
   const diseases = (r.diseases || []).length
     ? r.diseases.map(d => `<span class="danger">${esc(d.name)} (${esc(d.severity)})</span>`).join(", ")
     : "Aucune";
-  return `<div class="dashboard"><div class="panel"><p class="eyebrow">Run actuelle</p><h2>${esc(r.name)} <span class="muted">· ${r.age} ans</span></h2><p>Classe : <b>${CLASSES[r.classId].name}</b> · ${masteryText({ xp: r.classXP })}<br>Métier : <b>${JOBS[r.jobId].name}</b> · ${masteryText({ xp: r.jobXP })}</p><p class="muted">Espérance de vie : ${fmtNumber(lifeExpectancy())} ans · Or en poche : <b>${fmtNumber(r.gold || 0)} po</b> · Or dépensé/perdu : ${fmtNumber(r.goldSpent || 0)} po</p><p>Maladies : <b>${diseases}</b></p><div class="stat-grid">${STATS.map(([id, name]) => `<div class="stat"><span>${name}</span> <strong>${fmtNumber(s[id])} (${fmtNumber(equipment[id] || 0)})</strong></div>`).join("")}</div><p class="hp">PV ${fmtNumber(r.hp)} / ${fmtNumber(r.maxHp)}</p><div class="bar"><i style="width:${Math.max(0, Math.min(100, r.hp / r.maxHp * 100))}%"></i></div><p class="mana">Mana ${fmtNumber(r.mana)} / ${fmtNumber(s.maxMana)}</p><div class="bar"><i style="width:${Math.max(0, Math.min(100, r.mana / s.maxMana * 100))}%"></i></div></div><div class="panel"><h2>Journal de vie</h2><ul id="summary-event-log">${journal}</ul></div></div>`;
+  return `<div class="dashboard"><div class="panel"><p class="eyebrow">Run actuelle</p><h2>${esc(r.name)} <span class="muted">· ${r.age} ans</span></h2><p>Classe : <b>${CLASSES[r.classId].name}</b> · ${masteryText({ xp: r.classXP })}<br>Métier : <b>${JOBS[r.jobId].name}</b> · ${masteryText({ xp: r.jobXP })}</p><p class="muted">Espérance de vie : ${fmtNumber(lifeExpectancy())} ans · Or en poche : <b>${fmtGold(r.gold || 0)}</b> · Or dépensé/perdu : ${fmtGold(r.goldSpent || 0)}</p><p>Maladies : <b>${diseases}</b></p><div class="stat-grid">${STATS.map(([id, name]) => `<div class="stat"><span>${name}</span> <strong>${fmtNumber(s[id])} (${fmtNumber(equipment[id] || 0)})</strong></div>`).join("")}</div><p class="hp">PV ${fmtNumber(r.hp)} / ${fmtNumber(r.maxHp)}</p><div class="bar"><i style="width:${Math.max(0, Math.min(100, r.hp / r.maxHp * 100))}%"></i></div><p class="mana">Mana ${fmtNumber(r.mana)} / ${fmtNumber(s.maxMana)}</p><div class="bar"><i style="width:${Math.max(0, Math.min(100, r.mana / s.maxMana * 100))}%"></i></div></div><div class="panel"><h2>Journal de vie</h2><ul id="summary-event-log">${journal}</ul></div></div>`;
 }
 
 export const TAB_VIEWS = { summary: summaryMarkup, actions: actionsMarkup, classjob: classJobMarkup, market: marketMarkup, inventory: equipmentInventoryMarkup, combat: combatMarkup, stats: statsMarkup, legacy: legacyMarkup };
@@ -68,10 +68,14 @@ export function deathSummaryMarkup(summary) {
       <div>Classe finale : <b>${CLASSES[summary.classId]?.name || "Sans classe"}</b> (${esc(summary.classLevel)})</div>
       <div>Métier final : <b>${JOBS[summary.jobId]?.name || "Sans métier"}</b> (${esc(summary.jobLevel)})</div>
       <div>Bilan : <b>${fmtNumber(summary.actions)}</b> action(s) · <b>${fmtNumber(summary.discoveredZonesCount || 0)}</b> zone(s) découverte(s) · <b>${fmtNumber(summary.discoveries || 0)}</b> objet(s) trouvé(s)</div>
-      <div>Fortune : <b>${fmtNumber(summary.gold || 0)} po</b> en poche · <b>${fmtNumber(summary.goldSpent || 0)} po</b> dépensées ou perdues</div>
+      <div>Fortune : <b>${fmtGold(summary.gold || 0)}</b> en poche · <b>${fmtGold(summary.goldSpent || 0)}</b> dépensées ou perdues</div>
     </div>
     <div class="stat-grid">
-      ${STATS.map(([id, name]) => `<div class="stat"><span>${name}</span><strong>${fmtNumber(summary.stats?.[id] || 0)}</strong></div>`).join("")}
+      ${STATS.map(([id, name]) => {
+        const eqBonus = summary.equippedBonuses?.[id] || 0;
+        const totalStat = summary.totalStats?.[id] ?? ((summary.stats?.[id] || 0) + eqBonus);
+        return `<div class="stat"><span>${name}</span> <strong>${fmtNumber(totalStat)} (${fmtNumber(eqBonus)})</strong></div>`;
+      }).join("")}
     </div>
     <div class="inline-actions">
       <button id="continue-next-life" class="primary-button" type="button">Passer à la vie suivante</button>

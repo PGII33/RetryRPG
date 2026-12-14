@@ -1,8 +1,5 @@
-import {
-  STATS, STAT_LABELS, WEAPONS, ELEMENTS, ZONES, ATTACKS, COMPANIONS, COOP_ENCOUNTERS,
-  RES_KEYS, MASTERY_DOMAINS, STATUS
-} from "./game-data.js";
-import { esc, fmtNumber, statName, itemName } from "./game-helpers.js";
+import { STATS, STAT_LABELS, WEAPONS, ELEMENTS, ZONES, ATTACKS, COMPANIONS, COOP_ENCOUNTERS, RES_KEYS, MASTERY_DOMAINS, STATUS } from "./game-data.js";
+import { esc, fmtGold, fmtNumber, statName, itemName } from "./game-helpers.js";
 import { save, combat, equippedBonuses } from "./state.js";
 import { totals, masteryText } from "./formulas.js";
 import { attackAvailability, classProgressionHistory, hasEquippedWeapon, attackMasteryStats, effectiveAttackPower } from "./progression.js";
@@ -28,13 +25,13 @@ function companionSelectorMarkup() {
 
   return `<div class="panel">
     <h2>Mercenaires engagés (${selected.length}/2)</h2>
-    <p class="muted">Sélectionnez jusqu'à 2 mercenaires engagés pour combattre à vos côtés. Solde par combat : <b>${fmtNumber(totalUpkeep)} po</b> (Or en poche : <b>${fmtNumber(r.gold || 0)} po</b>).</p>
+    <p class="muted">Sélectionnez jusqu'à 2 mercenaires engagés pour combattre à vos côtés. Solde par combat : <b>${fmtGold(totalUpkeep)}</b> (Or en poche : <b>${fmtGold(r.gold || 0)}</b>).</p>
     <div class="zone-grid">${hiredCompanions.map(c => {
       const isSelected = selected.includes(c.id);
       const isAuto = typeof r.allyAutoModes?.[c.id] === "boolean" ? r.allyAutoModes[c.id] : c.auto;
       return `<article class="zone-card${isSelected ? " selected-card" : ""}">
         <header><strong>${esc(c.name)}</strong><span class="tag">${esc(c.role)} · Vit. ${c.speed}</span></header>
-        <p>${esc(c.description)}<br><small class="muted">PV ${c.maxHp} · Mana ${c.maxMana} · Déf. ${c.defense} · Solde : <b>${fmtNumber(c.combatCost)} po/combat</b></small></p>
+        <p>${esc(c.description)}<br><small class="muted">PV ${c.maxHp} · Mana ${c.maxMana} · Déf. ${c.defense} · Solde : <b>${fmtGold(c.combatCost)}/combat</b></small></p>
         <div class="inline-actions">
           <button class="mini-button" data-toggle-companion="${c.id}" ${!isSelected && selected.length >= 2 ? "disabled" : ""}>${isSelected ? "Retirer" : "Embarquer"}</button>
           <button class="secondary-button mini-button" data-toggle-ally-auto="${c.id}">Auto : ${isAuto ? "ON" : "OFF"}</button>
@@ -110,6 +107,7 @@ function coopPanelMarkup() {
         </article>`;
       }).join("")}</div>`
       : `<p class="notice">Connecté en tant qu'Invité avec <b>${esc(partner.name)}</b>. En attente du lancement du combat par l'Hôte.</p>`;
+
     controls = `<div class="coop-connected">
       <div class="inline-actions">
         <span class="tag">Partenaire : ${esc(partner.name)} (PV ${fmtNumber(partner.hp)}/${fmtNumber(partner.maxHp)} · Mana ${fmtNumber(partner.mana)}/${fmtNumber(partner.maxMana)})</span>
@@ -119,7 +117,7 @@ function coopPanelMarkup() {
     </div>`;
   }
 
-  return `<details class="panel coop-panel" ${cs.role ? "open" : ""}>
+  return `<details class="panel coop-panel"${cs.role ? " open" : ""}>
     <summary><strong>Coop 2v2 (Sans serveur)</strong> · <span class="muted">${esc(statusLabels[cs.status] || cs.status)}</span></summary>
     <div class="coop-body">${controls}</div>
   </details>`;
@@ -153,7 +151,7 @@ function allyCardMarkup(ally, idx, c) {
     <p class="hp">PV ${fmtNumber(Math.max(0, Math.ceil(ally.hp)))} / ${fmtNumber(ally.maxHp)}</p>
     <div class="bar"><i style="width:${Math.max(0, Math.min(100, ally.hp / ally.maxHp * 100))}%"></i></div>
     <p class="mana">Mana ${fmtNumber(Math.max(0, Math.ceil(ally.mana)))} / ${fmtNumber(Math.ceil(ally.maxMana))}</p>
-    <p class="muted">Vitesse ${fmtNumber(ally.speed)}${ally.isPlayer ? ` · Or : <b>${fmtNumber(save.run.gold || 0)} po</b>` : ""}</p>
+    <p class="muted">Vitesse ${fmtNumber(ally.speed)}${ally.isPlayer ? ` · Or : <b>${fmtGold(save.run.gold || 0)}</b>` : ""}</p>
     <p class="${statusClass}">Statuts : ${statusStr ? esc(statusStr) : "Aucun"}</p>
   </article>`;
 }
@@ -188,10 +186,10 @@ function companionAttackCard(a, ally) {
   const hasMana = ally.mana >= cost;
   return `<article class="attack-card${hasMana ? "" : " locked"}" data-attack-card="${a.id}">
     <strong>${esc(a.name)}</strong>
-    <small>${a.damage || a.type} · puissance ${a.power || 0} · Précision : ${a.accuracy || 92}% · ${cost} mana</small>
+    <small>${a.damage || a.type} · puissance ${a.power || 0} · Précision : ${a.accuracy || 92}% · ${fmtNumber(cost)} mana</small>
     ${attackTagsMarkup(a)}
     <p>${esc(a.desc)}</p>
-    ${hasMana ? "" : `<small class="danger">Mana insuffisant (${cost} requis)</small>`}
+    ${hasMana ? "" : `<small class="danger">Mana insuffisant (${fmtNumber(cost)} requis)</small>`}
     <button class="mini-button" data-attack="${a.id}" ${hasMana ? "" : "disabled"}>Utiliser</button>
   </article>`;
 }
@@ -263,14 +261,14 @@ export function attackCard(a) {
   const levelBadge = (!a.classId && (a.weapon || a.element)) ? ` · ${stats.levelLabel}` : "";
   const check = attackAvailability(save.run, a, cost);
   const lockNote = !check.available ? `<small class="danger">${esc(check.reasons.join(" · "))}</small>` : "";
-  return `<article class="attack-card${check.available ? "" : " locked"}" data-attack-card="${a.id}"><strong>${esc(a.name)}${levelBadge}</strong><small>${a.damage || a.type} · puissance ${power} · Précision : ${stats.accuracy}% · ${a.goldCost ? `${a.goldCost} or` : `${cost} mana`}</small>${attackTagsMarkup(a)}<p>${esc(a.desc)}</p>${lockNote}<button class="mini-button" data-attack="${a.id}" ${check.available ? "" : "disabled"}>Utiliser</button></article>`;
+  return `<article class="attack-card${check.available ? "" : " locked"}" data-attack-card="${a.id}"><strong>${esc(a.name)}${levelBadge}</strong><small>${a.damage || a.type} · puissance ${power} · Précision : ${stats.accuracy}% · ${a.goldCost ? fmtGold(a.goldCost, "or") : `${fmtNumber(cost)} mana`}</small>${attackTagsMarkup(a)}<p>${esc(a.desc)}</p>${lockNote}<button class="mini-button" data-attack="${a.id}" ${check.available ? "" : "disabled"}>Utiliser</button></article>`;
 }
 
 export function lockedAttackCard(a) {
   const cost = effectiveAttackCost(a);
   const check = attackAvailability(save.run, a, cost);
   const lockReasons = check.reasons.filter(reason => !reason.startsWith("Mana insuffisant"));
-  return `<article class="attack-card locked" data-locked-attack="${a.id}"><strong>${esc(a.name)} 🔒</strong><small>${a.damage || a.type} · puissance ${a.power} · Précision : ${a.accuracy}% · ${cost} mana</small>${attackTagsMarkup(a)}<small class="danger">${esc(lockReasons.join(" · ") || "Verrouillée")}</small></article>`;
+  return `<article class="attack-card locked" data-locked-attack="${a.id}"><strong>${esc(a.name)} 🔒</strong><small>${a.damage || a.type} · puissance ${a.power} · Précision : ${a.accuracy}% · ${fmtNumber(cost)} mana</small>${attackTagsMarkup(a)}<small class="danger">${esc(lockReasons.join(" · ") || "Verrouillée")}</small></article>`;
 }
 
 export function statsMarkup() {
@@ -295,7 +293,7 @@ export function statsMarkup() {
   }).join("");
   const detailedStats = [...STATS.map(([id, name]) => [id, name]), ...Object.entries(STAT_LABELS)];
   const detailed = detailedStats.map(([id, name]) =>
-    `<div class="stat"><span>${name}</span><strong>${fmtNumber(tot[id] || 0)} (${fmtNumber(eq[id] || 0)})</strong></div>`
+    `<div class="stat"><span>${name}</span> <strong>${fmtNumber(tot[id] || 0)} (${fmtNumber(eq[id] || 0)})</strong></div>`
   ).join("");
   const techRows = Object.entries(r.techniqueMastery || {})
     .map(([id, d]) => `<tr><td>${MASTERY_DOMAINS[id]?.label || id}</td><td>${masteryText(typeof d === "object" ? d : { xp: d * 5 })}</td></tr>`)

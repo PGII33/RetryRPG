@@ -1,11 +1,9 @@
 import { CLASSES, JOBS, ZONES, MASTERY_XP } from "./game-data.js";
-import { fmtBonuses, fmtNumber } from "./game-helpers.js";
-import { save, activeActionTab, runState } from "./state.js";
+import { fmtBonuses, fmtGold, fmtNumber } from "./game-helpers.js";
+import { save, activeActionTab } from "./state.js";
 import { masteryText, fmtPassiveValues, masteryDomain } from "./formulas.js";
-import {
-  availableStudies, availableTraining, availableWorkActivities, canChangeClass
-} from "./activities.js";
-import { renderActionCard, zoneCard } from "./ui-shared.js";
+import { availableStudies, availableTraining, availableWorkActivities, canChangeClass } from "./activities.js";
+import { renderActionCard } from "./ui-shared.js";
 
 export const ACTION_SUBTABS = [
   ["study", "Études"],
@@ -46,7 +44,7 @@ export function actionsMarkup() {
   else if (activeActionTab === "training") content = trainingMarkup();
   else if (activeActionTab === "work") {
     const activities = availableWorkActivities();
-    content = `<div class="panel"><h2>Travailler</h2><p class="muted">Or en poche : <b>${fmtNumber(save.run.gold || 0)} po</b> · Les revenus et les activités progressent avec la maîtrise du métier.</p><div class="action-grid">${activities.map(activity => renderActionCard(activity, activity.action, activity.extra)).join("")}</div></div>`;
+    content = `<div class="panel"><h2>Travailler</h2><p class="muted">Or en poche : <b>${fmtGold(save.run.gold || 0)}</b> · Les revenus et les activités progressent avec la maîtrise du métier.</p><div class="action-grid">${activities.map(activity => renderActionCard(activity, activity.action, activity.extra)).join("")}</div></div>`;
   } else if (activeActionTab === "rest") {
     content = `<div class="panel"><h2>Se reposer</h2><p class="muted">Récupère les PV et le mana et peut guérir une maladie.</p><div class="action-grid">${renderActionCard({ name: "Repos réparateur", description: "Récupération avec une chance de guérison.", gains: {} }, "rest", "PV +18 · mana +12 · 1 an")}</div></div>`;
   } else {
@@ -65,12 +63,12 @@ export function classJobMarkup() {
     .join("");
   const jobChoices = r.jobId === "none"
     ? save.legacy.unlockedJobs
-        .filter(id => id !== "none")
-        .map(id => `<button class="mini-button" data-select-job="${id}">${JOBS[id].name}</button>`)
-        .join("")
+      .filter(id => id !== "none")
+      .map(id => `<button class="mini-button" data-select-job="${id}">${JOBS[id].name}</button>`)
+      .join("")
     : "";
   const emptyJobMessage = r.jobId === "none"
     ? "Aucun autre métier disponible."
     : "Métier déjà choisi pour cette vie.";
-  return `<div class="two-columns"><div class="panel"><h2>Classe et progression</h2><p><b>${cls.name}</b> · ${cls.description}</p><div class="summary-list"><div>Maîtrise actuelle : <b>${masteryText({ xp: r.classXP })}</b></div><div>Bonus actif : <b>${cls.stat ? fmtBonuses({ [cls.stat]: 1 }) : "aucun"}</b></div><div>Techniques propres : <b>${r.classId === "none" ? "aucune" : "progression spécifique à la classe"}</b></div></div><h3>Classes disponibles</h3><div class="tag-list">${classChoices || '<span class="empty">Aucune autre classe ou évolution disponible.</span>'}</div></div><div class="panel"><h2>Métier et maîtrise</h2><p><b>${job.name}</b> · ${job.description}</p><div class="summary-list"><div>Niveau actuel : <b>${masteryText({ xp: r.jobXP })}</b></div><div>XP : <b>${r.jobXP} / ${MASTERY_XP[6]}</b></div><div>Effet travail : <b>${job.work} or de base</b></div></div><h3>Métiers disponibles</h3><div class="tag-list">${jobChoices || `<span class="empty">${emptyJobMessage}</span>`}</div></div></div>`;
+  return `<div class="two-columns"><div class="panel"><h2>Classe et progression</h2><p><b>${cls.name}</b> · ${cls.description}</p><div class="summary-list"><div>Maîtrise actuelle : <b>${masteryText({ xp: r.classXP })}</b></div><div>Bonus actif : <b>${cls.stat ? fmtBonuses({ [cls.stat]: 1 }) : "aucun"}</b></div><div>Techniques propres : <b>${r.classId === "none" ? "aucune" : "progression spécifique à la classe"}</b></div></div><h3>Classes disponibles</h3><div class="tag-list">${classChoices || '<span class="empty">Aucune autre classe ou évolution disponible.</span>'}</div></div><div class="panel"><h2>Métier et maîtrise</h2><p><b>${job.name}</b> · ${job.description}</p><div class="summary-list"><div>Niveau actuel : <b>${masteryText({ xp: r.jobXP })}</b></div><div>XP : <b>${fmtNumber(r.jobXP)} / ${fmtNumber(MASTERY_XP[6])}</b></div><div>Effet travail : <b>${fmtGold(job.work, "or")} de base</b></div></div><h3>Métiers disponibles</h3><div class="tag-list">${jobChoices || `<span class="empty">${emptyJobMessage}</span>`}</div></div></div>`;
 }

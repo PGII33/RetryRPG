@@ -408,6 +408,7 @@ button:disabled {
   transform: translateY(120px);
   transition: transform 0.2s ease;
   z-index: 3;
+  pointer-events: none;
 }
 .toast.show {
   transform: translateY(0);

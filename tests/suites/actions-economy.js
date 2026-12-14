@@ -183,4 +183,27 @@ export function registerActionsEconomyTests() {
       await expect(page.locator("#tab-content")).not.toContainText("Épée de fer");
     });
   });
+
+  test("displays equipment prerequisites even when the character already meets them", async ({ page }) => {
+  await startNewRun(page);
+  await patchSave(page, save => {
+    save.run.stats.strength = 6;
+    save.run.stats.constitution = 7;
+    save.run.inventory["iron-sword"] = 1;
+    save.run.inventory["guardian-mail"] = 1;
+    save.run.inventory["wooden-spear"] = 1;
+  });
+
+  await page.getByRole("button", { name: "Équipement & Inventaire" }).click();
+  const swordCard = page.locator(".item-card", { hasText: "Épée de fer" });
+  await expect(swordCard).toContainText("Prérequis : Force 4");
+  await expect(swordCard).not.toContainText("Prérequis : aucun");
+  await expect(swordCard.locator('[data-equip="iron-sword"]')).toBeEnabled();
+
+  const mailCard = page.locator(".item-card", { hasText: "Cotte du gardien" });
+  await expect(mailCard).toContainText("Prérequis : Force 5, Constitution 6");
+
+  const spearCard = page.locator(".item-card", { hasText: "Lance en frêne" });
+  await expect(spearCard).toContainText("Prérequis : aucun");
+});
 }

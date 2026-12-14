@@ -87,7 +87,11 @@ export function masteryRows(precomputedEntries = null) {
 export function characterHistoryMarkup() {
   const characters = save.legacy.characters || [];
   if (!characters.length) return '<p class="empty">Les personnages terminés apparaîtront ici.</p>';
-  return `<table><thead><tr><th>Personnage</th><th>Statistiques principales</th><th>Classe / métier</th><th>Fin</th></tr></thead><tbody>${characters.map(c => `<tr><td>${esc(c.name)}</td><td>${STATS.map(([id, name]) => `${name} ${fmtNumber(c.stats?.[id] || 0)}`).join("<br>")}</td><td>Classe : ${CLASSES[c.classId]?.name || "Sans classe"} (${c.classLevel})<br>Métier : ${JOBS[c.jobId]?.name || "Sans métier"} (${c.jobLevel})</td><td>${c.age} ans${c.causeCategory ? `<br><span class="muted">${esc(c.causeCategory)}</span>` : ""}</td></tr>`).join("")}</tbody></table>`;
+  return `<table><thead><tr><th>Personnage</th><th>Statistiques principales</th><th>Classe / métier</th><th>Fin</th></tr></thead><tbody>${characters.map(c => `<tr><td>${esc(c.name)}</td><td>${STATS.map(([id, name]) => {
+    const eqBonus = c.equippedBonuses?.[id] || 0;
+    const totalStat = c.totalStats?.[id] ?? ((c.stats?.[id] || 0) + eqBonus);
+    return `${name} ${fmtNumber(totalStat)} (${fmtNumber(eqBonus)})`;
+  }).join("<br>")}</td><td>Classe : ${CLASSES[c.classId]?.name || "Sans classe"} (${c.classLevel})<br>Métier : ${JOBS[c.jobId]?.name || "Sans métier"} (${c.jobLevel})</td><td>${c.age} ans${c.causeCategory ? `<br><span class="muted">${esc(c.causeCategory)}</span>` : ""}</td></tr>`).join("")}</tbody></table>`;
 }
 
 export function legacyMarkup() {

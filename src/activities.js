@@ -5,7 +5,7 @@ import { save, qty } from "./state.js";
 import { totals, estimatedWork } from "./formulas.js";
 import { masteryText } from "./progression.js";
 import {
-  countAlchemistIngredients, estimatedAlchemistHarvest, gamblerBetAmount,
+  countAlchemistIngredients, estimatedAlchemistHarvest, fmtGold, fmtNumber, gamblerBetAmount,
   item, itemName, itemBonuses, itemUpgradeLevel, fmtBonuses
 } from "./game-helpers.js";
 
@@ -92,6 +92,8 @@ export function canChangeClass(id) {
   const base = classEvolutionBase(id);
   return Boolean(
     target &&
+    id !== "none" &&
+    save.run.classId !== id &&
     save.legacy.unlockedClasses.includes(id) &&
     (save.run.classId === "none" || (target.hidden && (!base || base === save.run.classId)))
   );
@@ -165,7 +167,6 @@ export function merchantTradeItems() {
     gained.push(chosen);
     budget -= chosen.price;
   }
-
   return gained;
 }
 
@@ -185,14 +186,14 @@ export function availableWorkActivities() {
   const goldDesc = jobId === "farmer"
     ? "Travailler la terre pour récolter et vendre les produits agricoles."
     : jobId === "gambler"
-    ? "Petits travaux et jeux de rue sans risque pour un gain modeste garanti."
-    : `Rendement estimé : ${workGold} or.`;
+      ? "Petits travaux et jeux de rue sans risque pour un gain modeste garanti."
+      : `Rendement estimé : ${fmtGold(workGold, "or")}.`;
 
   list.push({
     name: goldTitle,
     description: goldDesc,
     action: "work",
-    extra: `${workGold} or · maîtrise ${masteryInfo}`
+    extra: `${fmtGold(workGold, "or")} · maîtrise ${masteryInfo}`
   });
 
   // Fermier : Produire du pain
@@ -201,7 +202,7 @@ export function availableWorkActivities() {
       name: "Produire du pain",
       description: "Cuire du pain. Régénère la vie et peut se vendre.",
       action: "work:bread",
-      extra: "Pain x1 · se vend 10 po · régénère 20 PV"
+      extra: `Pain x1 · se vend ${fmtGold(10)} · régénère 20 PV`
     });
   }
 
@@ -211,13 +212,13 @@ export function availableWorkActivities() {
     const maxVal = Math.floor(workGold + luck);
     list.push({
       name: "Négocier des marchandises",
-      description: `Obtenir un ou plusieurs objets aléatoires d'une valeur d'achat maximale de ${maxVal} po (travail + chance), en privilégiant les objets de valeur.`,
+      description: `Obtenir un ou plusieurs objets aléatoires d'une valeur d'achat maximale de ${fmtGold(maxVal)} (travail + chance), en privilégiant les objets de valeur.`,
       action: "work:merchant:items",
-      extra: `Valeur d'achat max : ${maxVal} po`
+      extra: `Valeur d'achat max : ${fmtGold(maxVal)}`
     });
   }
 
-if (jobId === "gambler") {
+  if (jobId === "gambler") {
     const luck = totals().luck || 0;
     const gold = r.gold || 0;
 
@@ -232,8 +233,8 @@ if (jobId === "gambler") {
         description: `${cfg.description} (Gain ×${cfg.multiplier}, XP ×${cfg.multiplier} en cas de victoire)`,
         action: `work:gambler:${key}`,
         extra: canAfford
-          ? `Mise : ${bet} po (min. ${cfg.minBet}) · Chance : ${adj}`
-          : `Mise requise : ${bet} po · Or insuffisant`,
+          ? `Mise : ${fmtGold(bet)} (min. ${fmtGold(cfg.minBet)}) · Chance : ${adj}`
+          : `Mise requise : ${fmtGold(bet)} · Or insuffisant`,
         disabled: !canAfford
       });
     });
@@ -247,12 +248,12 @@ if (jobId === "gambler") {
       name: "Lecture d'archives arcaniques",
       description: "Étudier des manuscrits rares. Améliore le Savoir, restaure le mana et développe la technique d'Expansion de mana (augmente le mana maximum).",
       action: "work:scholar:read",
-      extra: gold >= 20 ? `Coût : 20 or · Savoir +0.25 · Mana +0.2 · ${masteryText({ xp: manaExpXp })}` : "Coût : 20 or · Or insuffisant",
+      extra: gold >= 20 ? `Coût : ${fmtGold(20, "or")} · Savoir +0.25 · Mana +0.2 · ${masteryText({ xp: manaExpXp })}` : `Coût : ${fmtGold(20, "or")} · Or insuffisant`,
       disabled: gold < 20
     });
   }
 
-// Forgeron : Recherche de matériaux + Améliorer un équipement instantanément
+  // Forgeron : Recherche de matériaux + Améliorer un équipement instantanément
   if (jobId === "blacksmith") {
     const gold = r.gold || 0;
     const totalMat = qty("ore") + qty("ember") + (r.materials || 0);
@@ -262,7 +263,7 @@ if (jobId === "gambler") {
       name: "Rechercher des matériaux",
       description: "Prospecter les filons et les forges abandonnées pour récupérer du minerai de fer ou de la braise.",
       action: "work:blacksmith:gather",
-      extra: `Récolte estimée : +${harvestCount} matériau(x) · Stock : ${totalMat}`
+      extra: `Récolte estimée : +${fmtNumber(harvestCount)} matériau(x) · Stock : ${fmtNumber(totalMat)}`
     });
 
     const equipmentIds = [...new Set([
@@ -288,8 +289,8 @@ if (jobId === "gambler") {
         const currentBonus = fmtBonuses(itemBonuses(id, lvl));
         const nextBonus = fmtBonuses(itemBonuses(id, lvl + 1));
         const missing = [];
-        if (totalMat < matCost) missing.push(`matériaux insuffisants (${totalMat}/${matCost})`);
-        if (gold < goldCost) missing.push(`or insuffisant (${gold}/${goldCost})`);
+        if (totalMat < matCost) missing.push(`matériaux insuffisants (${fmtNumber(totalMat)}/${fmtNumber(matCost)})`);
+        if (gold < goldCost) missing.push(`or insuffisant (${fmtGold(gold)}/${fmtGold(goldCost)})`);
 
         list.push({
           name: `Améliorer : ${itemName(id)}`,
@@ -297,8 +298,8 @@ if (jobId === "gambler") {
           action: `work:blacksmith:upgrade:${id}`,
           instant: true,
           extra: canAfford
-            ? `Coût : ${matCost} matériau(x), ${goldCost} or · Rang actuel : +${lvl} · Instantané`
-            : `Coût : ${matCost} matériau(x), ${goldCost} or · ${missing.join(", ")} · Instantané`,
+            ? `Coût : ${fmtNumber(matCost)} matériau(x), ${fmtGold(goldCost, "or")} · Rang actuel : +${lvl} · Instantané`
+            : `Coût : ${fmtNumber(matCost)} matériau(x), ${fmtGold(goldCost, "or")} · ${missing.join(", ")} · Instantané`,
           disabled: !canAfford
         });
       });
@@ -316,14 +317,14 @@ if (jobId === "gambler") {
       name: "Rechercher des ingrédients",
       description: "Explorer les environs pour récolter des ingrédients alchimiques selon votre Chance et votre Savoir.",
       action: "work:alchemist:gather",
-      extra: `Récolte estimée : +${harvestCount} ingrédient(s) · Stock : ${totalIngredients}`
+      extra: `Récolte estimée : +${fmtNumber(harvestCount)} ingrédient(s) · Stock : ${fmtNumber(totalIngredients)}`
     });
 
     list.push({
       name: "Remède contre la maladie (or)",
       description: "Préparer un remède alchimique qui soigne à coup sûr une maladie en 1 an.",
       action: "work:alchemist:cure:gold",
-      extra: hasDisease ? (gold >= 25 ? "Coût : 25 or · Guérison garantie" : "Coût : 25 or · Or insuffisant") : "Aucune maladie active",
+      extra: hasDisease ? (gold >= 25 ? `Coût : ${fmtGold(25, "or")} · Guérison garantie` : `Coût : ${fmtGold(25, "or")} · Or insuffisant`) : "Aucune maladie active",
       disabled: !hasDisease || gold < 25
     });
 
@@ -333,7 +334,7 @@ if (jobId === "gambler") {
       action: "work:alchemist:cure:ingredients",
       instant: true,
       extra: hasDisease
-        ? (totalIngredients >= 1 ? `Coût : 1 ingrédient (Stock : ${totalIngredients}) · Instantané` : "Coût : 1 ingrédient · Ingrédient manquant")
+        ? (totalIngredients >= 1 ? `Coût : 1 ingrédient (Stock : ${fmtNumber(totalIngredients)}) · Instantané` : "Coût : 1 ingrédient · Ingrédient manquant")
         : "Aucune maladie active",
       disabled: !hasDisease || totalIngredients < 1
     });
@@ -343,7 +344,7 @@ if (jobId === "gambler") {
       description: "Préparer instantanément une Potion de soin avancée (+60 PV) à partir de 2 ingrédients.",
       action: "work:alchemist:potion:hp",
       instant: true,
-      extra: `Coût : 2 ingrédients (Stock : ${totalIngredients}) · Instantané`,
+      extra: `Coût : 2 ingrédients (Stock : ${fmtNumber(totalIngredients)}) · Instantané`,
       disabled: totalIngredients < 2
     });
 
@@ -352,7 +353,7 @@ if (jobId === "gambler") {
       description: "Préparer instantanément une Potion de mana avancée (+40 mana) à partir de 3 ingrédients.",
       action: "work:alchemist:potion:mana",
       instant: true,
-      extra: `Coût : 3 ingrédients (Stock : ${totalIngredients}) · Instantané`,
+      extra: `Coût : 3 ingrédients (Stock : ${fmtNumber(totalIngredients)}) · Instantané`,
       disabled: totalIngredients < 3
     });
   }

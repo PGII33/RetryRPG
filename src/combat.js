@@ -1,5 +1,5 @@
 import { COMPANIONS, ZONES, BASE_WIN_XP, BASE_DIFFICULTY_BONUS_XP } from "./game-data.js";
-import { notify, item, itemName } from "./game-helpers.js";
+import { notify, fmtGold, item, itemName } from "./game-helpers.js";
 import { save, combat, setCombat, persist, runState, addItem } from "./state.js";
 import { totals } from "./formulas.js";
 import { gainClassXp, advanceYear, die, log, refreshShop, completeAction, spendGold } from "./actions.js";
@@ -42,7 +42,7 @@ export function startCombat(zoneId, force = false) {
   const totalMercenaryCost = selectedConfigs.reduce((sum, c) => sum + (c.combatCost || 0), 0);
 
   if (force && (r.gold || 0) < totalMercenaryCost) {
-    return notify(`Or insuffisant pour payer la solde de vos mercenaires (${totalMercenaryCost} po requis, ${r.gold || 0} po disponibles).`);
+    return notify(`Or insuffisant pour payer la solde de vos mercenaires (${fmtGold(totalMercenaryCost)} requis, ${fmtGold(r.gold || 0)} disponibles).`);
   }
 
   if (!r.discoveredZones.includes(z.id)) {
@@ -75,8 +75,8 @@ export function startCombat(zoneId, force = false) {
       spendGold(cost);
       paidTotal += cost;
       paidCompanions.push(comp);
-    } else {
-      unpaidNames.push(`${comp.name} (${cost} po)`);
+}    else {
+      unpaidNames.push(`${comp.name} (${fmtGold(cost)})`);
     }
   }
 
@@ -90,8 +90,8 @@ export function startCombat(zoneId, force = false) {
     `Entrée dans ${z.name}. Rencontre contre ${enemies.map(e => e.name).join(", ")} (${Math.round(chance * 100)}%).`
   ];
   if (paidTotal > 0) {
-    initialLogs.unshift(`Solde des mercenaires versée : -${paidTotal} po.`);
-    log(`Solde des mercenaires versée pour ${z.name} : -${paidTotal} po.`);
+    initialLogs.unshift(`Solde des mercenaires versée : -${fmtGold(paidTotal)}.`);
+    log(`Solde des mercenaires versée pour ${z.name} : -${fmtGold(paidTotal)}.`);
   }
   if (unpaidNames.length) {
     initialLogs.unshift(`Solde impayée : ${unpaidNames.join(", ")} refuse(nt) de combattre.`);
