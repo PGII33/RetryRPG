@@ -1,9 +1,9 @@
-import { CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, ITEMS, ATTACKS, RANDOM_NAMES, ZONES, MASTERY_DOMAINS, BASE_JOB_XP, BASE_TRAIN_XP, GAMBLER_BETS } from "./game-data.js";
+import { CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, ITEMS, ATTACKS, RANDOM_NAMES, ZONES, MASTERY_DOMAINS, MASTERY_LEVELS, BASE_JOB_XP, BASE_TRAIN_XP, GAMBLER_BETS } from "./game-data.js";
 import { notify, statName, fmtGold, item, itemName, gamblerBetAmount, estimatedAlchemistHarvest } from "./game-helpers.js";
 import { save, persist, runState, qty, addItem, removeItem, grantRunItem, setSaveRun, setCombat, newRun, combat, setLastDeathSummary, equippedBonuses } from "./state.js";
 import { totals, lifeExpectancy, level, masteryText, growthXp, historicalLevel, recordLegacyMasteries, estimatedWork } from "./formulas.js";
 import { classLineage, canChangeClass, elementalStudyGain, availableTraining, STUDIES, TRAINING, merchantTradeItems } from "./activities.js";
-import { learnAttack, ensureClassAttack, grantStartingEquipment, startingEquipmentForClass } from "./progression.js";
+import { learnAttack, ensureClassAttack, grantStartingEquipment, startingEquipmentForClass, applyHeritageStartingMasteries } from "./progression.js";
 import { spendGold, refreshShop, addShopItem, consumeAlchemistIngredients } from "./economy.js";
 import { renderGame, renderCreate, renderDeath } from "./ui.js";
 
@@ -61,29 +61,22 @@ export function gainClassXp(base, domainId = null) {
 export function gainJobXp(base) {
   if (!save.run || save.run.jobId === "none" || base <= 0) return 0;
   const gained = growthXp(base, save.run.jobId);
-  const beforeLevel = level(save.run.jobXP);
-  save.run.jobXP += gained;
-  if (level(save.run.jobXP) > beforeLevel) {
-    log(`Niveau de métier atteint : ${masteryText({ xp: save.run.jobXP })}.`);
+  const beforeXp = save.run.jobXP || 0;
+  save.run.jobXP = beforeXp + gained;
+  if (level(save.run.jobXP) > level(beforeXp)) {
+    log(`Niveau de métier atteint : ${JOBS[save.run.jobId].name} · ${masteryText({ xp: save.run.jobXP })}.`);
   }
   return gained;
 }
 
 export function gainMastery(kind, id, amount = 1) {
-  save.run[kind] ||= {};
-  let d = save.run[kind][id];
-  if (typeof d === "number") {
-    save.run[kind][id] = { xp: d * 5 };
-    d = save.run[kind][id];
-  } else if (!d) {
-    save.run[kind][id] = { xp: 0 };
-    d = save.run[kind][id];
-  }
+  const d = save.run[kind][id];
   const beforeLevel = level(d.xp);
   const histLevel = historicalLevel(id);
   const masteryBonus = +(Math.max(beforeLevel, histLevel) * 0.5).toFixed(2);
   const totalAmount = +(amount + masteryBonus).toFixed(2);
   d.xp = +(d.xp + totalAmount).toFixed(2);
+
   const unlocks =
     kind === "elementMastery"
       ? { fire: ["fire"], ice: ["ice"], wind: ["wind"], earth: ["earth"] }
@@ -93,12 +86,14 @@ export function gainMastery(kind, id, amount = 1) {
     learnAttack(save.run, technique);
     log(`Technique débloquée : ${ATTACKS.find(a => a.id === technique)?.name}.`);
   }
+
   const label =
     kind === "weaponMastery"
       ? WEAPONS[id]
       : kind === "elementMastery"
         ? ELEMENTS[id]
         : MASTERY_DOMAINS[id]?.label || id;
+
   if (level(d.xp) > beforeLevel) {
     log(`Niveau de compétence atteint : ${label} · ${masteryText(d)}.`);
   }
@@ -107,11 +102,24 @@ export function gainMastery(kind, id, amount = 1) {
 
 export function contractDisease() {
   if (save.run.diseases.length) return;
-  const names = [["Rhume", "Légère", 1], ["Fièvre des marais", "Modérée", 2], ["Peste grise", "Grave", 3]];
+  const names = [
+    ["Rhume", "Légère", 1],
+    ["Fièvre des marais", "Modérée", 2],
+    ["Peste grise", "Grave", 3]
+  ];
   const d = names[Math.floor(Math.random() * names.length)];
   save.run.diseases.push({ name: d[0], severity: d[1], progression: d[2] });
   log(`Maladie contractée : ${d[0]} (${d[1]}).`);
   notify(`Vous avez contracté une maladie : ${d[0]} (${d[1]}) !`);
+}
+
+export function deathCauseCategory(reason = "") {
+  const lower = String(reason).toLowerCase();
+  if (lower.includes("volontairement") || lower.includes("suicide")) return "Suicide";
+  if (lower.includes("combat") || lower.includes("coop")) return "Combat";
+  if (lower.includes("maladie")) return "Maladie";
+  if (lower.includes("vieillissement") || lower.includes("vieillesse")) return "Vieillesse";
+  return "Autre";
 }
 
 export function progressDisease() {
@@ -231,7 +239,7 @@ const ACTION_HANDLERS = {
     addItem("bread");
     return finishJobWork("Travail de Fermier : Pain produit et ajouté à l'inventaire", { constitution: 0.2 }, 2);
   },
-  "work:merchant:items"(r) {
+  "work:merchant:items"() {
     if (!requireJob("merchant", "marchands")) return;
     const items = merchantTradeItems();
     if (!items.length) {
@@ -251,10 +259,7 @@ const ACTION_HANDLERS = {
       grantRunItem(matId);
       found.push(item(matId).name);
     }
-    return finishJobWork(
-      `Prospection de Forgeron : ${found.join(", ")} obtenu(s)`,
-      { strength: 0.2 }
-    );
+    return finishJobWork(`Prospection de Forgeron : ${found.join(", ")} obtenu(s)`, { strength: 0.2 });
   },
   "work:scholar:read"(r) {
     if (!requireJob("scholar", "érudits")) return;
@@ -275,7 +280,9 @@ const ACTION_HANDLERS = {
       grantRunItem(picked.id);
       counts[picked.name] = (counts[picked.name] || 0) + 1;
     }
-    const summary = Object.entries(counts).map(([name, n]) => `${name} x${n}`).join(", ");
+    const summary = Object.entries(counts)
+      .map(([name, n]) => `${name} x${n}`)
+      .join(", ");
     return finishJobWork(`Recherche d'ingrédients : ${summary} récolté(s)`, { knowledge: 0.2, luck: 0.1 });
   },
   "work:alchemist:cure:gold"(r) {
@@ -525,15 +532,6 @@ export function chooseJob(id) {
   renderGame();
 }
 
-export function deathCauseCategory(reason = "") {
-  const lower = String(reason).toLowerCase();
-  if (lower.includes("volontairement") || lower.includes("suicide")) return "Suicide";
-  if (lower.includes("combat") || lower.includes("coop")) return "Combat";
-  if (lower.includes("maladie")) return "Maladie";
-  if (lower.includes("vieillissement") || lower.includes("vieillesse")) return "Vieillesse";
-  return "Autre";
-}
-
 export function die(reason) {
   const r = save.run;
   log(reason);
@@ -623,10 +621,17 @@ export function startLife(e) {
   r.maxStats = { ...r.stats };
   r.classHistory = r.classId && r.classId !== "none" ? classLineage(r.classId) : [];
   ensureClassAttack(r);
+  const startedMasteries = applyHeritageStartingMasteries(r, save.legacy);
   const starterItem = grantStartingEquipment(r);
   setSaveRun(r);
   r.mana = totals().maxMana;
   log("Naissance. Les héritages accélèrent l'apprentissage de cette génération.");
+  if (startedMasteries.length) {
+    const summary = startedMasteries
+      .map(m => `${m.label} (${MASTERY_LEVELS[m.level]})`)
+      .join(", ");
+    log(`Maîtrises héritées dès la naissance : ${summary}.`);
+  }
   if (starterItem) {
     log(`Équipement de départ obtenu : ${starterItem.name}.`);
   }

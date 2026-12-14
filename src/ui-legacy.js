@@ -1,11 +1,12 @@
-import { CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, MASTERY_LEVELS } from "./game-data.js";
+import { CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, MASTERY_LEVELS, MASTERY_XP } from "./game-data.js";
 import { esc, fmtNumber } from "./game-helpers.js";
 import { save } from "./state.js";
 import { fmtPassiveValues } from "./formulas.js";
+import { inheritedStartingLevel } from "./progression.js";
 
 const DEFAULT_LEGACY_UI_STATE = {
   type: "all",       // all | technique | affinity | weapon | job | class
-  rank: "all",       // all | 1..6 (index dans MASTERY_LEVELS)
+  rank: "all",       // all | 1..7 (index dans MASTERY_LEVELS)
   invertRank: false, // true = "Tout sauf le rang sélectionné"
   sortBy: "rank",    // rank | type | name
   sortDir: "desc"    // desc | asc
@@ -75,10 +76,15 @@ export function masteryRows(precomputedEntries = null) {
       const growth = hasGrowthBonus
         ? `<br>Bonus de croissance : +${fmtNumber(rank * 0.5)} XP par gain associé.`
         : "";
+      const isWeaponOrAffinity = Boolean(WEAPONS[id] || ELEMENTS[id]);
+      const startRank = isWeaponOrAffinity ? inheritedStartingLevel(rank) : 0;
+      const startInfo = startRank > 0
+        ? `<br>Niveau de départ : <b>${MASTERY_LEVELS[startRank]}</b> (${MASTERY_XP[startRank]} XP).`
+        : "";
       return `<article class="mastery-card">
         <header><strong>${esc(domain.label)}</strong><span class="tag">${esc(domain.source)}</span></header>
         <p>Meilleur rang atteint : <b>${MASTERY_LEVELS[rank]}</b> · par ${esc(inherited.lastCharacter || "Personnage historique")}</p>
-        <small class="muted">Effets : ${effect}${growth}</small>
+        <small class="muted">Effets : ${effect}${growth}${startInfo}</small>
       </article>`;
     })
     .join("");
@@ -87,11 +93,17 @@ export function masteryRows(precomputedEntries = null) {
 export function characterHistoryMarkup() {
   const characters = save.legacy.characters || [];
   if (!characters.length) return '<p class="empty">Les personnages terminés apparaîtront ici.</p>';
-  return `<table><thead><tr><th>Personnage</th><th>Statistiques principales</th><th>Classe / métier</th><th>Fin</th></tr></thead><tbody>${characters.map(c => `<tr><td>${esc(c.name)}</td><td>${STATS.map(([id, name]) => {
-    const eqBonus = c.equippedBonuses?.[id] || 0;
-    const totalStat = c.totalStats?.[id] ?? ((c.stats?.[id] || 0) + eqBonus);
-    return `${name} ${fmtNumber(totalStat)} (${fmtNumber(eqBonus)})`;
-  }).join("<br>")}</td><td>Classe : ${CLASSES[c.classId]?.name || "Sans classe"} (${c.classLevel})<br>Métier : ${JOBS[c.jobId]?.name || "Sans métier"} (${c.jobLevel})</td><td>${c.age} ans${c.causeCategory ? `<br><span class="muted">${esc(c.causeCategory)}</span>` : ""}</td></tr>`).join("")}</tbody></table>`;
+  return `<table><thead><tr><th>Personnage</th><th>Statistiques principales</th><th>Classe / métier</th><th>Fin</th></tr></thead><tbody>${characters
+    .map(
+      c => `<tr><td>${esc(c.name)}</td><td>${STATS.map(([id, name]) => {
+        const eqBonus = c.equippedBonuses?.[id] || 0;
+        const totalStat = c.totalStats?.[id] ?? ((c.stats?.[id] || 0) + eqBonus);
+        return `${name} ${fmtNumber(totalStat)} (${fmtNumber(eqBonus)})`;
+      }).join("<br>")}</td><td>Classe : ${CLASSES[c.classId]?.name || "Sans classe"} (${c.classLevel})<br>Métier : ${
+        JOBS[c.jobId]?.name || "Sans métier"
+      } (${c.jobLevel})</td><td>${c.age} ans${c.causeCategory ? `<br><span class="muted">${esc(c.causeCategory)}</span>` : ""}</td></tr>`
+    )
+    .join("")}</tbody></table>`;
 }
 
 export function legacyMarkup() {

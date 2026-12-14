@@ -3,36 +3,6 @@ import { getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
 
 export function registerProgressionLegacyTests() {
   test.describe("Héritage & Progression historique", () => {
-    test("grants natural stat bonuses from weapon and affinity skill levels only (#43)", async ({ page }) => {
-      await startNewRun(page);
-      const diff = await page.evaluate(async () => {
-        const state = await import("/src/state.js");
-        const formulas = await import("/src/formulas.js");
-        const before = formulas.totals();
-
-        state.save.run.weaponMastery.sword.xp = 20; // Niveau 2 (Initié) -> +2.4 damage, +1 accuracy
-        state.save.run.elementMastery.fire.xp = 20; // Niveau 2 (Initié) -> +3 magicPower, +3 fireRes
-        state.save.run.jobId = "farmer";
-        state.save.run.jobXP = 20; // Métier ne doit pas ajouter de bonus naturel
-        const after = formulas.totals();
-
-        return {
-          damageDelta: +(after.damage - before.damage).toFixed(2),
-          accuracyDelta: +(after.accuracy - before.accuracy).toFixed(2),
-          magicPowerDelta: +(after.magicPower - before.magicPower).toFixed(2),
-          fireResDelta: +(after.fireRes - before.fireRes).toFixed(2),
-          lifeRegenDelta: +(after.lifeRegen - before.lifeRegen).toFixed(2)
-        };
-      });
-
-      expect(diff).toEqual({
-        damageDelta: 2.4,
-        accuracyDelta: 1,
-        magicPowerDelta: 3,
-        fireResDelta: 3,
-        lifeRegenDelta: 0
-      });
-    });
     test("only displays inherited domains above beginner with their best character and effect", async ({ page }) => {
       await startNewRun(page, { name: "Nora" });
       await patchSave(page, save => {
@@ -130,6 +100,56 @@ export function registerProgressionLegacyTests() {
       expect(migrated.equipment.main).toBe("warrior-blade");
       expect(migrated.learned).toEqual(["punch", "warrior-strike", "knight-slash"]);
       expect(migrated.inventory["warrior-blade"]).toBe(1);
+    });
+
+    test("grants natural stat bonuses from weapon and affinity skill levels only (#43)", async ({ page }) => {
+      await startNewRun(page);
+      const diff = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        const formulas = await import("/src/formulas.js");
+        const before = formulas.totals();
+
+        state.save.run.weaponMastery.sword.xp = 20;
+        state.save.run.elementMastery.fire.xp = 20;
+        state.save.run.jobId = "farmer";
+        state.save.run.jobXP = 20;
+        const after = formulas.totals();
+
+        return {
+          damageDelta: +(after.damage - before.damage).toFixed(2),
+          accuracyDelta: +(after.accuracy - before.accuracy).toFixed(2),
+          magicPowerDelta: +(after.magicPower - before.magicPower).toFixed(2),
+          fireResDelta: +(after.fireRes - before.fireRes).toFixed(2),
+          lifeRegenDelta: +(after.lifeRegen - before.lifeRegen).toFixed(2)
+        };
+      });
+
+      expect(diff).toEqual({
+        damageDelta: 2.4,
+        accuracyDelta: 1,
+        magicPowerDelta: 3,
+        fireResDelta: 3,
+        lifeRegenDelta: 0
+      });
+    });
+
+    test("starts new runs at max(0, bestRank - 3) for weapons and affinities", async ({ page }) => {
+      await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        state.save.legacy.heritageDomains.sword.lastLevel = 5;
+        state.save.legacy.heritageDomains.fire.lastLevel = 4;
+        state.save.legacy.heritageDomains.ice.lastLevel = 3;
+        state.persist();
+      });
+      await page.reload();
+
+      await startNewRun(page, { name: "HeritierMaitrise" });
+
+      const run = (await getSave(page)).run;
+      expect(run.weaponMastery.sword.xp).toBe(20);
+      expect(run.learned).toContain("slash");
+      expect(run.elementMastery.fire.xp).toBe(5);
+      expect(run.elementMastery.ice.xp).toBe(0);
     });
   });
 }

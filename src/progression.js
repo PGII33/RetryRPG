@@ -257,3 +257,45 @@ export function skillLevelBonuses(run) {
   });
   return out;
 }
+
+export function inheritedStartingLevel(bestRank) {
+  return Math.max(0, Math.min(MASTERY_LEVELS.length - 1, (Number(bestRank) || 0) - 3));
+}
+
+export function applyHeritageStartingMasteries(run, legacy) {
+  if (!run || !legacy?.heritageDomains) return [];
+  const applied = [];
+  const skillUnlocks = {
+    sword: "slash",
+    spear: "pierce",
+    hammer: "smash",
+    bow: "shot",
+    catalyst: "wind",
+    fire: "fire",
+    ice: "ice",
+    wind: "wind",
+    earth: "earth"
+  };
+
+  Object.keys(WEAPONS).forEach(id => {
+    const bestRank = legacy.heritageDomains[id]?.lastLevel || 0;
+    const startLevel = inheritedStartingLevel(bestRank);
+    if (startLevel <= 0) return;
+    const xp = MASTERY_XP[startLevel] || 0;
+    run.weaponMastery[id] = { xp };
+    if (xp >= 8 && skillUnlocks[id]) learnAttack(run, skillUnlocks[id]);
+    applied.push({ id, label: WEAPONS[id], level: startLevel, xp });
+  });
+
+  Object.keys(ELEMENTS).forEach(id => {
+    const bestRank = legacy.heritageDomains[id]?.lastLevel || 0;
+    const startLevel = inheritedStartingLevel(bestRank);
+    if (startLevel <= 0) return;
+    const xp = MASTERY_XP[startLevel] || 0;
+    run.elementMastery[id] = { xp };
+    if (xp >= 8 && skillUnlocks[id]) learnAttack(run, skillUnlocks[id]);
+    applied.push({ id, label: ELEMENTS[id], level: startLevel, xp });
+  });
+
+  return applied;
+}
