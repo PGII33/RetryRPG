@@ -26,7 +26,7 @@ L'architecture est strictement stratifiée pour éviter toute dépendance circul
    * `src/progression.js` : Dépend de `game-data.js` et `game-helpers.js`. Rangs de maîtrise (`level`), calcul des passifs d'héritage (`heritageAcquired`), historique de classe (`classProgressionHistory`), prérequis et puissance effective des attaques (`attackAvailability`, `attackMasteryStats`, `effectiveAttackPower`).
    * `src/state.js` : Dépend de `game-data.js`, `storage.js` et `progression.js`. État mutable (`save`, `combat`, `activeTab`, `activeActionTab`), mutators (`setSaveRun`, `setCombat`, `addItem`, `grantRunItem`, `removeItem`, `equippedBonuses`) et normalisation (`normalizeRun`, `normalizeHeritage`, `ensureSaveShape`).
    * `src/formulas.js` : Calcul des statistiques effectives (`totals`), espérance de vie (`lifeExpectancy`), rendement du travail (`estimatedWork`) et enregistrement de l'héritage (`recordLegacyMasteries`).
-   * `src/activities.js` : Disponibilité des études, entraînements, évolutions (`canChangeClass`, `canUseClassItem`) et actions de métier (`availableWorkActivities`).
+   * `src/activities.js` : Disponibilité des études, entraînements (`availableTraining`, `hasEquippableWeapon`), évolutions (`canChangeClass`, `canUseClassItem`) et actions de métier (`availableWorkActivities`).
 3. **Couche Métier & Combat**
    * `src/economy.js` : Gestion de l'or (`spendGold`), du commerce (`shopItemCount`, `refreshShop`, `buy`, `buyCompanion`, `sell`), de l'équipement/consommables (`equip`, `useItem`) et des ingrédients d'alchimie (`alchemistIngredientIds`, `consumeAlchemistIngredients`).
    * `src/actions.js` : Exécution des actions (`doAction` via `ACTION_HANDLERS`), passage du temps (`advanceYear`), gestion des emplacements d'attaques (`setAttack`, `equipAttackToSlot`, `removeAttackFromSlot`), choix de classe/métier (`chooseClass`, `chooseJob`) et fin de vie (`die`, `startLife`). Ré-exporte `src/economy.js`.
@@ -86,7 +86,7 @@ Tout refactoring doit améliorer la lisibilité et la maintenabilité sans alté
   * `save.run.classHistory` conserve la lignée complète des classes incarnées durant la run afin de préserver l'accès aux attaques des classes parentes après une évolution.
   * `classUnlock` sur un objet (ex. `primal-heart`) déclenche une évolution en respectant strictement la classe parente (`canUseClassItem`), tandis que `classWeapon` désigne uniquement une arme spécialisée sans permettre d'évoluer.
 * **Prérequis d'attaques et d'entraînement** :
-  * S'entraîner au maniement d'une arme nécessite de posséder une arme de ce type dans l'inventaire (`hasWeaponInInventory`).
+  * S'entraîner au maniement d'une arme est accessible à toutes les classes à condition de posséder une arme de ce type (dans l'inventaire ou équipée) et de remplir ses prérequis statistiques pour l'équiper (`hasEquippableWeapon`, `canEquipItem`), sans débloquer les évolutions de classe réservées à une autre branche.
   * Utiliser une attaque liée à une arme en combat exige que cette arme soit **équipée** (`hasEquippedWeapon`), pas simplement présente dans l'inventaire.
 * **Gestion du temps (`advanceYear`)** :
   * Une action principale fait avancer l'âge de **1 an**.

@@ -1,5 +1,5 @@
 import {
-  CLASSES, JOBS, ELEMENTS, WEAPONS, ITEMS, BASE_TRAIN_XP, CLASS_WEAPON_TRAINING, GAMBLER_BETS
+  CLASSES, JOBS, ELEMENTS, WEAPONS, ITEMS, BASE_TRAIN_XP, GAMBLER_BETS
 } from "./game-data.js";
 import { save, qty } from "./state.js";
 import { totals, estimatedWork } from "./formulas.js";
@@ -126,10 +126,7 @@ export function availableTraining() {
   return TRAINING.filter(activity => {
     if (activity.id === "physical") return true;
     if (activity.weapon) {
-      const requiredClass = Object.entries(CLASS_WEAPON_TRAINING)
-        .find(([, weapons]) => weapons.includes(activity.weapon))?.[0];
-      if (!requiredClass) return false;
-      return isClassOrSubclassOf(classId, requiredClass) && hasWeaponInInventory(activity.weapon);
+      return hasEquippableWeapon(activity.weapon);
     }
     if (activity.magicOnly) {
       return isClassOrSubclassOf(classId, "mage");
@@ -359,4 +356,21 @@ export function availableWorkActivities() {
   }
 
   return list;
+}
+
+export function canEquipItem(equipmentItem) {
+  if (!equipmentItem || equipmentItem.kind !== "equipment") return false;
+  const stats = totals();
+  return Object.entries(equipmentItem.req || {}).every(([k, v]) => (stats[k] || 0) >= v);
+}
+
+export function hasEquippableWeapon(weapon) {
+  const equippedIds = Object.values(save.run?.equipment || {});
+  return ITEMS.some(
+    i =>
+      i.kind === "equipment" &&
+      i.weapon === weapon &&
+      (qty(i.id) > 0 || equippedIds.includes(i.id)) &&
+      canEquipItem(i)
+  );
 }

@@ -2,24 +2,36 @@ import { expect, test } from "@playwright/test";
 import { getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
 
 export function registerActionsEconomyTests() {
-  test.describe("Actions, Entraînements, Forgeron & Inventaire", () => {
-    test("limits weapon training to warrior classes with a matching owned weapon", async ({ page }) => {
+    test.describe("Actions, Entraînements, Forgeron & Inventaire", () => {
+    test("allows any class to train with an owned weapon once equip requirements are met without unlocking warrior evolutions", async ({ page }) => {
       await startNewRun(page);
       await patchSave(page, save => {
         save.run.classId = "mage";
+        save.run.stats.strength = 3;
+        save.run.inventory["iron-sword"] = 1; // req: strength 4
       });
+
       await page.getByRole("button", { name: "Actions" }).click();
       await page.getByRole("button", { name: "Entraînement" }).click();
       await expect(page.locator("#tab-content")).not.toContainText("S'entraîner : Épées");
-      await expect(page.locator("#tab-content")).not.toContainText("Technique de classe");
 
       await patchSave(page, save => {
-        save.run.classId = "warrior";
-        save.run.inventory["iron-sword"] = 1;
+        save.run.stats.strength = 4;
       });
       await page.getByRole("button", { name: "Actions" }).click();
       await page.getByRole("button", { name: "Entraînement" }).click();
       await expect(page.locator("#tab-content")).toContainText("S'entraîner : Épées");
+
+      await patchSave(page, save => {
+        save.run.weaponMastery.sword.xp = 19.5;
+      });
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Entraînement" }).click();
+      await page.locator('[data-action="train:weapon-sword"]').click();
+
+      const saved = await getSave(page);
+      expect(saved.run.weaponMastery.sword.xp).toBeGreaterThanOrEqual(20);
+      expect(saved.legacy.unlockedClasses).not.toContain("knight");
     });
 
     test("shows elemental studies only to a mage and starts combat stats with Coup de poing", async ({ page }) => {

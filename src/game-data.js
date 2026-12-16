@@ -561,9 +561,3 @@ export const GAMBLER_BETS = {
   allin: { label: "Tout ou rien", description: "Miser l'intégralité de votre or (minimum 30 po) pour tenter le jackpot.", betRatio: 1.0, minBet: 30, multiplier: 4.5, baseChance: 0.16, maxCap: 0.78 },
   jackpot: { label: "Coup de folie", description: "Miser l'intégralité de votre fortune (minimum 150 po) sur un tirage extrême.", betRatio: 1.0, minBet: 150, multiplier: 7.0, baseChance: 0.08, maxCap: 0.65 }
 };
-
-export const CLASS_WEAPON_TRAINING = {
-  warrior: ["sword", "axe", "hammer", "spear"],
-  ranger: ["bow", "dagger"],
-  mage: ["catalyst"]
-};

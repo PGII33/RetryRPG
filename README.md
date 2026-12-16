@@ -82,7 +82,7 @@ Toutes les activités sont regroupées dans l'onglet principal **Actions**, divi
   * *Études élémentaires* (Mage et évolutions) : développe l'affinité choisie (Feu, Glace, Vent, Terre, Ténèbres) avec un gain accru pour l'élément de spécialisation.
 * **Entraînement** :
   * *Développement physique* : augmente Force, Agilité et Constitution.
-  * *Techniques de combat par arme* : réservées aux branches correspondantes (**Guerrier** pour épées, haches, masses et lances ; **Rôdeur** pour arcs et dagues ; **Mage** pour catalyseurs) à condition de posséder une arme du type visé dans l'inventaire.
+  * *Techniques de combat par arme* : accessibles à toutes les classes à condition de posséder une arme du type visé et de remplir ses prérequis statistiques pour l'équiper (les évolutions de classe spécialisées restent toutefois liées à leur classe d'origine).
   * *Concentration de mana* (Mage et évolutions) : technique magique augmentant durablement la régénération et l'efficacité du mana.
 * **Travailler** : rapporte de l'or selon le métier et sa maîtrise, et donne accès aux actions spécialisées du métier choisi.
 * **Se reposer** : restaure PV et mana, avec une chance de guérir une maladie active.

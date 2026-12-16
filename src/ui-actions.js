@@ -25,16 +25,14 @@ export function studyMarkup() {
 
 export function trainingMarkup() {
   const activities = availableTraining();
-  const weapons = activities.filter(activity => activity.weapon).map(activity =>
-    renderActionCard(
-      activity,
-      `train:${activity.id}`,
-      `${masteryText(save.run.weaponMastery[activity.weapon])} · ${fmtPassiveValues(masteryDomain(activity.weapon).passive)}`
-    )
-  ).join("");
+  const weapons = activities.filter(activity => activity.weapon).map(activity => renderActionCard(
+    activity,
+    `train:${activity.id}`,
+    `${masteryText(save.run.weaponMastery[activity.weapon])} · ${fmtPassiveValues(masteryDomain(activity.weapon).passive)}`
+  )).join("");
   const physical = activities.find(activity => activity.id === "physical");
   const concentration = activities.find(activity => activity.id === "concentration");
-  return `<div class="panel"><h2>Entraînement</h2><p class="muted">Chaque entraînement d'arme est réservé à sa branche de classe et nécessite de posséder l'arme correspondante. La progression de classe vient des statistiques associées ou des combats.</p><div class="action-grid">${physical ? renderActionCard(physical, "train:physical") : ""}${weapons}${concentration ? renderActionCard(concentration, "train:concentration", `Niveau ${masteryText(save.run.techniqueMastery.concentration)} · héritage : ${fmtPassiveValues(masteryDomain("concentration").passive)}`) : ""}</div></div>`;
+  return `<div class="panel"><h2>Entraînement</h2><p class="muted">Chaque entraînement d'arme nécessite de posséder une arme correspondante et de remplir les prérequis pour l'équiper. La progression de classe vient des statistiques associées ou des combats.</p><div class="action-grid">${physical ? renderActionCard(physical, "train:physical") : ""}${weapons}${concentration ? renderActionCard(concentration, "train:concentration", `Niveau ${masteryText(save.run.techniqueMastery.concentration)} · héritage : ${fmtPassiveValues(masteryDomain("concentration").passive)}`) : ""}</div></div>`;
 }
 
 export function actionsMarkup() {
