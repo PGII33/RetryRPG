@@ -2,7 +2,7 @@ import { CLASSES, JOBS, ZONES, MASTERY_XP } from "./game-data.js";
 import { fmtBonuses, fmtGold, fmtNumber } from "./game-helpers.js";
 import { save, activeActionTab } from "./state.js";
 import { masteryText, fmtPassiveValues, masteryDomain } from "./formulas.js";
-import { availableStudies, availableTraining, availableWorkActivities, canChangeClass } from "./activities.js";
+import { availableStudies, availableTraining, availableWorkActivities, canChangeClass, REST_OPTIONS } from "./activities.js";
 import { renderActionCard } from "./ui-shared.js";
 
 export const ACTION_SUBTABS = [
@@ -69,8 +69,48 @@ export function actionsMarkup() {
     const activities = availableWorkActivities();
     content = `<div class="panel"><h2>Travailler</h2><p class="muted">Or en poche : <b>${fmtGold(save.run.gold || 0)}</b> · Les revenus et les activités progressent avec la maîtrise du métier.</p><div class="action-grid">${activities.map(activity => renderActionCard(activity, activity.action, activity.extra)).join("")}</div></div>`;
   } else if (activeActionTab === "rest") {
-    content = `<div class="panel"><h2>Se reposer</h2><p class="muted">Récupère les PV et le mana et peut guérir une maladie.</p><div class="action-grid">${renderActionCard({ name: "Repos réparateur", description: "Récupération avec une chance de guérison.", gains: {} }, "rest", "PV +18 · mana +12 · 1 an")}</div></div>`;
-  } else {
+    const gold = save.run.gold || 0;
+    const hasDisease = Boolean(save.run.diseases?.length);
+
+    const freeRestCard = renderActionCard(
+      {
+        name: "Repos réparateur",
+        description: "Récupération gratuite avec une chance de guérison.",
+        price: "Gratuit",
+        gains: {}
+      },
+      "rest",
+      "PV +18 · mana +12 · 45 % guérison · 1 an"
+    );
+
+    const paidRestCards = REST_OPTIONS.map(opt => {
+      const canAfford = gold >= opt.cost;
+      const missingDisease = opt.cureDisease && !hasDisease;
+      const disabled = missingDisease || !canAfford;
+
+      const effectParts = [];
+      if (opt.cureDisease) effectParts.push("Guérison garantie");
+      if (opt.hp) effectParts.push(`PV +${opt.hp}`);
+      if (opt.mana) effectParts.push(`mana +${opt.mana}`);
+
+      if (missingDisease) effectParts.push("Aucune maladie active");
+      else if (!canAfford) effectParts.push("Or insuffisant");
+
+      return renderActionCard(
+        {
+          name: opt.name,
+          description: opt.description,
+          price: fmtGold(opt.cost, "or"),
+          disabled
+        },
+        `rest:${opt.id}`,
+        effectParts.join(" · ")
+      );
+    }).join("");
+
+    content = `<div class="panel"><h2>Se reposer</h2><p class="muted">Or en poche : <b>${fmtGold(gold)}</b> · Choisissez entre un repos simple gratuit ou des soins spécialisés payants.</p><div class="action-grid">${freeRestCard}${paidRestCards}</div></div>`;
+  }
+  else {
     content = studyMarkup();
   }
   return `<div class="panel"><h2>Actions</h2><p class="muted">Chaque action principale fait avancer le personnage d'une année. Les sous-onglets regroupent toutes les activités.</p>${controls}</div>${content}`;

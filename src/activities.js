@@ -344,7 +344,6 @@ export function availableWorkActivities() {
 
   // Alchimiste : Recherche d'ingrédients, guérison et création de potions
   if (jobId === "alchemist") {
-    const gold = r.gold || 0;
     const hasDisease = Boolean(r.diseases?.length);
     const totalIngredients = countAlchemistIngredients();
     const harvestCount = estimatedAlchemistHarvest(totals());
@@ -354,14 +353,6 @@ export function availableWorkActivities() {
       description: "Explorer les environs pour récolter des ingrédients alchimiques selon votre Chance et votre Savoir.",
       action: "work:alchemist:gather",
       extra: `Récolte estimée : +${fmtNumber(harvestCount)} ingrédient(s) · Stock : ${fmtNumber(totalIngredients)}`
-    });
-
-    list.push({
-      name: "Remède contre la maladie (or)",
-      description: "Préparer un remède alchimique qui soigne à coup sûr une maladie en 1 an.",
-      action: "work:alchemist:cure:gold",
-      extra: hasDisease ? (gold >= 25 ? `Coût : ${fmtGold(25, "or")} · Guérison garantie` : `Coût : ${fmtGold(25, "or")} · Or insuffisant`) : "Aucune maladie active",
-      disabled: !hasDisease || gold < 25
     });
 
     list.push({
@@ -413,3 +404,35 @@ export function hasEquippableWeapon(weapon) {
       canEquipItem(i)
   );
 }
+
+export const REST_OPTIONS = [
+  {
+    id: "cure",
+    name: "Soin des maladies",
+    description: "Suivre un traitement complet qui guérit à coup sûr une maladie active.",
+    cost: 25,
+    cureDisease: true
+  },
+  {
+    id: "hp",
+    name: "Soins revitalisants",
+    description: "Bains médicinaux et soins intensifs axés uniquement sur la récupération physique.",
+    cost: 35,
+    hp: 70
+  },
+  {
+    id: "mana",
+    name: "Méditation arcanique",
+    description: "Retraite silencieuse dédiée uniquement à la recharge complète des réserves de mana.",
+    cost: 45,
+    mana: 80
+  },
+  {
+    id: "both",
+    name: "Cure régénérante",
+    description: "Séjour complet combinant soins corporels et méditation profonde.",
+    cost: 55,
+    hp: 50,
+    mana: 60
+  }
+];

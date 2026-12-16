@@ -382,4 +382,64 @@ test("limits each market slot to 1 purchase while allowing repeated items", asyn
       expect(after.techniqueMastery.arcaneResonance.xp).toBe(2);
       expect(after.techniqueMastery.timeMastery.xp).toBe(2);
     });
+
+    test("allows curing diseases and restoring HP or mana in rest tab regardless of chosen class", async ({ page }) => {
+      await startNewRun(page);
+
+      for (const classId of ["none", "warrior", "mage"]) {
+        await patchSave(page, (save, currentClassId) => {
+          save.legacy.unlockedClasses = ["none", "warrior", "mage"];
+          save.run.classId = currentClassId;
+          save.run.jobId = "none";
+          save.run.gold = 200;
+          save.run.hp = 10;
+          save.run.maxHp = 200;
+          save.run.mana = 5;
+          save.run.stats.magic = 50; // maxMana élevé (231) et manaRegen = 12
+          save.run.stats.constitution = 0; // lifeRegen = 0
+          save.run.diseases = [{ name: "Rhume", severity: "Légère", progression: 1 }];
+        }, classId);
+
+        await page.evaluate(() => {
+          Math.random = () => 0.99;
+        });
+
+        await page.getByRole("button", { name: "Actions" }).click();
+        await page.getByRole("button", { name: "Se reposer" }).click();
+
+        // 1. Soin des maladies (25 or)
+        await page.locator('[data-action="rest:cure"]').click();
+        let saved = await getSave(page);
+        expect(saved.run.diseases).toHaveLength(0);
+        expect(saved.run.gold).toBe(175);
+        await expect(page.locator('[data-action="rest:cure"]')).toBeDisabled();
+
+        // 2. Soins revitalisants : +70 PV uniquement (35 or)
+        const hpBeforeHpRest = saved.run.hp;
+        const manaBeforeHpRest = saved.run.mana;
+        await page.locator('[data-action="rest:hp"]').click();
+        saved = await getSave(page);
+        expect(saved.run.hp).toBe(hpBeforeHpRest + 70);
+        expect(saved.run.mana).toBe(manaBeforeHpRest + 12); // régénération annuelle uniquement
+        expect(saved.run.gold).toBe(140);
+
+        // 3. Méditation arcanique : +80 mana uniquement (45 or)
+        const hpBeforeManaRest = saved.run.hp;
+        const manaBeforeManaRest = saved.run.mana;
+        await page.locator('[data-action="rest:mana"]').click();
+        saved = await getSave(page);
+        expect(saved.run.hp).toBe(hpBeforeManaRest);
+        expect(saved.run.mana).toBe(manaBeforeManaRest + 80 + 12);
+        expect(saved.run.gold).toBe(95);
+
+        // 4. Cure régénérante : +50 PV et +60 mana (55 or)
+        const hpBeforeBoth = saved.run.hp;
+        const manaBeforeBoth = saved.run.mana;
+        await page.locator('[data-action="rest:both"]').click();
+        saved = await getSave(page);
+        expect(saved.run.hp).toBe(hpBeforeBoth + 50);
+        expect(saved.run.mana).toBe(manaBeforeBoth + 60 + 12);
+        expect(saved.run.gold).toBe(40);
+      }
+    });
 }

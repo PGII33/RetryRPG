@@ -2,7 +2,7 @@ import { CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, ITEMS, ATTACKS, RANDOM_NAMES, 
 import { notify, statName, fmtGold, item, itemName, gamblerBetAmount, estimatedAlchemistHarvest, countBlacksmithMaterials } from "./game-helpers.js";
 import { save, persist, runState, qty, addItem, removeItem, grantRunItem, setSaveRun, setCombat, newRun, combat, setLastDeathSummary, equippedBonuses } from "./state.js";
 import { totals, lifeExpectancy, level, masteryText, growthXp, historicalLevel, recordLegacyMasteries, estimatedWork } from "./formulas.js";
-import { classLineage, canChangeClass, elementalStudyGain, availableTraining, STUDIES, TRAINING, merchantTradeItems } from "./activities.js";
+import { classLineage, canChangeClass, elementalStudyGain, availableTraining, STUDIES, TRAINING, merchantTradeItems, REST_OPTIONS } from "./activities.js";
 import { learnAttack, ensureClassAttack, grantStartingEquipment, startingEquipmentForClass, applyHeritageStartingMasteries } from "./progression.js";
 import { spendGold, refreshShop, addShopItem, consumeAlchemistIngredients } from "./economy.js";
 import { renderGame, renderCreate, renderDeath } from "./ui.js";
@@ -328,16 +328,6 @@ const ACTION_HANDLERS = {
     }
     return finishJobWork(`Recherche d'ingrédients : ${formatGatheredItems(found)} récolté(s)`, { knowledge: 0.2, luck: 0.1 });
   },
-  "work:alchemist:cure:gold"(r) {
-    if (!requireJob("alchemist", "alchimistes")) return;
-    if (!r.diseases.length) return notify("Vous ne souffrez d'aucune maladie à soigner.");
-    if ((r.gold || 0) < 25) return notify(`Vous n'avez pas assez d'or (${fmtGold(25)} nécessaires).`);
-    spendGold(25);
-    advanceYear();
-    const cured = r.diseases.shift() || { name: "Maladie" };
-    notify(`Remède efficace : ${cured.name} est guérie !`);
-    return finishJobWork(`Remède alchimique (or) : ${cured.name} guérie à coup sûr (-${fmtGold(25, "or")})`, { knowledge: 0.2 }, 1, false);
-  },
   "work:alchemist:cure:ingredients"(r) {
     if (!requireJob("alchemist", "alchimistes")) return;
     if (!r.diseases.length) return notify("Vous ne souffrez d'aucune maladie à soigner.");
@@ -472,6 +462,9 @@ export function doAction(id) {
     );
   }
 
+  if (id.startsWith("rest:")) {
+    return restPaid(id.slice(5));
+  }
   const handler = ACTION_HANDLERS[id];
   if (handler) return handler(r);
 }
@@ -708,4 +701,41 @@ function readScholarArchive(r, { cost, techId, title, restoreHp = 0, restoreMana
     1,
     false
   );
+}
+
+export function restPaid(optionId) {
+  const r = save.run;
+  if (!r) return;
+  const opt = REST_OPTIONS.find(entry => entry.id === optionId);
+  if (!opt) return notify("Option de repos inconnue.");
+
+  if (opt.cureDisease && !r.diseases.length) {
+    return notify("Vous ne souffrez d'aucune maladie à soigner.");
+  }
+  if ((r.gold || 0) < opt.cost) {
+    return notify(`Vous n'avez pas assez d'or (${fmtGold(opt.cost)} nécessaires).`);
+  }
+
+  spendGold(opt.cost);
+  advanceYear();
+  if (!save.run) return;
+
+  if (opt.cureDisease) {
+    const cured = r.diseases.shift() || { name: "Maladie" };
+    log(`${opt.name} : ${cured.name} guérie à coup sûr (-${fmtGold(opt.cost, "or")}).`);
+  } else {
+    const gains = [];
+    if (opt.hp) {
+      r.hp = Math.min(r.maxHp, r.hp + opt.hp);
+      gains.push(`+${opt.hp} PV`);
+    }
+    if (opt.mana) {
+      r.mana = Math.min(totals().maxMana, r.mana + opt.mana);
+      gains.push(`+${opt.mana} mana`);
+    }
+    log(`${opt.name} : ${gains.join(", ")} (-${fmtGold(opt.cost, "or")}).`);
+  }
+
+  persist();
+  renderGame();
 }
