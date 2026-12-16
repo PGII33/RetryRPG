@@ -128,13 +128,22 @@ export function unlockElemental(id) {
   renderGame();
 }
 
-export function sell(id) {
-  if (combat) return;
+export function sell(id, amount = 1) {
+  if (combat || !save.run) return;
   const i = item(id);
-  if (!i || !qty(id)) return;
-  removeItem(id);
-  save.run.gold += i.sell * (save.run.jobId === "merchant" ? 1.1 : 1);
-  log(`Vente : ${itemName(id)} x1.`);
+  const available = qty(id);
+  if (!i || !available) return;
+
+  const requested = amount === "all" ? available : Math.floor(Number(amount));
+  if (!Number.isFinite(requested) || requested <= 0) return;
+
+  const soldCount = Math.min(available, requested);
+  const multiplier = save.run.jobId === "merchant" ? 1.1 : 1;
+  const earnedGold = +(i.sell * soldCount * multiplier).toFixed(2);
+
+  removeItem(id, soldCount);
+  save.run.gold += earnedGold;
+  log(`Vente : ${itemName(id)} x${soldCount} (+${fmtGold(earnedGold, "or")}).`);
   persist();
   renderGame();
 }

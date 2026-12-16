@@ -49,7 +49,7 @@ function handleGameClick(e) {
   if (unlockElemBtn) return unlockElemental(unlockElemBtn.dataset.unlockElemental);
 
   const sellBtn = e.target.closest("[data-sell]");
-  if (sellBtn) return sell(sellBtn.dataset.sell);
+  if (sellBtn) return sell(sellBtn.dataset.sell, sellBtn.dataset.sellQty || 1);
 
   const useBtn = e.target.closest("[data-use]");
   if (useBtn) return useItem(useBtn.dataset.use);

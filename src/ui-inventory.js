@@ -142,7 +142,22 @@ export function inventoryCard(i, count) {
     : (i.kind === "consumable" || i.classUnlock)
       ? `<button class="mini-button" data-use="${i.id}" ${alreadyTargetClass || !canUseUnlock ? "disabled" : ""}>${alreadyTargetClass ? `Déjà ${targetClass.name}` : canUseUnlock ? "Utiliser" : `Prérequis : ${CLASSES[targetClass?.parent]?.name || "classe requise"}`}</button>`
       : "";
-  return `<article class="item-card"><header><strong>${itemName(i.id)}</strong><span class="tag">x${fmtNumber(count)}</span></header><small class="muted">${i.rarity} · ${kindLabel} · ${fmtGold(i.sell, "or")} à la vente</small>${statsBonus}${desc}${equipDetails}${isEquip ? `<button class="mini-button" data-equip="${i.id}" ${prereqs.missingCount ? "disabled" : ""}>${equipped ? "Déséquiper" : "Équiper"}</button>${classAction}` : useButton}<button class="secondary-button" data-sell="${i.id}">Vendre (${fmtGold(i.sell, "or")})</button></article>`;
+
+  const sellMultiplier = save.run.jobId === "merchant" ? 1.1 : 1;
+  const unitSell = +(i.sell * sellMultiplier).toFixed(2);
+  const totalSell = +(i.sell * count * sellMultiplier).toFixed(2);
+  const surplusCount = count - 1;
+  const surplusSell = +(i.sell * surplusCount * sellMultiplier).toFixed(2);
+
+  const sellActions = count > 1
+    ? `<div class="inline-actions">
+        <button class="secondary-button" data-sell="${i.id}" data-sell-qty="1">Vendre 1 (${fmtGold(unitSell, "or")})</button>
+        ${equipped && surplusCount > 1 ? `<button class="secondary-button" data-sell="${i.id}" data-sell-qty="${surplusCount}" title="Vendre les doublons en gardant l'exemplaire équipé">Garder 1 (${fmtGold(surplusSell, "or")})</button>` : ""}
+        <button class="secondary-button" data-sell="${i.id}" data-sell-qty="all">Tout vendre (${fmtGold(totalSell, "or")})</button>
+      </div>`
+    : `<button class="secondary-button" data-sell="${i.id}">Vendre (${fmtGold(unitSell, "or")})</button>`;
+
+  return `<article class="item-card"><header><strong>${itemName(i.id)}</strong><span class="tag">x${fmtNumber(count)}</span></header><small class="muted">${i.rarity} · ${kindLabel} · ${fmtGold(unitSell, "or")} à la vente</small>${statsBonus}${desc}${equipDetails}${isEquip ? `<button class="mini-button" data-equip="${i.id}" ${prereqs.missingCount ? "disabled" : ""}>${equipped ? "Déséquiper" : "Équiper"}</button> ${classAction}` : useButton}${sellActions}</article>`;
 }
 
 export function equipmentInventoryMarkup() {
