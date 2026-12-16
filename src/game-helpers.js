@@ -123,3 +123,9 @@ export function countPlayerRelics(run) {
   });
   return count;
 }
+
+export function countBlacksmithMaterials() {
+  return ITEMS
+    .filter(i => i.kind === "material")
+    .reduce((sum, i) => sum + qty(i.id), 0);
+}

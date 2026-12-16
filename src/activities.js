@@ -5,7 +5,7 @@ import { save, qty } from "./state.js";
 import { totals, estimatedWork } from "./formulas.js";
 import { masteryText } from "./progression.js";
 import {
-  countAlchemistIngredients, estimatedAlchemistHarvest, fmtGold, fmtNumber, gamblerBetAmount,
+  countAlchemistIngredients, countBlacksmithMaterials, estimatedAlchemistHarvest, fmtGold, fmtNumber, gamblerBetAmount,
   item, itemName, itemBonuses, itemUpgradeLevel, fmtBonuses
 } from "./game-helpers.js";
 
@@ -253,7 +253,7 @@ export function availableWorkActivities() {
   // Forgeron : Recherche de matériaux + Améliorer un équipement instantanément
   if (jobId === "blacksmith") {
     const gold = r.gold || 0;
-    const totalMat = qty("ore") + qty("ember") + (r.materials || 0);
+    const totalMat = countBlacksmithMaterials();
     const harvestCount = Math.max(1, 1 + Math.floor(((totals().luck || 0) + (totals().strength || 0)) / 5));
 
     list.push({

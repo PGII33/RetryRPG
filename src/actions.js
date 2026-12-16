@@ -1,5 +1,5 @@
 import { CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, ITEMS, ATTACKS, RANDOM_NAMES, ZONES, MASTERY_DOMAINS, MASTERY_LEVELS, BASE_JOB_XP, BASE_TRAIN_XP, GAMBLER_BETS } from "./game-data.js";
-import { notify, statName, fmtGold, item, itemName, gamblerBetAmount, estimatedAlchemistHarvest } from "./game-helpers.js";
+import { notify, statName, fmtGold, item, itemName, gamblerBetAmount, estimatedAlchemistHarvest, countBlacksmithMaterials } from "./game-helpers.js";
 import { save, persist, runState, qty, addItem, removeItem, grantRunItem, setSaveRun, setCombat, newRun, combat, setLastDeathSummary, equippedBonuses } from "./state.js";
 import { totals, lifeExpectancy, level, masteryText, growthXp, historicalLevel, recordLegacyMasteries, estimatedWork } from "./formulas.js";
 import { classLineage, canChangeClass, elementalStudyGain, availableTraining, STUDIES, TRAINING, merchantTradeItems } from "./activities.js";
@@ -399,7 +399,7 @@ export function doAction(id) {
     const lvl = save.legacy.itemUpgrades[itemId] || 0;
     const matCost = 1 + lvl;
     const goldCost = 10 * (lvl + 1);
-    const availableMaterials = qty("ore") + qty("ember") + (r.materials || 0);
+    const availableMaterials = countBlacksmithMaterials();
     if (availableMaterials < matCost) {
       return notify(`Matériaux insuffisants (${matCost} requis).`);
     }
@@ -409,20 +409,18 @@ export function doAction(id) {
 
     let remaining = matCost;
     const consumed = {};
-    while (remaining > 0) {
-      if (qty("ore") > 0) {
-        removeItem("ore");
-        consumed["Minerai de fer"] = (consumed["Minerai de fer"] || 0) + 1;
-      } else if (qty("ember") > 0) {
-        removeItem("ember");
-        consumed["Braise élémentaire"] = (consumed["Braise élémentaire"] || 0) + 1;
-      } else if ((r.materials || 0) > 0) {
-        r.materials--;
-        consumed["Matériau brut"] = (consumed["Matériau brut"] || 0) + 1;
-      } else {
-        break;
+    const materialItems = [
+      item("ore"),
+      item("ember"),
+      ...ITEMS.filter(it => it.kind === "material" && it.id !== "ore" && it.id !== "ember")
+    ].filter(Boolean);
+
+    for (const mat of materialItems) {
+      while (remaining > 0 && qty(mat.id) > 0) {
+        removeItem(mat.id);
+        consumed[mat.name] = (consumed[mat.name] || 0) + 1;
+        remaining--;
       }
-      remaining--;
     }
 
     spendGold(goldCost);

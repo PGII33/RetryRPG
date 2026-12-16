@@ -3,6 +3,30 @@ import { getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
 
 export function registerActionsEconomyTests() {
     test.describe("Actions, Entraînements, Forgeron & Inventaire", () => {
+      test("selling a material removes it from available blacksmith upgrade materials", async ({ page }) => {
+        await startNewRun(page, { name: "VenteMateriaux" });
+        await patchSave(page, save => {
+          save.legacy.unlockedJobs.push("blacksmith");
+          save.run.jobId = "blacksmith";
+          save.run.gold = 100;
+          save.run.inventory["iron-sword"] = 1;
+          save.run.inventory.ore = 1;
+          save.run.materials = 10;
+        });
+
+        await page.getByRole("button", { name: "Actions" }).click();
+        await page.getByRole("button", { name: "Travailler" }).click();
+        await expect(page.locator("#tab-content")).toContainText("Stock : 1");
+        await expect(page.locator('[data-action="work:blacksmith:upgrade:iron-sword"]')).toBeEnabled();
+
+        await page.getByRole("button", { name: "Équipement & Inventaire" }).click();
+        await page.locator('[data-sell="ore"]').click();
+
+        await page.getByRole("button", { name: "Actions" }).click();
+        await page.getByRole("button", { name: "Travailler" }).click();
+        await expect(page.locator("#tab-content")).toContainText("Stock : 0");
+        await expect(page.locator('[data-action="work:blacksmith:upgrade:iron-sword"]')).toBeDisabled();
+      });
     test("allows any class to train with an owned weapon once equip requirements are met without unlocking warrior evolutions", async ({ page }) => {
       await startNewRun(page);
       await patchSave(page, save => {
@@ -183,12 +207,14 @@ export function registerActionsEconomyTests() {
 
       await page.getByRole("button", { name: "Équipement & Inventaire" }).click();
 
-      await page.locator('[data-sell="iron-sword"]').click();
+      const sellOneBtn = page.locator('[data-sell="iron-sword"]:not([data-sell-qty="all"])');
+
+      await sellOneBtn.click();
       let saved = await getSave(page);
       expect(saved.run.inventory["iron-sword"]).toBe(1);
       expect(saved.run.equipment.main).toBe("iron-sword");
 
-      await page.locator('[data-sell="iron-sword"]').click();
+      await sellOneBtn.click();
       saved = await getSave(page);
       expect(saved.run.inventory["iron-sword"]).toBeUndefined();
       expect(saved.run.equipment.main).toBeUndefined();
