@@ -130,6 +130,7 @@ export function progressDisease() {
         d.severity = d.severity === "Légère" ? "Modérée" : d.severity === "Modérée" ? "Grave" : "Critique";
         d.progression = 0;
         log(`${d.name} s'aggrave : gravité ${d.severity}.`);
+        notify(`Votre maladie s'aggrave : ${d.name} (${d.severity}) !`);
       }
       if (d.severity === "Critique" && Math.random() < 0.28) {
         die(`La maladie ${d.name} devient mortelle.`);
@@ -195,6 +196,7 @@ export function rest() {
   if (r.diseases.length && Math.random() < 0.45) {
     const healed = r.diseases.shift();
     log(`Repos efficace : ${healed.name} est guérie.`);
+    notify(`Vous êtes guéri de : ${healed.name} !`);
   } else {
     log("Repos : récupération partielle.");
   }
@@ -301,6 +303,7 @@ const ACTION_HANDLERS = {
     spendGold(25);
     advanceYear();
     const cured = r.diseases.shift() || { name: "Maladie" };
+    notify(`Remède efficace : ${cured.name} est guérie !`);
     return finishJobWork(`Remède alchimique (or) : ${cured.name} guérie à coup sûr (-${fmtGold(25, "or")})`, { knowledge: 0.2 }, 1, false);
   },
   "work:alchemist:cure:ingredients"(r) {
@@ -309,6 +312,7 @@ const ACTION_HANDLERS = {
     const used = consumeAlchemistIngredients(1);
     if (!used.length) return notify("Aucun ingrédient disponible pour préparer le remède (1 requis).");
     const cured = r.diseases.shift() || { name: "Maladie" };
+    notify(`Remède efficace : ${cured.name} est guérie !`);
     return finishJobWork(`Remède alchimique (ingrédients) : ${cured.name} guérie instantanément (-1 ${used[0]})`, { knowledge: 0.2 }, 1, false);
   },
   "work:alchemist:potion:hp"() {
