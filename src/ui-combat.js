@@ -15,7 +15,6 @@ function companionSelectorMarkup() {
   const selected = (r.selectedCompanions || []).filter(id => unlocked.includes(id));
   const selectedElems = (r.selectedElementals || []).filter(id => unlockedElems.includes(id));
   const totalSelected = selected.length + selectedElems.length;
-
   const totalUpkeep = selected.reduce((sum, id) => {
     const comp = COMPANIONS.find(c => c.id === id);
     return sum + (comp?.combatCost || 0);
@@ -27,7 +26,7 @@ function companionSelectorMarkup() {
 
   if (!hiredCompanions.length && !boundElementals.length) {
     return `<div class="panel">
-      <h2>Alliés et invocations (0/2)</h2>
+      <h2>Alliés et invocations (0)</h2>
       <p class="muted">Aucun mercenaire engagé ni élémentaire lié pour cette vie. Rendez-vous dans l'onglet <b>Commerce</b> pour recruter des mercenaires ou invoquer des élémentaires.</p>
     </div>`;
   }
@@ -39,7 +38,7 @@ function companionSelectorMarkup() {
       <header><strong>${esc(c.name)}</strong><span class="tag">${esc(c.role)} · Vit. ${c.speed}</span></header>
       <p>${esc(c.description)}<br><small class="muted">PV ${c.maxHp} · Mana ${c.maxMana} · Déf. ${c.defense} · Solde : <b>${fmtGold(c.combatCost)}/combat</b></small></p>
       <div class="inline-actions">
-        <button class="mini-button" data-toggle-companion="${c.id}" ${!isSelected && totalSelected >= 2 ? "disabled" : ""}>${isSelected ? "Retirer" : "Embarquer"}</button>
+        <button class="mini-button" data-toggle-companion="${c.id}">${isSelected ? "Retirer" : "Embarquer"}</button>
         <button class="secondary-button mini-button" data-toggle-ally-auto="${c.id}">Auto : ${isAuto ? "ON" : "OFF"}</button>
       </div>
     </article>`;
@@ -53,15 +52,15 @@ function companionSelectorMarkup() {
       <header><strong>${esc(el.name)}</strong><span class="tag">${esc(st.affinityLabel)} (niv. ${st.affinityLevel}) · Vit. ${st.speed}</span></header>
       <p>${esc(el.description)}<br><small class="muted">PV ${fmtNumber(st.maxHp)} · Mana ${fmtNumber(st.maxMana)} · Puiss. mag. ${fmtNumber(st.magicPower)} · Déf. ${fmtNumber(st.defense)} · Coût : <b>${fmtNumber(st.combatManaCost)} mana/combat</b></small></p>
       <div class="inline-actions">
-        <button class="mini-button" data-toggle-elemental="${el.id}" ${!isSelected && totalSelected >= 2 ? "disabled" : ""}>${isSelected ? "Retirer" : "Invoquer au combat"}</button>
+        <button class="mini-button" data-toggle-elemental="${el.id}">${isSelected ? "Retirer" : "Invoquer au combat"}</button>
         <button class="secondary-button mini-button" data-toggle-ally-auto="${el.id}">Auto : ${isAuto ? "ON" : "OFF"}</button>
       </div>
     </article>`;
   }).join("");
 
   return `<div class="panel">
-    <h2>Alliés et invocations (${totalSelected}/2)</h2>
-    <p class="muted">Sélectionnez jusqu'à 2 alliés (mercenaires ou élémentaires) pour combattre à vos côtés. Coût par combat : <b>${fmtGold(totalUpkeep)}</b> (Or : <b>${fmtGold(r.gold || 0)}</b>) · <b>${fmtNumber(totalManaUpkeep)} mana</b> (Mana : <b>${fmtNumber(Math.floor(r.mana || 0))}</b>).</p>
+    <h2>Alliés et invocations (${totalSelected})</h2>
+    <p class="muted">Sélectionnez les alliés (mercenaires ou élémentaires) qui combattront à vos côtés. Coût par combat : <b>${fmtGold(totalUpkeep)}</b> (Or : <b>${fmtGold(r.gold || 0)}</b>) · <b>${fmtNumber(totalManaUpkeep)} mana</b> (Mana : <b>${fmtNumber(Math.floor(r.mana || 0))}</b>).</p>
     <div class="zone-grid">${mercenaryCards}${elementalCards}</div>
   </div>`;
 }

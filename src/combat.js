@@ -24,8 +24,7 @@ export function startCombat(zoneId, force = false) {
 
   const unlocked = r.unlockedCompanions || [];
   const validSelectedIds = (r.selectedCompanions || [])
-    .filter(cid => unlocked.includes(cid))
-    .slice(0, 2);
+    .filter(cid => unlocked.includes(cid));
   r.selectedCompanions = validSelectedIds;
   const selectedConfigs = validSelectedIds
     .map(cid => COMPANIONS.find(c => c.id === cid))
@@ -34,8 +33,7 @@ export function startCombat(zoneId, force = false) {
 
   const unlockedElems = r.unlockedElementals || [];
   const validSelectedElemIds = (r.selectedElementals || [])
-    .filter(eid => unlockedElems.includes(eid))
-    .slice(0, Math.max(0, 2 - validSelectedIds.length));
+    .filter(eid => unlockedElems.includes(eid));
   r.selectedElementals = validSelectedElemIds;
   const selectedElementalConfigs = validSelectedElemIds
     .map(eid => ELEMENTALS.find(e => e.id === eid))

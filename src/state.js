@@ -150,14 +150,13 @@ export function normalizeRun(r) {
     ? [...new Set(r.unlockedCompanions.filter(id => COMPANIONS.some(c => c.id === id)))]
     : [];
   r.selectedCompanions = Array.isArray(r.selectedCompanions)
-    ? [...new Set(r.selectedCompanions.filter(id => r.unlockedCompanions.includes(id)))].slice(0, 2)
+    ? [...new Set(r.selectedCompanions.filter(id => r.unlockedCompanions.includes(id)))]
     : [];
   r.unlockedElementals = Array.isArray(r.unlockedElementals)
     ? [...new Set(r.unlockedElementals.filter(id => ELEMENTALS.some(e => e.id === id)))]
     : [];
-  const remainingAllySlots = Math.max(0, 2 - r.selectedCompanions.length);
   r.selectedElementals = Array.isArray(r.selectedElementals)
-    ? [...new Set(r.selectedElementals.filter(id => r.unlockedElementals.includes(id)))].slice(0, remainingAllySlots)
+    ? [...new Set(r.selectedElementals.filter(id => r.unlockedElementals.includes(id)))]
     : [];
   if (!r.allyAutoModes || typeof r.allyAutoModes !== "object") r.allyAutoModes = {};
   if (typeof r.allyAutoModes.player !== "boolean") r.allyAutoModes.player = false;

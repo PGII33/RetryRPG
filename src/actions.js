@@ -467,13 +467,9 @@ export function toggleElemental(id) {
   const r = runState();
   if (!r || !(r.unlockedElementals || []).includes(id)) return;
   r.selectedElementals ||= [];
-  r.selectedCompanions ||= [];
   if (r.selectedElementals.includes(id)) {
     r.selectedElementals = r.selectedElementals.filter(eid => eid !== id);
   } else {
-    if (r.selectedCompanions.length + r.selectedElementals.length >= 2) {
-      return notify("Vous pouvez emmener au maximum 2 alliés (mercenaires ou élémentaires) par combat.");
-    }
     r.selectedElementals.push(id);
   }
   persist();

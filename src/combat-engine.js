@@ -550,9 +550,6 @@ export function toggleCompanion(companionId) {
   if (r.selectedCompanions.includes(companionId)) {
     r.selectedCompanions = r.selectedCompanions.filter(id => id !== companionId);
   } else {
-    if (r.selectedCompanions.length >= 2) {
-      return notify("Vous pouvez emmener au maximum 2 alliés.");
-    }
     r.selectedCompanions.push(companionId);
   }
   persist();

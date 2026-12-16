@@ -875,10 +875,13 @@ test("speed-based turn order executes faster enemies sequentially before manual 
 
       await page.getByRole("button", { name: "Combat", exact: true }).click();
 
-      // Recruit 2 companions and verify max 2 cap
-      await page.locator('[data-toggle-companion="lyra"]').click();
-      await page.locator('[data-toggle-companion="kael"]').click();
-      await expect(page.locator('[data-toggle-companion="sylva"]')).toBeDisabled();
+      // Select 2 companions and verify a 3rd ally remains selectable without cap
+        await page.locator('[data-toggle-companion="lyra"]').click();
+        await page.locator('[data-toggle-companion="kael"]').click();
+        await expect(page.locator('[data-toggle-companion="sylva"]')).toBeEnabled();
+        await page.locator('[data-toggle-companion="sylva"]').click();
+        await expect(page.locator("#tab-content")).toContainText("Alliés et invocations (3)");
+        await page.locator('[data-toggle-companion="sylva"]').click();
 
       // Canyon has cliff-harpy (speed 19) & breeze-spirit (speed 18) which outspeed player (agility 5) & companions
       await page.evaluate(() => {
