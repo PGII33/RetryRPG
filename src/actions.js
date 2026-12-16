@@ -234,6 +234,16 @@ function handleAlchemistPotion(ingredientCost, potionId, potionLabel, effectText
   );
 }
 
+function formatGatheredItems(names) {
+  const counts = new Map();
+  names.forEach(name => {
+    counts.set(name, (counts.get(name) || 0) + 1);
+  });
+  return [...counts.entries()]
+    .map(([name, n]) => `${name} * ${n}`)
+    .join(", ");
+}
+
 const ACTION_HANDLERS = {
   rest() {
     return rest();
@@ -250,16 +260,16 @@ const ACTION_HANDLERS = {
     addItem("bread");
     return finishJobWork("Travail de Fermier : Pain produit et ajouté à l'inventaire", { constitution: 0.2 }, 2);
   },
-  "work:merchant:items"() {
+"work:merchant:items"() {
     if (!requireJob("merchant", "marchands")) return;
     const items = merchantTradeItems();
     if (!items.length) {
       return finishJobWork("Commerce de Marchand : aucune marchandise abordable trouvée", { luck: 0.2 });
     }
     items.forEach(it => grantRunItem(it.id));
-    const names = items.map(it => itemName(it.id)).join(", ");
+    const summary = formatGatheredItems(items.map(it => itemName(it.id)));
     const totalVal = items.reduce((sum, it) => sum + it.price, 0);
-    return finishJobWork(`Commerce de Marchand : ${names} obtenu(s) (valeur d'achat : ${fmtGold(totalVal)})`, { luck: 0.2 });
+    return finishJobWork(`Commerce de Marchand : ${summary} obtenu(s) (valeur d'achat : ${fmtGold(totalVal)})`, { luck: 0.2 });
   },
   "work:blacksmith:gather"() {
     if (!requireJob("blacksmith", "forgerons")) return;
@@ -270,7 +280,7 @@ const ACTION_HANDLERS = {
       grantRunItem(matId);
       found.push(item(matId).name);
     }
-    return finishJobWork(`Prospection de Forgeron : ${found.join(", ")} obtenu(s)`, { strength: 0.2 });
+    return finishJobWork(`Prospection de Forgeron : ${formatGatheredItems(found)} obtenu(s)`, { strength: 0.2 });
   },
   "work:scholar:read"(r) {
     if (!requireJob("scholar", "érudits")) return;
@@ -285,16 +295,13 @@ const ACTION_HANDLERS = {
     const pool = ITEMS.filter(i => i.kind === "ingredient");
     if (!pool.length) return notify("Aucun ingrédient défini dans le catalogue.");
     const foundCount = estimatedAlchemistHarvest(totals());
-    const counts = {};
+    const found = [];
     for (let k = 0; k < foundCount; k++) {
       const picked = pool[Math.floor(Math.random() * pool.length)];
       grantRunItem(picked.id);
-      counts[picked.name] = (counts[picked.name] || 0) + 1;
+      found.push(picked.name);
     }
-    const summary = Object.entries(counts)
-      .map(([name, n]) => `${name} x${n}`)
-      .join(", ");
-    return finishJobWork(`Recherche d'ingrédients : ${summary} récolté(s)`, { knowledge: 0.2, luck: 0.1 });
+    return finishJobWork(`Recherche d'ingrédients : ${formatGatheredItems(found)} récolté(s)`, { knowledge: 0.2, luck: 0.1 });
   },
   "work:alchemist:cure:gold"(r) {
     if (!requireJob("alchemist", "alchimistes")) return;
