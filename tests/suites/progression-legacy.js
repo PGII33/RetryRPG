@@ -152,4 +152,37 @@ export function registerProgressionLegacyTests() {
       expect(run.elementMastery.ice.xp).toBe(0);
     });
   });
+
+  test("applies inherited bonuses from manaHeart, arcaneResonance and timeMastery", async ({ page }) => {
+    await page.evaluate(async () => {
+      const state = await import("/src/state.js");
+      state.save.legacy.heritageDomains.manaHeart.lastLevel = 2;       // +10 PV max
+      state.save.legacy.heritageDomains.arcaneResonance.lastLevel = 3; // +3 Puissance magique
+      state.save.legacy.heritageDomains.timeMastery.lastLevel = 4;     // +2 ans espérance de vie
+      state.persist();
+    });
+    await page.reload();
+
+    await startNewRun(page, { name: "Archiviste" });
+
+    const metrics = await page.evaluate(async () => {
+      const state = await import("/src/state.js");
+      const formulas = await import("/src/formulas.js");
+      const r = state.save.run;
+      const baseMagic = r.stats.magic * 2 + r.stats.knowledge;
+      return {
+        maxHp: r.maxHp,
+        hp: r.hp,
+        magicBonus: formulas.totals().magicPower - baseMagic,
+        lifeExpectancy: formulas.lifeExpectancy()
+      };
+    });
+
+    expect(metrics).toEqual({
+      maxHp: 110,
+      hp: 110,
+      magicBonus: 3,
+      lifeExpectancy: 32
+    });
+  });
 }

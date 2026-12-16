@@ -240,19 +240,52 @@ export function availableWorkActivities() {
     });
   }
 
-  // Érudit : Lire pour améliorer ses stats et augmenter le mana maximum
+  // Érudit : Lecture d'archives arcaniques
   if (jobId === "scholar") {
     const gold = r.gold || 0;
-    const manaExpXp = r.techniqueMastery?.manaExpansion?.xp || 0;
-    list.push({
-      name: "Lecture d'archives arcaniques",
-      description: "Étudier des manuscrits rares. Améliore le Savoir, restaure le mana et développe la technique d'Expansion de mana (augmente le mana maximum).",
-      action: "work:scholar:read",
-      instant: true,
-      extra: gold >= 20
-        ? `Coût : ${fmtGold(20, "or")} · Savoir +0.25 · Mana +0.2 · ${masteryText({ xp: manaExpXp })} · Instantané`
-        : `Coût : ${fmtGold(20, "or")} · Or insuffisant · Instantané`,
-      disabled: gold < 20
+    const archives = [
+      {
+        name: "Lecture d'archives arcaniques",
+        description: "Étudier des manuscrits rares. Améliore le Savoir, restaure le mana et développe l'Expansion de mana (+10 mana max / rang en héritage).",
+        action: "work:scholar:read",
+        cost: 20,
+        techId: "manaExpansion"
+      },
+      {
+        name: "Archive du cœur de mana",
+        description: "Déchiffrer les traités de vitalité éthérée. Développe le Cœur de mana (+5 PV max / rang en héritage).",
+        action: "work:scholar:mana-heart",
+        cost: 20,
+        techId: "manaHeart"
+      },
+      {
+        name: "Archive de la résonance arcanique",
+        description: "Analyser les harmoniques des sorts anciens. Développe la Résonance arcanique (+1 puissance magique / rang en héritage).",
+        action: "work:scholar:arcane-resonance",
+        cost: 30,
+        techId: "arcaneResonance"
+      },
+      {
+        name: "Archive du maître du temps",
+        description: "Consulter les chroniques temporelles interdites. Développe la Maîtrise du temps (+0.5 an d'espérance de vie / rang en héritage).",
+        action: "work:scholar:time-mastery",
+        cost: 40,
+        techId: "timeMastery"
+      }
+    ];
+
+    archives.forEach(({ name, description, action, cost, techId }) => {
+      const xp = r.techniqueMastery?.[techId]?.xp || 0;
+      list.push({
+        name,
+        description,
+        action,
+        instant: true,
+        extra: gold >= cost
+          ? `Coût : ${fmtGold(cost, "or")} · Savoir +0.25 · Magie +0.2 · ${masteryText({ xp })} · Instantané`
+          : `Coût : ${fmtGold(cost, "or")} · Or insuffisant · Instantané`,
+        disabled: gold < cost
+      });
     });
   }
 

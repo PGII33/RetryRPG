@@ -359,4 +359,27 @@ test("limits each market slot to 1 purchase while allowing repeated items", asyn
       expect(saved.run.stats.magic).toBeCloseTo(3.75);
       expect(saved.run.studyActions).toBe(3);
     });
+
+    test("scholar can read all four archives with expected gold costs and mastery gains", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.jobId = "scholar";
+        save.run.gold = 95;
+      });
+
+      const beforeAge = (await getSave(page)).run.age;
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Travailler" }).click();
+
+      await page.locator('[data-action="work:scholar:mana-heart"]').click();
+      await page.locator('[data-action="work:scholar:arcane-resonance"]').click();
+      await page.locator('[data-action="work:scholar:time-mastery"]').click();
+
+      const after = (await getSave(page)).run;
+      expect(after.age).toBe(beforeAge);
+      expect(after.gold).toBe(5); // 95 - (20 + 30 + 40)
+      expect(after.techniqueMastery.manaHeart.xp).toBe(2);
+      expect(after.techniqueMastery.arcaneResonance.xp).toBe(2);
+      expect(after.techniqueMastery.timeMastery.xp).toBe(2);
+    });
 }

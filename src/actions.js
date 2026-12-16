@@ -283,18 +283,38 @@ const ACTION_HANDLERS = {
     return finishJobWork(`Prospection de Forgeron : ${formatGatheredItems(found)} obtenu(s)`, { strength: 0.2 });
   },
   "work:scholar:read"(r) {
-      if (!requireJob("scholar", "érudits")) return;
-      if ((r.gold || 0) < 20) return notify(`Vous n'avez pas assez d'or (${fmtGold(20)} nécessaires).`);
-      spendGold(20);
-      r.mana = Math.min(totals().maxMana, r.mana + 15);
-      const mg = gainMastery("techniqueMastery", "manaExpansion", 2);
-      return finishJobWork(
-        `Lecture arcanique instantanée : -${fmtGold(20, "or")} · +${mg} XP en Expansion de mana`,
-        { knowledge: 0.25, magic: 0.2 },
-        1,
-        false
-      );
-    },
+    return readScholarArchive(r, {
+      cost: 20,
+      techId: "manaExpansion",
+      title: "Lecture arcanique",
+      restoreMana: 15
+    });
+  },
+  "work:scholar:mana-heart"(r) {
+    return readScholarArchive(r, {
+      cost: 20,
+      techId: "manaHeart",
+      title: "Archive du cœur de mana",
+      restoreHp: 15
+    });
+  },
+  "work:scholar:arcane-resonance"(r) {
+    return readScholarArchive(r, {
+      cost: 30,
+      techId: "arcaneResonance",
+      title: "Archive de la résonance arcanique",
+      restoreMana: 15
+    });
+  },
+  "work:scholar:time-mastery"(r) {
+    return readScholarArchive(r, {
+      cost: 40,
+      techId: "timeMastery",
+      title: "Archive du maître du temps",
+      restoreHp: 10,
+      restoreMana: 10
+    });
+  },
   "work:alchemist:gather"() {
     if (!requireJob("alchemist", "alchimistes")) return;
     const pool = ITEMS.filter(i => i.kind === "ingredient");
@@ -653,6 +673,9 @@ export function startLife(e) {
   ensureClassAttack(r);
   const startedMasteries = applyHeritageStartingMasteries(r, save.legacy);
   const starterItem = grantStartingEquipment(r);
+  const bonusMaxHp = historicalLevel("manaHeart") * (MASTERY_DOMAINS.manaHeart?.passive?.maxHp || 5);
+  r.maxHp = 100 + bonusMaxHp;
+  r.hp = r.maxHp;
   setSaveRun(r);
   r.mana = totals().maxMana;
   log("Naissance. Les héritages accélèrent l'apprentissage de cette génération.");
@@ -669,4 +692,20 @@ export function startLife(e) {
   setLastDeathSummary(null);
   persist();
   renderCreate();
+}
+
+function readScholarArchive(r, { cost, techId, title, restoreHp = 0, restoreMana = 0 }) {
+  if (!requireJob("scholar", "érudits")) return;
+  if ((r.gold || 0) < cost) return notify(`Vous n'avez pas assez d'or (${fmtGold(cost)} nécessaires).`);
+  spendGold(cost);
+  if (restoreHp > 0) r.hp = Math.min(r.maxHp, r.hp + restoreHp);
+  if (restoreMana > 0) r.mana = Math.min(totals().maxMana, r.mana + restoreMana);
+  const mg = gainMastery("techniqueMastery", techId, 2);
+  const label = MASTERY_DOMAINS[techId]?.label || techId;
+  return finishJobWork(
+    `${title} : -${fmtGold(cost, "or")} · +${mg} XP en ${label}`,
+    { knowledge: 0.25, magic: 0.2 },
+    1,
+    false
+  );
 }

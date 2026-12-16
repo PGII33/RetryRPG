@@ -1,4 +1,4 @@
-import { MASTERY_LEVELS, MASTERY_XP, MASTERY_DOMAINS, WEAPONS, ELEMENTS, CLASSES, ATTACKS, CLASS_STARTING_EQUIPMENT, ITEMS } from "./game-data.js";
+import { MASTERY_LEVELS, MASTERY_XP, MASTERY_DOMAINS, WEAPONS, ELEMENTS, CLASSES, ATTACKS, CLASS_STARTING_EQUIPMENT, TECHNIQUE_IDS } from "./game-data.js";
 import { fmtNumber, item, countPlayerRelics } from "./game-helpers.js";
 
 export const DEFAULT_RANK_CURVE = [1, 2, 3, 4, 5, 6, 7];
@@ -64,6 +64,10 @@ export function heritageProgress(id, run) {
   if (id === "concentration") {
     const conc = run.techniqueMastery?.concentration;
     const xp = typeof conc === "object" ? (conc?.xp || 0) : (conc || 0) * 5;
+    return { xp, level: level(xp) };
+  }
+  if (TECHNIQUE_IDS.includes(id)) {
+    const xp = run.techniqueMastery?.[id]?.xp || 0;
     return { xp, level: level(xp) };
   }
   if (id === "manaExpansion" || id === "poisonResistance") {

@@ -18,7 +18,8 @@ export function historicalClassJobLevels() {
 }
 
 export function lifeExpectancy() {
-  return 30 + historicalClassJobLevels() * 0.5;
+  const timeBonus = historicalLevel("timeMastery") * (MASTERY_DOMAINS.timeMastery?.passive?.lifeExpectancy || 0.5);
+  return +(30 + historicalClassJobLevels() * 0.5 + timeBonus).toFixed(2);
 }
 
 export function growthXp(base, domainId) {

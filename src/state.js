@@ -1,4 +1,4 @@
-import { STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, ATTACKS, CLASSES, ITEMS, COMPANIONS, ELEMENTALS, emptyMastery } from "./game-data.js";
+import { STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, ATTACKS, CLASSES, ITEMS, COMPANIONS, ELEMENTALS, emptyMastery, TECHNIQUE_IDS  } from "./game-data.js";
 import { loadSave, saveGame } from "./storage.js";
 import { heritageProgress, ensureClassAttack } from "./progression.js";
 
@@ -56,7 +56,7 @@ export function newRun() {
     equipment: {},
     weaponMastery: emptyMastery(Object.keys(WEAPONS)),
     elementMastery: emptyMastery(Object.keys(ELEMENTS)),
-    techniqueMastery: { concentration: { xp: 0 }, manaExpansion: { xp: 0 }, poisonResistance: { xp: 0 } },
+    techniqueMastery: Object.fromEntries(TECHNIQUE_IDS.map(id => [id, { xp: 0 }])),
     discoveredZones: [],
     clearedZones: [],
     goldSpent: 0,
@@ -95,11 +95,10 @@ export function normalizeRun(r) {
   r.techniqueMastery ||= {};
   if (typeof r.techniqueMastery.concentration === "number") {
     r.techniqueMastery.concentration = { xp: r.techniqueMastery.concentration * 5 };
-  } else if (!r.techniqueMastery.concentration) {
-    r.techniqueMastery.concentration = { xp: 0 };
   }
-  r.techniqueMastery.manaExpansion ||= { xp: 0 };
-  r.techniqueMastery.poisonResistance ||= { xp: 0 };
+  TECHNIQUE_IDS.forEach(id => {
+    r.techniqueMastery[id] ||= { xp: 0 };
+  });
 
   r.discoveredZones ||= [];
   r.clearedZones ||= [];
