@@ -25,14 +25,16 @@ export const STUDIES = [
     id: "general",
     name: "Études générales",
     description: "Lire, observer et structurer les connaissances.",
-    gains: { knowledge: 0.25, magic: 0.2 },
+    cost: 10,
+    gains: { knowledge: 0.25, magic: 0.25 },
     available: () => true
   },
   {
     id: "mana",
     name: "Étude sur le mana",
     description: "Comprendre les flux de mana et préparer les techniques arcaniques.",
-    gains: { magic: 0.35, knowledge: 0.15 },
+    cost: 20,
+    gains: { magic: 0.50, knowledge: 0.15 },
     available: r => isClassOrSubclassOf(r.classId, "mage")
   },
   ...Object.entries(ELEMENTS).map(([id, name]) => ({
@@ -40,7 +42,8 @@ export const STUDIES = [
     name: `Étude élémentaire : ${name}`,
     description: `Développer uniquement l'affinité ${name} et ses évolutions.`,
     element: id,
-    gains: { knowledge: 0.1 },
+    cost: 15,
+    gains: { knowledge: 0.3 },
     available: r => isClassOrSubclassOf(r.classId, "mage")
   }))
 ];
@@ -245,7 +248,10 @@ export function availableWorkActivities() {
       name: "Lecture d'archives arcaniques",
       description: "Étudier des manuscrits rares. Améliore le Savoir, restaure le mana et développe la technique d'Expansion de mana (augmente le mana maximum).",
       action: "work:scholar:read",
-      extra: gold >= 20 ? `Coût : ${fmtGold(20, "or")} · Savoir +0.25 · Mana +0.2 · ${masteryText({ xp: manaExpXp })}` : `Coût : ${fmtGold(20, "or")} · Or insuffisant`,
+      instant: true,
+      extra: gold >= 20
+        ? `Coût : ${fmtGold(20, "or")} · Savoir +0.25 · Mana +0.2 · ${masteryText({ xp: manaExpXp })} · Instantané`
+        : `Coût : ${fmtGold(20, "or")} · Or insuffisant · Instantané`,
       disabled: gold < 20
     });
   }

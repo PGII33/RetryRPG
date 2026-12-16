@@ -304,4 +304,59 @@ test("limits each market slot to 1 purchase while allowing repeated items", asyn
       ]);
       expect(saved.run.shopStock[4].sold).toBe(false);
     });
+
+    test("charges gold for all studies (10 po general, 15 po elemental, 20 po mana) and disables unaffordable ones", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.classId = "fireMage";
+        save.run.gold = 35;
+        save.run.goldSpent = 0;
+        save.run.stats.knowledge = 3;
+        save.run.stats.magic = 3;
+      });
+
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Études" }).click();
+
+      // 1. Étude élémentaire : Feu (15 po, +0.3 Savoir, +1 XP Feu)
+      await page.locator('[data-action="study:element-fire"]').click();
+      let saved = await getSave(page);
+      expect(saved.run.elementMastery.fire.xp).toBe(1);
+      expect(saved.run.stats.knowledge).toBeCloseTo(3.3);
+      expect(saved.run.gold).toBe(20);
+      expect(saved.run.goldSpent).toBe(15);
+
+      // 2. Étude sur le mana (20 po, +0.5 Magie, +0.15 Savoir)
+      await page.locator('[data-action="study:mana"]').click();
+      saved = await getSave(page);
+      expect(saved.run.stats.magic).toBeCloseTo(3.5);
+      expect(saved.run.stats.knowledge).toBeCloseTo(3.45);
+      expect(saved.run.gold).toBe(0);
+      expect(saved.run.goldSpent).toBe(35);
+
+      // 3. À 0 po, toutes les études sont désactivées
+      await expect(page.locator('[data-action="study:general"]')).toBeDisabled();
+      await expect(page.locator('[data-action="study:element-fire"]')).toBeDisabled();
+      await expect(page.locator('[data-action="study:mana"]')).toBeDisabled();
+      await expect(page.locator("#tab-content")).toContainText("Or insuffisant");
+
+      // 4. Avec 10 po, seules les Études générales (10 po) sont accessibles
+      await patchSave(page, save => {
+        save.run.gold = 10;
+      });
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Études" }).click();
+
+      await expect(page.locator('[data-action="study:general"]')).toBeEnabled();
+      await expect(page.locator('[data-action="study:element-fire"]')).toBeDisabled();
+      await expect(page.locator('[data-action="study:mana"]')).toBeDisabled();
+
+      await page.locator('[data-action="study:general"]').click();
+      saved = await getSave(page);
+      expect(saved.run.gold).toBe(0);
+      expect(saved.run.goldSpent).toBe(45);
+      expect(saved.run.stats.knowledge).toBeCloseTo(3.7);
+      expect(saved.run.stats.magic).toBeCloseTo(3.75);
+      expect(saved.run.studyActions).toBe(3);
+    });
 }

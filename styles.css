@@ -334,6 +334,22 @@ button:disabled {
   margin: 0;
   flex: 1;
 }
+.action-card header, .item-card header, .zone-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.action-card header h3 {
+  margin: 0;
+}
+
+.price {
+  color: var(--gold);
+  font-weight: 700;
+  white-space: nowrap;
+}
 .item-card header,
 .zone-card header {
   display: flex;

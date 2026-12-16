@@ -12,7 +12,8 @@ export function renderActionCard(activity, action, extra = "") {
   const subtitle = extra || fmtBonuses(activity.gains);
   const duration = (activity.instant || subtitle.endsWith("1 an")) ? "" : " · 1 an";
   const disabled = activity.disabled ? " disabled" : "";
-  return `<article class="action-card ${activity.disabled ? "disabled" : ""}"><h3>${activity.name}</h3><p>${activity.description}</p><small class="muted">${subtitle}${duration}</small><button class="primary-button"${accessibleName} data-action="${action}"${disabled}>Effectuer</button></article>`;
+  const priceTag = activity.price ? `<span class="price">${activity.price}</span>` : "";
+  return `<article class="action-card ${activity.disabled ? "disabled" : ""}"><header><h3>${activity.name}</h3>${priceTag}</header><p>${activity.description}</p><small class="muted">${subtitle}${duration}</small><button class="primary-button"${accessibleName} data-action="${action}"${disabled}>Effectuer</button></article>`;
 }
 
 export function optionMarkup(data, available, group, current = "none") {

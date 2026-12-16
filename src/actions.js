@@ -283,13 +283,18 @@ const ACTION_HANDLERS = {
     return finishJobWork(`Prospection de Forgeron : ${formatGatheredItems(found)} obtenu(s)`, { strength: 0.2 });
   },
   "work:scholar:read"(r) {
-    if (!requireJob("scholar", "érudits")) return;
-    if ((r.gold || 0) < 20) return notify(`Vous n'avez pas assez d'or (${fmtGold(20)} nécessaires).`);
-    spendGold(20);
-    r.mana = Math.min(totals().maxMana, r.mana + 15);
-    const mg = gainMastery("techniqueMastery", "manaExpansion", 2);
-    return finishJobWork(`Lecture arcanique : -${fmtGold(20, "or")} · +${mg} XP en Expansion de mana`, { knowledge: 0.25, magic: 0.2 });
-  },
+      if (!requireJob("scholar", "érudits")) return;
+      if ((r.gold || 0) < 20) return notify(`Vous n'avez pas assez d'or (${fmtGold(20)} nécessaires).`);
+      spendGold(20);
+      r.mana = Math.min(totals().maxMana, r.mana + 15);
+      const mg = gainMastery("techniqueMastery", "manaExpansion", 2);
+      return finishJobWork(
+        `Lecture arcanique instantanée : -${fmtGold(20, "or")} · +${mg} XP en Expansion de mana`,
+        { knowledge: 0.25, magic: 0.2 },
+        1,
+        false
+      );
+    },
   "work:alchemist:gather"() {
     if (!requireJob("alchemist", "alchimistes")) return;
     const pool = ITEMS.filter(i => i.kind === "ingredient");
@@ -338,11 +343,22 @@ export function doAction(id) {
     const type = id.slice(6);
     const study = STUDIES.find(activity => activity.id === type);
     if (!study || !study.available(r)) return notify("Cette étude n'est pas encore accessible.");
+
+    const cost = study.cost || 0;
+    if (cost > 0 && (r.gold || 0) < cost) {
+      return notify(`Vous n'avez pas assez d'or (${fmtGold(cost)} nécessaires).`);
+    }
+    if (cost > 0) spendGold(cost);
+
     const masteryGain = type.startsWith("element-")
       ? gainMastery("elementMastery", type.slice(8), elementalStudyGain(r.classId, type.slice(8)))
       : 0;
     r.studyActions++;
-    return completeAction(`Étude accomplie${masteryGain ? ` : +${masteryGain} XP de compétence.` : "."}`, study.gains);
+    const costTag = cost > 0 ? ` (-${fmtGold(cost, "or")})` : "";
+    return completeAction(
+      `Étude accomplie${costTag}${masteryGain ? ` : +${masteryGain} XP de compétence.` : "."}`,
+      study.gains
+    );
   }
 
   if (id.startsWith("train:")) {

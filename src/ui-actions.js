@@ -13,6 +13,7 @@ export const ACTION_SUBTABS = [
 ];
 
 export function studyMarkup() {
+  const gold = save.run.gold || 0;
   const groups = Object.entries(
     availableStudies().reduce((out, study) => {
       const key = study.element ? "Études élémentaires" : "Études disponibles";
@@ -20,7 +21,31 @@ export function studyMarkup() {
       return out;
     }, {})
   );
-  return `<div class="panel"><h2>Études</h2><p class="muted">Les études accessibles dépendent de la classe et des connaissances du personnage.</p>${groups.map(([title, studies]) => `<section class="category"><h3>${title}</h3><div class="action-grid">${studies.map(study => renderActionCard(study, `study:${study.id}`, study.element ? `${masteryText(save.run.elementMastery[study.element])} · +${study.gains.knowledge} Savoir` : fmtBonuses(study.gains))).join("")}</div></section>`).join("")}</div>`;
+
+  return `<div class="panel">
+    <h2>Études</h2>
+    <p class="muted">Or en poche : <b>${fmtGold(gold)}</b> · Les études accessibles dépendent de la classe et des connaissances du personnage. Les études magiques sont payantes.</p>
+    ${groups.map(([title, studies]) => `<section class="category">
+      <h3>${title}</h3>
+      <div class="action-grid">
+        ${studies.map(study => {
+          const cost = study.cost || 0;
+          const canAfford = gold >= cost;
+          const baseInfo = study.element
+            ? `${masteryText(save.run.elementMastery[study.element])} · +${study.gains.knowledge} Savoir`
+            : fmtBonuses(study.gains);
+          const subtitle = cost > 0
+            ? (canAfford ? baseInfo : `${baseInfo} · Or insuffisant`)
+            : `Gratuit · ${baseInfo}`;
+          return renderActionCard(
+            { ...study, price: cost > 0 ? fmtGold(cost, "or") : "", disabled: !canAfford },
+            `study:${study.id}`,
+            subtitle
+          );
+        }).join("")}
+      </div>
+    </section>`).join("")}
+  </div>`;
 }
 
 export function trainingMarkup() {
