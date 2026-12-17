@@ -1,4 +1,4 @@
-import { STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, ATTACKS, CLASSES, ITEMS, COMPANIONS, ELEMENTALS, emptyMastery, TECHNIQUE_IDS  } from "./game-data.js";
+import { GAME_CONFIG, STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, ATTACKS, CLASSES, ITEMS, COMPANIONS, ELEMENTALS, emptyMastery, TECHNIQUE_IDS  } from "./game-data.js";
 import { loadSave, saveGame } from "./storage.js";
 import { heritageProgress, ensureClassAttack } from "./progression.js";
 
@@ -70,6 +70,7 @@ export function newRun() {
     materials: 0,
     ingredients: 0,
     shopStock: normalizeShopStock(DEFAULT_SHOP_ITEMS),
+    companionShopStock: rollCompanionShopStock([]),
     learned: ["punch"],
     equippedAttacks: ["punch", null, null, null],
     unlockedCompanions: [],
@@ -148,6 +149,7 @@ export function normalizeRun(r) {
   r.unlockedCompanions = Array.isArray(r.unlockedCompanions)
     ? [...new Set(r.unlockedCompanions.filter(id => COMPANIONS.some(c => c.id === id)))]
     : [];
+  r.companionShopStock = normalizeCompanionShopStock(r.companionShopStock, r.unlockedCompanions);
   r.selectedCompanions = Array.isArray(r.selectedCompanions)
     ? [...new Set(r.selectedCompanions.filter(id => r.unlockedCompanions.includes(id)))]
     : [];
@@ -321,4 +323,28 @@ export function equippedBonuses() {
     });
   });
   return out;
+}
+
+export function rollCompanionShopStock(
+  unlockedIds = [],
+  maxSlots = GAME_CONFIG.COMPANION_SHOP_SLOTS
+) {
+  const pool = COMPANIONS
+    .filter(c => !unlockedIds.includes(c.id))
+    .map(c => c.id);
+  const selected = [];
+  while (pool.length > 0 && selected.length < maxSlots) {
+    const idx = Math.floor(Math.random() * pool.length);
+    selected.push(pool.splice(idx, 1)[0]);
+  }
+  return selected;
+}
+
+function normalizeCompanionShopStock(stock, unlockedIds = []) {
+  if (!Array.isArray(stock)) {
+    return rollCompanionShopStock(unlockedIds);
+  }
+  return [...new Set(
+    stock.filter(id => COMPANIONS.some(c => c.id === id) && !unlockedIds.includes(id))
+  )].slice(0, GAME_CONFIG.COMPANION_SHOP_SLOTS);
 }

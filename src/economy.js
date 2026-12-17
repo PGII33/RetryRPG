@@ -1,6 +1,6 @@
-import { ELEMENTS, CLASSES, ITEMS, COMPANIONS, ELEMENTALS } from "./game-data.js";
+import { GAME_CONFIG, ELEMENTS, CLASSES, ITEMS, COMPANIONS, ELEMENTALS } from "./game-data.js";
 import { notify, statName, fmtGold, item, itemName, countAlchemistIngredients } from "./game-helpers.js";
-import { save, persist, runState, qty, removeItem, grantRunItem, combat } from "./state.js";
+import { save, persist, runState, qty, removeItem, grantRunItem, combat, rollCompanionShopStock } from "./state.js";
 import { totals } from "./formulas.js";
 import { elementalStats } from "./progression.js";
 import { canUseClassItem } from "./activities.js";
@@ -83,6 +83,23 @@ export function buy(slotOrId) {
   renderGame();
 }
 
+export function eligibleShopCompanions(run = save.run) {
+  const unlocked = run?.unlockedCompanions || [];
+  return COMPANIONS.filter(c => !unlocked.includes(c.id));
+}
+
+export function refreshCompanionShop(notifyPlayer = true) {
+  if (!save.run) return;
+  save.run.companionShopStock = rollCompanionShopStock(save.run.unlockedCompanions || []);
+  if (notifyPlayer) {
+    log(
+      save.run.companionShopStock.length
+        ? "Les contrats de mercenaires se renouvellent pour les dix prochaines années."
+        : "Aucun nouveau mercenaire n'est disponible pour le moment."
+    );
+  }
+}
+
 export function buyCompanion(id) {
   if (combat) return notify("Impossible d'engager un mercenaire pendant un combat.");
   const r = runState();
@@ -92,11 +109,17 @@ export function buyCompanion(id) {
   if (r.unlockedCompanions.includes(id)) {
     return notify(`${comp.name} est déjà engagé pour cette vie.`);
   }
+  if (Array.isArray(r.companionShopStock) && !r.companionShopStock.includes(id)) {
+    return notify(`${comp.name} n'est pas proposé actuellement.`);
+  }
   if ((r.gold || 0) < comp.unlockCost) {
     return notify(`Or insuffisant (${fmtGold(comp.unlockCost)} requis).`);
   }
   spendGold(comp.unlockCost);
   r.unlockedCompanions.push(id);
+  if (Array.isArray(r.companionShopStock)) {
+    r.companionShopStock = r.companionShopStock.filter(cid => cid !== id);
+  }
   log(`Contrat signé : ${comp.name} rejoint vos alliés (-${fmtGold(comp.unlockCost, "or")}, ${fmtGold(comp.combatCost)}/combat).`);
   persist();
   renderGame();

@@ -1,4 +1,4 @@
-import { ELEMENTS, CLASSES, SLOTS, COMPANIONS, ELEMENTALS } from "./game-data.js";
+import { GAME_CONFIG, ELEMENTS, CLASSES, SLOTS, COMPANIONS, ELEMENTALS } from "./game-data.js";
 import { esc, fmtBonuses, fmtGold, fmtNumber, item, itemName, itemBonuses, statName } from "./game-helpers.js";
 import { save, qty } from "./state.js";
 import { totals } from "./formulas.js";
@@ -27,72 +27,90 @@ function formatItemPrerequisites(itemEntry) {
 export function marketMarkup() {
   const r = save.run;
   const unlocked = r.unlockedCompanions || [];
-  const contracts = COMPANIONS.map(c => {
-    const hired = unlocked.includes(c.id);
-    const cantAfford = (r.gold || 0) < c.unlockCost;
-    return `<article class="item-card">
-      <header><strong>${esc(c.name)}</strong><span class="price">${fmtGold(c.unlockCost, "or")}</span></header>
-      <small class="muted">${esc(c.role)} · PV ${c.maxHp} · Mana ${c.maxMana} · Vit. ${c.speed} · Déf. ${c.defense}</small>
-      <p class="muted">${esc(c.description)}</p>
-      <small class="muted">Coût par combat : <b>${fmtGold(c.combatCost)}</b></small>
-      <button class="mini-button" data-buy-companion="${c.id}" ${hired || cantAfford ? "disabled" : ""}>${hired ? "Engagé pour la vie" : `Recruter (${fmtGold(c.unlockCost, "or")})`}</button>
-    </article>`;
-  }).join("");
+  const offeredCompanions = (r.companionShopStock || [])
+    .filter(id => !unlocked.includes(id))
+    .slice(0, GAME_CONFIG.COMPANION_SHOP_SLOTS)
+    .map(id => COMPANIONS.find(c => c.id === id))
+    .filter(Boolean);
+
+  const companionRefreshYears = GAME_CONFIG.COMPANION_SHOP_REFRESH_YEARS;
+  const companionRefreshLabel = r.age % companionRefreshYears === 0
+    ? "à présent"
+    : `dans ${companionRefreshYears - (r.age % companionRefreshYears)} an(s)`;
+
+  const contractsMarkup = offeredCompanions.length
+    ? offeredCompanions.map(c => {
+        const cantAfford = (r.gold || 0) < c.unlockCost;
+        return `<article class="item-card">
+          <header><strong>${esc(c.name)}</strong><span class="price">${fmtGold(c.unlockCost, "or")}</span></header>
+          <small class="muted">${esc(c.role)} · PV ${c.maxHp} · Mana ${c.maxMana} · Vit. ${c.speed} · Déf. ${c.defense}</small>
+          <p class="muted">${esc(c.description)}</p>
+          <small class="muted">Coût par combat : <b>${fmtGold(c.combatCost)}</b></small>
+          <button class="mini-button" data-buy-companion="${c.id}" ${cantAfford ? "disabled" : ""}>Recruter (${fmtGold(c.unlockCost, "or")})</button>
+        </article>`;
+      }).join("")
+    : `<p class="empty">${
+        unlocked.length >= COMPANIONS.length
+          ? "Tous les mercenaires ont déjà été recrutés pour cette vie."
+          : "Aucun autre mercenaire disponible avant le prochain renouvellement."
+      }</p>`;
 
   const unlockedElementals = r.unlockedElementals || [];
-  const elementalsMarkup = ELEMENTALS.map(e => {
-    const bound = unlockedElementals.includes(e.id);
-    const st = elementalStats(e, r);
-    const notEnoughMana = (r.mana || 0) < st.unlockManaCost;
-    const disabled = bound || !st.unlockedReq || notEnoughMana;
-    const btnLabel = bound
-      ? "Invoqué pour la vie"
-      : !st.unlockedReq
-        ? `Affinité ${ELEMENTS[e.element]} niv. ${e.reqLevel} requise`
-        : `Invoquer (${fmtNumber(st.unlockManaCost)} mana)`;
+  const availableElementals = ELEMENTALS.filter(e => !unlockedElementals.includes(e.id));
+  const elementalsMarkup = availableElementals.length
+    ? availableElementals.map(e => {
+        const st = elementalStats(e, r);
+        const notEnoughMana = (r.mana || 0) < st.unlockManaCost;
+        const disabled = !st.unlockedReq || notEnoughMana;
+        const btnLabel = !st.unlockedReq
+          ? `Affinité ${ELEMENTS[e.element]} niv. ${e.reqLevel} requise`
+          : `Invoquer (${fmtNumber(st.unlockManaCost)} mana)`;
 
-    return `<article class="item-card">
-      <header><strong>${esc(e.name)}</strong><span class="price">${fmtNumber(st.unlockManaCost)} mana</span></header>
-      <small class="muted">${esc(e.role)} · ${esc(st.affinityLabel)} (niv. ${st.affinityLevel}) · PV ${fmtNumber(st.maxHp)} · Mana ${fmtNumber(st.maxMana)} · Puiss. mag. ${fmtNumber(st.magicPower)} · Vit. ${fmtNumber(st.speed)} · Déf. ${fmtNumber(st.defense)}</small>
-      <p class="muted">${esc(e.description)}</p>
-      <small class="muted">Coût par combat : <b>${fmtNumber(st.combatManaCost)} mana</b> (évolue avec l'affinité ${ELEMENTS[e.element]})</small>
-      <button class="mini-button" data-unlock-elemental="${e.id}" ${disabled ? "disabled" : ""}>${btnLabel}</button>
-    </article>`;
-  }).join("");
+        return `<article class="item-card">
+          <header><strong>${esc(e.name)}</strong><span class="price">${fmtNumber(st.unlockManaCost)} mana</span></header>
+          <small class="muted">${esc(e.role)} · ${esc(st.affinityLabel)} (niv. ${st.affinityLevel}) · PV ${fmtNumber(st.maxHp)} · Mana ${fmtNumber(st.maxMana)} · Puiss. mag. ${fmtNumber(st.magicPower)} · Vit. ${fmtNumber(st.speed)} · Déf. ${fmtNumber(st.defense)}</small>
+          <p class="muted">${esc(e.description)}</p>
+          <small class="muted">Coût par combat : <b>${fmtNumber(st.combatManaCost)} mana</b> (évolue avec l'affinité ${ELEMENTS[e.element]})</small>
+          <button class="mini-button" data-unlock-elemental="${e.id}" ${disabled ? "disabled" : ""}>${btnLabel}</button>
+        </article>`;
+      }).join("")
+    : '<p class="empty">Tous les élémentaires sont déjà liés pour cette vie.</p>';
 
   const stock = (r.shopStock || []).map(entry =>
     typeof entry === "string" ? { id: entry, sold: false } : entry
   );
-  return `<div class="panel"><h2>Commerce</h2><p class="muted">Or en poche : <b>${fmtGold(r.gold || 0)}</b> · Stock actuel · renouvellement à ${r.age % 5 === 0 ? "présent" : `${5 - r.age % 5} an(s)`}. Chaque article est limité à 1 achat par renouvellement.</p><div class="item-grid">${stock.map((entry, index) => marketCard(entry, index)).join("")}</div></div><div class="panel"><h2>Contrats de mercenaires</h2><p class="muted">Engagez un mercenaire pour toute la vie en cours. Il prélève ensuite un salaire en or à chaque combat.</p><div class="item-grid">${contracts}</div></div><div class="panel"><h2>Invocations élémentaires</h2><p class="muted">Mana actuel : <b>${fmtNumber(Math.floor(r.mana || 0))} / ${fmtNumber(Math.ceil(totals().maxMana || 0))}</b> · Débloquez un élémentaire dès le rang Apprenti (niv. 1) dans son affinité. Vous le conservez toute la vie ; sa puissance et son coût en mana par combat augmentent avec votre niveau d'affinité.</p><div class="item-grid">${elementalsMarkup}</div></div>`;
+  const visibleStockMarkup = stock
+    .map((entry, index) => (entry.sold ? "" : marketCard(entry, index)))
+    .join("");
+
+  const shopRefreshYears = GAME_CONFIG.SHOP_REFRESH_YEARS;
+  const shopRefreshLabel = r.age % shopRefreshYears === 0
+    ? "à présent"
+    : `dans ${shopRefreshYears - (r.age % shopRefreshYears)} an(s)`;
+
+  return `<div class="panel"><h2>Commerce</h2><p class="muted">Or en poche : <b>${fmtGold(r.gold || 0)}</b> · Stock actuel · renouvellement ${shopRefreshLabel}. Chaque article est limité à 1 achat par renouvellement.</p><div class="item-grid">${visibleStockMarkup || '<p class="empty">Tous les articles disponibles ont été achetés.</p>'}</div></div><div class="panel"><h2>Contrats de mercenaires</h2><p class="muted">Engagez un mercenaire pour toute la vie en cours. Il prélève ensuite un salaire en or à chaque combat. Renouvellement ${companionRefreshLabel} (${GAME_CONFIG.COMPANION_SHOP_SLOTS} max).</p><div class="item-grid">${contractsMarkup}</div></div><div class="panel"><h2>Invocations élémentaires</h2><p class="muted">Mana actuel : <b>${fmtNumber(Math.floor(r.mana || 0))} / ${fmtNumber(Math.ceil(totals().maxMana || 0))}</b> · Débloquez un élémentaire dès le rang Apprenti (niv. 1) dans son affinité. Vous le conservez toute la vie ; sa puissance et son coût en mana par combat augmentent avec votre niveau d'affinité.</p><div class="item-grid">${elementalsMarkup}</div></div>`;
 }
 
 export function marketCard(entry, index = 0) {
   const isSlot = entry && typeof entry === "object" && "id" in entry && !("kind" in entry);
   const itemId = typeof entry === "string" ? entry : entry?.id;
   const sold = isSlot ? Boolean(entry.sold) : false;
+  if (sold) return "";
+
   const i = itemId ? item(itemId) : entry;
   if (!i) return "";
 
   const owned = qty(i.id);
   const isEquip = i.kind === "equipment";
   const slotName = isEquip ? (SLOTS[i.slot] || i.slot) : "";
-  const kindDesc = isEquip
-    ? `Équipement · ${slotName}`
-    : i.kind === "consumable"
-      ? i.description
-      : (i.description || "Objet spécial");
-  const statsBonus = isEquip && i.bonus
-    ? `<p class="item-stats"><b>${fmtBonuses(itemBonuses(i))}</b></p>`
-    : "";
+  const kindDesc = isEquip ? `Équipement · ${slotName}` : i.kind === "consumable" ? i.description : (i.description || "Objet spécial");
+  const statsBonus = isEquip && i.bonus ? `<p class="item-stats"><b>${fmtBonuses(itemBonuses(i))}</b></p>` : "";
   const prereqs = isEquip ? formatItemPrerequisites(i) : null;
-  const equipDetails = isEquip
-    ? `<small class="muted">Emplacement : ${slotName} · Prérequis : ${prereqs.text}</small>`
-    : "";
+  const equipDetails = isEquip ? `<small class="muted">Emplacement : ${slotName} · Prérequis : ${prereqs.text}</small>` : "";
   const descInfo = isEquip && i.description ? `<p class="muted">${i.description}</p>` : "";
-  const disabled = sold || save.run.gold < i.price;
-  const buttonLabel = sold ? "Acheté" : "Acheter";
+  const disabled = save.run.gold < i.price;
 
-  return `<article class="item-card"><header><strong>${itemName(i.id)}</strong><span class="price">${fmtGold(i.price, "or")}</span></header><small class="muted">${i.rarity} · ${kindDesc}</small>${equipDetails}${statsBonus}${descInfo}<small class="muted">Possédé : ${fmtNumber(owned)} · Revente : ${fmtGold(i.sell, "or")}</small><button class="mini-button" data-buy="${index}" ${disabled ? "disabled" : ""}>${buttonLabel}</button></article>`;
+  return `<article class="item-card"><header><strong>${itemName(i.id)}</strong><span class="price">${fmtGold(i.price, "or")}</span></header><small class="muted">${i.rarity} · ${kindDesc}</small>${equipDetails}${statsBonus}${descInfo}<small class="muted">Possédé : ${fmtNumber(owned)} · Revente : ${fmtGold(i.sell, "or")}</small><button class="mini-button" data-buy="${index}" ${disabled ? "disabled" : ""}>Acheter</button></article>`;
 }
 
 export function equipmentMarkup() {

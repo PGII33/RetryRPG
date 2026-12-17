@@ -1,10 +1,10 @@
-import { CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, ITEMS, ATTACKS, RANDOM_NAMES, ZONES, MASTERY_DOMAINS, MASTERY_LEVELS, BASE_JOB_XP, BASE_TRAIN_XP, GAMBLER_BETS } from "./game-data.js";
+import { GAME_CONFIG, CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, ITEMS, ATTACKS, RANDOM_NAMES, ZONES, MASTERY_DOMAINS, MASTERY_LEVELS, BASE_JOB_XP, BASE_TRAIN_XP, GAMBLER_BETS } from "./game-data.js";
 import { notify, statName, fmtGold, item, itemName, gamblerBetAmount, estimatedAlchemistHarvest, countBlacksmithMaterials } from "./game-helpers.js";
 import { save, persist, runState, qty, addItem, removeItem, grantRunItem, setSaveRun, setCombat, newRun, combat, setLastDeathSummary, equippedBonuses } from "./state.js";
 import { totals, lifeExpectancy, level, masteryText, growthXp, historicalLevel, recordLegacyMasteries, estimatedWork } from "./formulas.js";
 import { classLineage, canChangeClass, elementalStudyGain, availableTraining, STUDIES, TRAINING, merchantTradeItems, REST_OPTIONS } from "./activities.js";
 import { learnAttack, ensureClassAttack, grantStartingEquipment, startingEquipmentForClass, applyHeritageStartingMasteries } from "./progression.js";
-import { spendGold, refreshShop, addShopItem, consumeAlchemistIngredients } from "./economy.js";
+import { spendGold, refreshShop, addShopItem, consumeAlchemistIngredients, refreshCompanionShop } from "./economy.js";
 import { renderGame, renderCreate, renderDeath } from "./ui.js";
 
 export * from "./economy.js";
@@ -158,7 +158,8 @@ export function advanceYear() {
   const s = totals();
   r.hp = Math.min(r.maxHp, r.hp + s.lifeRegen);
   r.mana = Math.min(s.maxMana, r.mana + s.manaRegen);
-  if (r.age % 5 === 0) refreshShop();
+  if (r.age % GAME_CONFIG.SHOP_REFRESH_YEARS === 0) refreshShop();
+  if (r.age % GAME_CONFIG.COMPANION_SHOP_REFRESH_YEARS === 0) refreshCompanionShop();
   progressDisease();
   if (Math.random() < Math.max(0.03, 0.14 - s.constitution * 0.006)) contractDisease();
   checkAgingMortality();

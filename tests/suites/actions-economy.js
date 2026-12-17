@@ -245,7 +245,7 @@ export function registerActionsEconomyTests() {
   await expect(spearCard).toContainText("Prérequis : aucun");
 });
 
-test("limits each market slot to 1 purchase while allowing repeated items", async ({ page }) => {
+    test("limits each market slot to 1 purchase while allowing repeated items", async ({ page }) => {
       await startNewRun(page);
       await patchSave(page, save => {
         save.run.gold = 200;
@@ -263,12 +263,12 @@ test("limits each market slot to 1 purchase while allowing repeated items", asyn
       await expect(secondBtn).toBeEnabled();
 
       await firstBtn.click();
-      await expect(firstBtn).toBeDisabled();
-      await expect(firstBtn).toHaveText("Acheté");
+      await expect(firstBtn).toHaveCount(0);
+      await expect(page.locator("#tab-content")).not.toContainText("Acheté");
       await expect(secondBtn).toBeEnabled();
 
       await secondBtn.click();
-      await expect(secondBtn).toBeDisabled();
+      await expect(secondBtn).toHaveCount(0);
 
       const saved = await getSave(page);
       expect(saved.run.inventory["health-potion"]).toBe(3); // 1 initiale + 2 achetées
@@ -441,5 +441,79 @@ test("limits each market slot to 1 purchase while allowing repeated items", asyn
         expect(saved.run.mana).toBe(manaBeforeBoth + 60 + 12);
         expect(saved.run.gold).toBe(40);
       }
+    });
+
+
+
+    test("rotates mercenary shop up to 3 unlocked companions every 10 years (#67)", async ({ page }) => {
+      await startNewRun(page);
+
+      // Début : au plus 3 mercenaires distincts proposés
+      await page.getByRole("button", { name: "Commerce" }).click();
+      await expect(page.locator("[data-buy-companion]")).toHaveCount(3);
+      let saved = await getSave(page);
+      expect(saved.run.companionShopStock).toHaveLength(3);
+      expect(new Set(saved.run.companionShopStock).size).toBe(3);
+
+      // À 19 ans -> action -> 20 ans : renouvellement sans mercenaires déjà débloqués
+      await patchSave(page, save => {
+        save.run.age = 19;
+        save.run.unlockedCompanions = ["lyra", "kael"];
+        save.run.companionShopStock = [];
+      });
+
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.locator('[data-action="study:general"]').click();
+
+      saved = await getSave(page);
+      expect(saved.run.age).toBe(20);
+      expect(saved.run.companionShopStock).toHaveLength(2);
+      expect(saved.run.companionShopStock).toEqual(expect.arrayContaining(["sylva", "ignis"]));
+
+      await page.getByRole("button", { name: "Commerce" }).click();
+      await expect(page.locator("[data-buy-companion]")).toHaveCount(2);
+
+      // Si tous les mercenaires sont débloqués -> 0 affiché
+      await patchSave(page, save => {
+        save.run.age = 29;
+        save.run.unlockedCompanions = ["lyra", "kael", "sylva", "ignis"];
+      });
+
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.locator('[data-action="study:general"]').click();
+
+      saved = await getSave(page);
+      expect(saved.run.companionShopStock).toEqual([]);
+      await page.getByRole("button", { name: "Commerce" }).click();
+      await expect(page.locator("[data-buy-companion]")).toHaveCount(0);
+    });
+
+    test("removes hired mercenaries and bound elementals from market display (#69)", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.gold = 500;
+        save.run.mana = 100;
+        save.run.elementMastery.fire.xp = 5; // rang Apprenti
+        save.run.companionShopStock = ["lyra", "kael", "sylva"];
+      });
+
+      await page.getByRole("button", { name: "Commerce" }).click();
+
+      const lyraBtn = page.locator('[data-buy-companion="lyra"]');
+      await expect(lyraBtn).toBeEnabled();
+      await lyraBtn.click();
+      await expect(lyraBtn).toHaveCount(0);
+      await expect(page.locator("#tab-content")).not.toContainText("Engagé pour la vie");
+
+      const fireElemBtn = page.locator('[data-unlock-elemental="elem-fire"]');
+      await expect(fireElemBtn).toBeEnabled();
+      await fireElemBtn.click();
+      await expect(fireElemBtn).toHaveCount(0);
+      await expect(page.locator("#tab-content")).not.toContainText("Invoqué pour la vie");
+
+      const saved = await getSave(page);
+      expect(saved.run.unlockedCompanions).toContain("lyra");
+      expect(saved.run.companionShopStock).toEqual(["kael", "sylva"]);
+      expect(saved.run.unlockedElementals).toContain("elem-fire");
     });
 }
