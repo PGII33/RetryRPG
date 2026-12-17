@@ -159,7 +159,13 @@ export const CLASSES = {
   richman: { name: "Plein aux as", description: "Évolution du Fortuneur qui convertit sa fortune brute en puissance de frappe.", stat: "luck", parent: "luckyman", hidden: true, unlock: s => s.run.classId === "luckyman" && (s.run.goldSpent || 0) >= GAME_CONFIG.GOLD_SPENT_UNLOCK },
   fateProdigy: { name: "Prodige du destin", description: "Continuité du Fortuneur capable de plier les probabilités à sa volonté.", stat: "luck", parent: "luckyman", hidden: true, unlock: s => s.run.classId === "luckyman" && (s.run.clearedZones || []).includes("catacombs") },
   fortuneOracle: { name: "Oracle de la Fortune", description: "Évolution du Fortuneur guidée par la chance pure, frappant avec précision et attirant l'or.", stat: "luck", parent: "luckyman", hidden: true, unlock: () => false },
-  chaosHarlequin: { name: "Arlequin du Chaos", description: "Évolution du Fortuneur qui embrasse le hasard total pour infliger des dégâts imprévisibles et des altérations.", stat: "luck", parent: "luckyman", hidden: true, unlock: () => false }
+  chaosHarlequin: { name: "Arlequin du Chaos", description: "Évolution du Fortuneur qui embrasse le hasard total pour infliger des dégâts imprévisibles et des altérations.", stat: "luck", parent: "luckyman", hidden: true, unlock: () => false },
+  guardian: { name: "Gardien", description: "Constitution, défense physique et combat à mains nues.", stat: "constitution", unlock: UNLOCK.stat("constitution") },
+  colossus: { name: "Colosse", description: "Évolution du Gardien spécialisée dans les frappes contondantes à mains nues et la résistance.", stat: "constitution", parent: "guardian", hidden: true, weapon: "unarmed", unlock: UNLOCK.weaponEvo("guardian", "unarmed") },
+  citadel: { name: "Citadelle", description: "Évolution du Gardien qui convertit sa défense et sa Protection en riposte.", stat: "constitution", parent: "guardian", hidden: true, unlock: () => false },
+  savant: { name: "Savant", description: "Savoir, analyse des défenses ennemies et étude du mana.", stat: "knowledge", unlock: UNLOCK.stat("knowledge") },
+  archivist: { name: "Archiviste", description: "Évolution du Savant dont la puissance croît avec la maîtrise cumulée des lectures d'archives.", stat: "knowledge", parent: "savant", hidden: true, unlock: s => s.run.classId === "savant" && ARCHIVE_TECHNIQUE_IDS.some(id => (s.run.techniqueMastery?.[id]?.xp || 0) >= MASTERY_XP[2]) },
+  strategist: { name: "Stratège", description: "Évolution du Savant qui coordonne ses alliés et réduit leurs coûts en or et en mana.", stat: "knowledge", parent: "savant", hidden: true, unlock: s => s.run.classId === "savant" && (s.run.maxAlliesInWonCombat || 0) >= 2 },
 };
 
 export const CLASS_STARTING_EQUIPMENT = {
@@ -183,6 +189,12 @@ export const CLASS_STARTING_EQUIPMENT = {
   darkMage: null,
   chronomancer: null,
   primordial: null,
+  guardian: null,
+  colossus: null,
+  citadel: null,
+  savant: null,
+  archivist: null,
+  strategist: null,
   knight: "iron-sword",
   lancer: "wooden-spear",
   hammerer: "mallet-hammer",
@@ -210,6 +222,7 @@ Object.keys(JOBS).filter(id => id !== "none").forEach(id => {
 });
 
 export const ITEMS = [
+  { id: "golem-core", name: "Noyau de golem", kind: "special", rarity: "Mythique", price: 0, sell: 200, classUnlock: "citadel", description: "Un cœur minéral indestructible permettant à un Gardien d'évoluer en Citadelle." },
   { id: "iron-sword", name: "Épée de fer", kind: "equipment", rarity: "Commun", slot: "main", weapon: "sword", price: 42, sell: 24, bonus: { strength: 1, accuracy: 2 }, req: { strength: 4 } },
   { id: "hunter-bow", name: "Arc du pisteur", kind: "equipment", rarity: "Inhabituel", slot: "main", weapon: "bow", price: 78, sell: 42, bonus: { agility: 2, accuracy: 4 }, req: { agility: 5 } },
   { id: "oak-staff", name: "Bâton d'aubier", kind: "equipment", rarity: "Commun", slot: "main", weapon: "catalyst", price: 55, sell: 30, bonus: { magic: 1, maxMana: 8, magicPower: 2 }, req: { magic: 4 } },
@@ -410,7 +423,17 @@ export const CREATURES = {
 };
 
 export const ATTACKS = [
-  { id: "punch", name: "Coup de poing", type: "physical", damage: "blunt", power: 5, accuracy: 95, mana: 0, desc: "L'attaque de base accessible à tous." },
+  { id: "punch", name: "Coup de poing", type: "physical", damage: "blunt", power: 5, accuracy: 95, mana: 0, weapon: "unarmed", desc: "L'attaque de base accessible à tous." },
+  { id: "guardian-bash", name: "Coup de rempart", type: "physical", damage: "blunt", power: 10, accuracy: 93, mana: 0, classId: "guardian", defenseScaling: 0.4, desc: "Une frappe solide du Gardien qui exploite sa Défense physique." },
+  { id: "colossus-slam", name: "Écrasement colossal", type: "physical", damage: "blunt", power: 18, accuracy: 86, mana: 5, weapon: "unarmed", classId: "colossus", defenseScaling: 0.65, status: ["stun"], statusChance: 0.35, desc: "Un choc à mains nues amplifié par la Défense pouvant étourdir la cible." },
+  { id: "titan-fist", name: "Poing titanesque", type: "physical", damage: "blunt", power: 22, accuracy: 82, mana: 8, weapon: "unarmed", classId: "colossus", defenseScaling: 0.85, status: ["stun"], statusChance: 0.45, desc: "Une frappe contondante écrasante à fort potentiel d'étourdissement." },
+  { id: "bastion-strike", name: "Frappe du bastion", type: "physical", damage: "blunt", power: 16, accuracy: 92, mana: 5, classId: "citadel", defenseScaling: 0.7, guardDamageMult: 1.5, desc: "Un coup défensif renforcé par la Défense (dégâts ×1.5 sous Protection)." },
+  { id: "aegis-counter", name: "Contre de l'égide", type: "physical", damage: "blunt", power: 21, accuracy: 94, mana: 8, classId: "citadel", defenseScaling: 0.9, guardDamageMult: 1.75, status: ["defenseDown"], statusChance: 0.4, desc: "Fissure la défense adverse et frappe ×1.75 plus fort sous Protection." },
+  { id: "savant-analysis", name: "Analyse tactique", type: "magic", damage: "magic", power: 11, accuracy: 96, mana: 5, classId: "savant", knowledgeScaling: 0.7, status: ["defenseDown"], statusChance: 0.5, desc: "Une attaque analytique guidée par le Savoir pouvant réduire la défense adverse." },
+  { id: "archivist-tome", name: "Sentence des archives", type: "magic", damage: "magic", power: 15, accuracy: 95, mana: 7, classId: "archivist", knowledgeScaling: 0.5, archiveMasteryScaling: 4, desc: "Projette l'énergie des manuscrits étudiés (+4 puissance par rang cumulé d'archive)." },
+  { id: "codex-burst", name: "Déflagration du codex", type: "magic", damage: "magic", power: 20, accuracy: 92, mana: 10, classId: "archivist", knowledgeScaling: 0.6, archiveMasteryScaling: 6, status: ["defenseDown"], statusChance: 0.4, desc: "Libère les savoirs archivés (+6 puissance par rang cumulé d'archive)." },
+  { id: "strategist-command", name: "Ordre coordonné", type: "physical", damage: "pierce", power: 14, accuracy: 97, mana: 5, classId: "strategist", knowledgeScaling: 0.6, status: ["defenseDown"], statusChance: 0.5, desc: "Une frappe méthodique qui expose les failles ennemies." },
+  { id: "grand-scheme", name: "Manœuvre magistrale", type: "magic", damage: "magic", power: 19, accuracy: 96, mana: 8, classId: "strategist", knowledgeScaling: 0.8, status: ["slow", "defenseDown"], statusChance: 0.45, desc: "Désorganise l'ennemi en combinant Ralentissement et Défense réduite." },
   { id: "fire-punch", name: "Poing ardent", type: "physical", damage: "fire", element: "fire", power: 7, accuracy: 93, mana: 0, status: ["burn"], statusChance: 0.35, desc: "Une frappe enflammée qui peut brûler la cible." },
   { id: "ice-punch", name: "Poing glacial", type: "physical", damage: "ice", element: "ice", power: 7, accuracy: 95, mana: 0, status: ["slow"], statusChance: 0.4, desc: "Un coup givré qui peut ralentir la cible." },
   { id: "wind-punch", name: "Poing cyclonique", type: "physical", damage: "wind", element: "wind", power: 6, accuracy: 98, mana: 0, status: ["slow"], statusChance: 0.25, desc: "Une frappe fulgurante portée par le vent, très précise et déstabilisante." },
@@ -468,8 +491,8 @@ export const ZONES = [
   { id: "canyon", name: "Gorges venteuses", difficulty: 2, description: "Des courants violents balaient les parois rocheuses.", enemy: ["Harpie des falaises", "Esprit de brise"], encounters: [["cliff-harpy", "breeze-spirit"], ["cliff-harpy", "cliff-harpy"]], reward: ["wind-feather", "wanderer-boots", "medicinal-herb"], req: { stat: "agility", value: 5 } },
   { id: "crypt", name: "Crypte maudite", difficulty: 3, description: "Les morts y refusent le repos.", enemy: ["Squelette maudit", "Prêtre spectral"], encounters: [["cursed-skeleton", "spectral-priest"], ["cursed-skeleton", "cursed-skeleton"]], reward: ["mana-potion", "old-gem", "blood-chalice"], req: { stat: "constitution", value: 6 } },
   { id: "catacombs", name: "Catacombes oubliées", difficulty: 3, description: "Des passages cachés regorgent de trésors piégés.", enemy: ["Pillard fantôme", "Mimique"], encounters: [["phantom-looter", "mimic"], ["phantom-looter", "phantom-looter"]], reward: ["luck-charm", "old-gem", "iron-dagger"], req: { stat: "luck", value: 6 } },
-  { id: "mines", name: "Mines profondes", difficulty: 4, description: "La roche tremble sous les marteaux.", enemy: ["Golem de fer", "Reine des kobolds"], encounters: [["iron-golem", "kobold-queen"], ["kobold-queen", "rusted-sentinel"]], reward: ["ore", "war-hammer"], req: { stat: "strength", value: 7 } },
-  { id: "cavern", name: "Caverne tellurique", difficulty: 4, description: "Les cristaux souterrains résonnent d'une énergie lourde.", enemy: ["Élémentaire de terre", "Ver des roches"], encounters: [["earth-elemental", "rock-worm"], ["rock-worm", "rock-worm"]], reward: ["ore", "oak-staff", "iron-greaves"], req: { element: "earth", value: 1 } },
+  { id: "mines", name: "Mines profondes", difficulty: 4, description: "La roche tremble sous les marteaux.", enemy: ["Golem de fer", "Reine des kobolds"], encounters: [["iron-golem", "kobold-queen"], ["kobold-queen", "rusted-sentinel"]], reward: ["ore", "war-hammer", "golem-core"], req: { stat: "strength", value: 7 } },
+  { id: "cavern", name: "Caverne tellurique", difficulty: 4, description: "Les cristaux souterrains résonnent d'une énergie lourde.", enemy: ["Élémentaire de terre", "Ver des roches"], encounters: [["earth-elemental", "rock-worm"], ["rock-worm", "rock-worm"]], reward: ["ore", "oak-staff", "iron-greaves", "golem-core"], req: { element: "earth", value: 1 } },
   { id: "swamp", name: "Marais toxique", difficulty: 5, description: "Chaque brume peut être un poison.", enemy: ["Slime toxique", "Hydre des marais"], encounters: [["toxic-slime", "swamp-hydra"], ["toxic-slime", "toxic-slime"]], reward: ["tonic-constitution", "ember", "slime-gel"], req: { stat: "constitution", value: 8 } },
   { id: "peaks", name: "Cimes des tempêtes", difficulty: 5, description: "La foudre et les bourrasques frappent sans relâche.", enemy: ["Griffon des tempêtes", "Élémentaire de vent"], encounters: [["storm-griffin", "wind-elemental"], ["storm-griffin", "cliff-harpy"]], reward: ["wind-feather", "traveler-boots", "moon-dew"], req: { element: "wind", value: 1 } },
   { id: "sanctuary", name: "Sanctuaire gelé", difficulty: 6, description: "La glace conserve une magie ancienne.", enemy: ["Élémentaire de glace", "Gardienne hivernale"], encounters: [["ice-elemental", "winter-warden"], ["ice-elemental", "cursed-skeleton"]], reward: ["mana-potion", "wisdom-ring", "moon-dew"], req: { element: "ice", value: 1 } },
@@ -577,6 +600,13 @@ export const TECHNIQUE_IDS = [
   "concentration",
   "manaExpansion",
   "poisonResistance",
+  "manaHeart",
+  "arcaneResonance",
+  "timeMastery"
+];
+
+export const ARCHIVE_TECHNIQUE_IDS = [
+  "manaExpansion",
   "manaHeart",
   "arcaneResonance",
   "timeMastery"

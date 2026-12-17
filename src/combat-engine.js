@@ -29,7 +29,8 @@ import {
   allyTotals,
   computeAttackStatsForAlly,
   calculateAllyDamage,
-  calculateEnemyDamage
+  calculateEnemyDamage,
+  calculateCitadelThorns
 } from "./combat-damage.js";
 
 let stepTimer = null;
@@ -91,6 +92,18 @@ export function buildTurnQueue(c) {
   return entries;
 }
 
+export function applyCitadelThorns(c, attacker, targetAlly, isGuarded, run = save.run) {
+  const thorns = calculateCitadelThorns(targetAlly, isGuarded, run);
+  if (!thorns || !attacker || attacker.hp <= 0) return "";
+  attacker.hp = Math.max(0, attacker.hp - thorns);
+  let msg = ` Riposte de Citadelle : ${attacker.name} subit ${thorns} dégâts${isGuarded ? " (Protection)" : ""}.`;
+  if (attacker.hp <= 0) {
+    msg += ` ${attacker.name} est vaincu !`;
+    ensureValidSelectedTarget(c);
+  }
+  return msg;
+}
+
 export function executeAllyAttack(allyIndex, a, targetIndex) {
   const c = combat;
   if (!c || c.finished || !a) return false;
@@ -116,7 +129,7 @@ export function executeAllyAttack(allyIndex, a, targetIndex) {
   const actorPrefix = c.allies.length > 1 ? `${ally.name} · ` : "";
   let line = `Tour ${c.turn} : ${actorPrefix}${a.name}${levelTag}.`;
 
-if (a.goldCost && ally.isPlayer) {
+  if (a.goldCost && ally.isPlayer) {
     spendGold(a.goldCost);
     line += ` (-${fmtGold(a.goldCost, "or")})`;
   }
@@ -356,8 +369,11 @@ export function executeEnemyTurn(enemyIndex) {
       const applied = applyPlayerStatuses(ally, chosen.status.map(id => ({ id, chance: chosen.statusChance ?? 1 })));
       if (applied.length) statusMsg = ` (${applied.join(", ")})`;
     }
+    const thornsMsg = damageTaken > 0
+      ? applyCitadelThorns(c, e, ally, isGuarded, save.run)
+      : "";
     const targetPrefix = c.allies.length > 1 ? ` à ${ally.name}` : "";
-    c.log.unshift(`${e.name} (${chosen.name}) inflige ${damageTaken} dégâts${targetPrefix}${isSlowed ? " (ralenti)" : ""}${isGuarded ? " (Garde)" : ""}${statusMsg}.`);
+    c.log.unshift(`${e.name} (${chosen.name}) inflige ${damageTaken} dégâts${targetPrefix}${isSlowed ? " (ralenti)" : ""}${isGuarded ? " (Garde)" : ""}${statusMsg}.${thornsMsg}`);
 
     if (ally.isPlayer && ally.hp <= 0 && Math.random() < 0.12) {
       ally.hp = 1;
@@ -372,6 +388,13 @@ export function executeEnemyTurn(enemyIndex) {
     if (allAlliesDead(c)) {
       triggerFinishCombat(false);
       return;
+    }
+    if (allEnemiesDead(c)) {
+      triggerFinishCombat(true);
+      return;
+    }
+    if (e.hp <= 0) {
+      break;
     }
   }
 }

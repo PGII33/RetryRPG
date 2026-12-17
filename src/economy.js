@@ -2,7 +2,7 @@ import { GAME_CONFIG, ELEMENTS, CLASSES, ITEMS, COMPANIONS, ELEMENTALS } from ".
 import { notify, statName, fmtGold, item, itemName, countAlchemistIngredients } from "./game-helpers.js";
 import { save, persist, runState, qty, removeItem, grantRunItem, combat, rollCompanionShopStock, eligibleShopItems, rollShopStock } from "./state.js";
 import { totals } from "./formulas.js";
-import { elementalStats } from "./progression.js";
+import { elementalStats, scaledAllyCost } from "./progression.js";
 import { canUseClassItem } from "./activities.js";
 import { log, gainStat, unlockChecks, chooseClass } from "./actions.js";
 import { renderGame } from "./ui.js";
@@ -107,7 +107,7 @@ export function buyCompanion(id) {
   if (Array.isArray(r.companionShopStock)) {
     r.companionShopStock = r.companionShopStock.filter(cid => cid !== id);
   }
-  log(`Contrat signé : ${comp.name} rejoint vos alliés (-${fmtGold(comp.unlockCost, "or")}, ${fmtGold(comp.combatCost)}/combat).`);
+  log(`Contrat signé : ${comp.name} rejoint vos alliés (-${fmtGold(comp.unlockCost, "or")}, ${fmtGold(scaledAllyCost(comp.combatCost, r))}/combat).`);
   persist();
   renderGame();
 }

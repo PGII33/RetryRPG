@@ -31,7 +31,7 @@ export function registerAllUnlocksTests() {
       await expect(page.locator('[data-select-job="gambler"]')).toBeVisible();
     });
 
-    test("verifies unlock conditions for all base and hidden classes", async ({ page }) => {
+test("verifies unlock conditions for all base and hidden classes", async ({ page }) => {
       await startNewRun(page);
 
       const results = await page.evaluate(async () => {
@@ -45,6 +45,7 @@ export function registerAllUnlocksTests() {
           state.save.legacy.unlockedClasses = ["none"];
           state.save.legacy.primalHeart = false;
           state.save.run.classId = "none";
+          state.save.run.classHistory = [];
           state.save.run.inventory = { "health-potion": 1 };
           state.save.run.stats = { strength: 3, magic: 3, agility: 3, constitution: 3, knowledge: 3, luck: 3 };
           state.save.run.maxStats = { ...state.save.run.stats };
@@ -53,15 +54,18 @@ export function registerAllUnlocksTests() {
           state.save.run.discoveredZones = [];
           state.save.run.clearedZones = [];
           state.save.run.itemsFound = 0;
+          state.save.run.maxAlliesInWonCombat = 0;
           Object.keys(state.save.run.weaponMastery).forEach(k => (state.save.run.weaponMastery[k].xp = 0));
           Object.keys(state.save.run.elementMastery).forEach(k => (state.save.run.elementMastery[k].xp = 0));
-          state.save.run.techniqueMastery.poisonResistance.xp = 0;
+          Object.keys(state.save.run.techniqueMastery).forEach(k => (state.save.run.techniqueMastery[k].xp = 0));
         };
 
         const cfg = data.GAME_CONFIG;
         const scenarios = [
           { id: "warrior", setup: () => { state.save.run.stats.strength = cfg.STAT_UNLOCK; state.save.run.maxStats.strength = cfg.STAT_UNLOCK; } },
+          { id: "guardian", setup: () => { state.save.run.stats.constitution = cfg.STAT_UNLOCK; state.save.run.maxStats.constitution = cfg.STAT_UNLOCK; } },
           { id: "mage", setup: () => { state.save.run.stats.magic = cfg.STAT_UNLOCK; state.save.run.maxStats.magic = cfg.STAT_UNLOCK; } },
+          { id: "savant", setup: () => { state.save.run.stats.knowledge = cfg.STAT_UNLOCK; state.save.run.maxStats.knowledge = cfg.STAT_UNLOCK; } },
           { id: "ranger", setup: () => { state.save.run.stats.agility = cfg.STAT_UNLOCK; state.save.run.maxStats.agility = cfg.STAT_UNLOCK; } },
           {
             id: "luckyman",
@@ -94,6 +98,18 @@ export function registerAllUnlocksTests() {
               actions.useItem("dragon-scale");
             }
           },
+          { id: "colossus", wrongClass: "mage", setup: () => { state.save.run.classId = "guardian"; state.save.run.weaponMastery.unarmed.xp = cfg.EXP_UNLOCK; } },
+          {
+            id: "citadel",
+            wrongClass: "mage",
+            setup: () => {
+              state.save.run.classId = "guardian";
+              state.save.run.inventory["golem-core"] = 1;
+            },
+            trigger: () => {
+              actions.useItem("golem-core");
+            }
+          },
           { id: "fireMage", wrongClass: "warrior", setup: () => { state.save.run.classId = "mage"; state.save.run.elementMastery.fire.xp = cfg.EXP_UNLOCK; } },
           { id: "iceMage", wrongClass: "warrior", setup: () => { state.save.run.classId = "mage"; state.save.run.elementMastery.ice.xp = cfg.EXP_UNLOCK; } },
           { id: "windMage", wrongClass: "warrior", setup: () => { state.save.run.classId = "mage"; state.save.run.elementMastery.wind.xp = cfg.EXP_UNLOCK; } },
@@ -120,6 +136,22 @@ export function registerAllUnlocksTests() {
             },
             trigger: () => {
               actions.useItem("primal-heart");
+            }
+          },
+          {
+            id: "archivist",
+            wrongClass: "warrior",
+            setup: () => {
+              state.save.run.classId = "savant";
+              state.save.run.techniqueMastery.manaExpansion.xp = data.MASTERY_XP[2];
+            }
+          },
+          {
+            id: "strategist",
+            wrongClass: "warrior",
+            setup: () => {
+              state.save.run.classId = "savant";
+              state.save.run.maxAlliesInWonCombat = 2;
             }
           },
           { id: "archer", wrongClass: "warrior", setup: () => { state.save.run.classId = "ranger"; state.save.run.weaponMastery.bow.xp = cfg.EXP_UNLOCK; } },

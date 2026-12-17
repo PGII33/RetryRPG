@@ -103,6 +103,10 @@ export function formatAttackDetails(a) {
   if (a.weapon) details.push(`Arme : ${WEAPONS[a.weapon] || a.weapon}`);
   if (a.element) details.push(`Élément : ${ELEMENTS[a.element] || a.element}`);
   if (a.classId && CLASSES[a.classId]) details.push(`Classe : ${CLASSES[a.classId].name}`);
+  if (a.defenseScaling) details.push(`Scaling Défense : ×${fmtNumber(a.defenseScaling)}`);
+  if (a.knowledgeScaling) details.push(`Scaling Savoir : ×${fmtNumber(a.knowledgeScaling)}`);
+  if (a.archiveMasteryScaling) details.push(`Scaling Archives : +${fmtNumber(a.archiveMasteryScaling)} / rang cumulé`);
+  if (a.guardDamageMult) details.push(`Sous Protection : ×${fmtNumber(a.guardDamageMult)}`);
   if (a.status && a.status.length) {
     const stNames = a.status.map(s => STATUS[s] || s).join(", ");
     details.push(`Effets : ${stNames}`);

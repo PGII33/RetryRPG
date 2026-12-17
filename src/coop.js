@@ -2,7 +2,7 @@ import { ATTACKS, COOP_ENCOUNTERS } from "./game-data.js";
 import { item, countPlayerRelics } from "./game-helpers.js";
 import { runState } from "./state.js";
 import { totals, inheritedBonuses, lifeExpectancy } from "./formulas.js";
-import { attackAvailability, attackMasteryStats } from "./progression.js";
+import { attackAvailability, attackMasteryStats, archiveMasteryTotalLevel } from "./progression.js";
 
 const ICE_CONFIG = {
   iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
@@ -133,10 +133,12 @@ export function createPlayerSnapshot() {
     lifeExpectancy: lifeExpectancy(),
     gold: r.gold || 0,
     relicsCount: countPlayerRelics(r),
+    archiveMasteryLevel: archiveMasteryTotalLevel(r),
     totals: {
       strength: tot.strength,
       magicPower: tot.magicPower,
       defense: tot.defense,
+      knowledge: tot.knowledge || 0,
       attackSpeed: tot.attackSpeed,
       evasion: tot.evasion,
       accuracy: tot.accuracy,

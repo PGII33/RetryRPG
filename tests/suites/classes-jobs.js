@@ -269,5 +269,222 @@ export function registerClassesJobsTests() {
       expect(chaosResult.statuses.length).toBeGreaterThanOrEqual(1);
       expect(chaosResult.allowedStatuses).toContain(chaosResult.statuses[0]);
     });
+
+  async function runUnlockChecksAndPersist(page) {
+  await page.evaluate(async () => {
+    const { unlockChecks } = await import("/src/actions.js");
+    const { persist } = await import("/src/state.js");
+    unlockChecks();
+    persist();
+  });
+}
+
+test("guardian unlocks at 6 constitution, unarmed training is always open, and punch uses unarmed mastery", async ({ page }) => {
+  await startNewRun(page);
+  await patchSave(page, save => {
+    save.run.maxStats.constitution = 6;
+    save.run.equipment = {};
+    save.run.inventory = {};
+    save.run.weaponMastery.unarmed.xp = 0;
+  });
+  await runUnlockChecksAndPersist(page);
+  expect((await getSave(page)).legacy.unlockedClasses).toContain("guardian");
+
+  const trainingCheck = await page.evaluate(async () => {
+    const acts = await import("/src/activities.js");
+    const data = await import("/src/game-data.js");
+    return {
+      hasUnarmedTrain: acts.availableTraining().some(t => t.weapon === "unarmed"),
+      punchWeapon: data.ATTACKS.find(a => a.id === "punch")?.weapon
+    };
+  });
+  expect(trainingCheck).toEqual({ hasUnarmedTrain: true, punchWeapon: "unarmed" });
+
+  await page.getByRole("button", { name: "Combat", exact: true }).click();
+  await page.evaluate(() => { Math.random = () => 0.5; });
+  await page.locator("[data-combat-zone]").first().click();
+  await expect(page.locator('[data-attack="punch"]')).toBeEnabled();
+  await page.locator('[data-attack="punch"]').click();
+  await expect.poll(async () => (await getSave(page)).run?.weaponMastery.unarmed.xp || 0).toBeGreaterThan(0);
+});
+
+test("colossus unlocks with 20 unarmed XP and adds bluntRes; citadel drops in mines/cavern and triggers guard-amplified thorns", async ({ page }) => {
+  await startNewRun(page);
+  await patchSave(page, save => {
+    save.legacy.unlockedClasses = ["none", "guardian"];
+    save.run.classId = "guardian";
+    save.run.classHistory = ["guardian"];
+    save.run.weaponMastery.unarmed.xp = 20;
+    save.run.inventory["golem-core"] = 1;
+  });
+  await runUnlockChecksAndPersist(page);
+  expect((await getSave(page)).legacy.unlockedClasses).toContain("colossus");
+
+  const mechanics = await page.evaluate(async () => {
+    const state = await import("/src/state.js");
+    const data = await import("/src/game-data.js");
+    const acts = await import("/src/activities.js");
+    const formulas = await import("/src/formulas.js");
+    const dmg = await import("/src/combat-damage.js");
+    const baseBlunt = formulas.totals().bluntRes || 0;
+    state.save.run.classHistory = ["guardian", "colossus"];
+    const colossusBlunt = formulas.totals().bluntRes || 0;
+
+    const core = data.ITEMS.find(i => i.id === "golem-core");
+    const canUseCore = acts.canUseClassItem(core);
+    const minesHasCore = data.ZONES.find(z => z.id === "mines")?.reward.includes("golem-core");
+    const cavernHasCore = data.ZONES.find(z => z.id === "cavern")?.reward.includes("golem-core");
+
+    state.save.run.classHistory = ["guardian", "citadel"];
+    const ally = { isPlayer: true, statuses: [] };
+    const normalThorns = dmg.calculateCitadelThorns(ally, false, state.save.run);
+    const guardThorns = dmg.calculateCitadelThorns(ally, true, state.save.run);
+    return { bluntDelta: colossusBlunt - baseBlunt, canUseCore, minesHasCore, cavernHasCore, normalThorns, guardThorns };
+  });
+  expect(mechanics.bluntDelta).toBe(10);
+  expect(mechanics.canUseCore).toBe(true);
+  expect(mechanics.minesHasCore).toBe(true);
+  expect(mechanics.cavernHasCore).toBe(true);
+  expect(mechanics.normalThorns).toBeGreaterThan(0);
+  expect(mechanics.guardThorns).toBeGreaterThan(mechanics.normalThorns);
+});
+
+test("savant unlocks at 6 knowledge and gains access to mana study", async ({ page }) => {
+  await startNewRun(page);
+  await patchSave(page, save => {
+    save.run.maxStats.knowledge = 6;
+    save.run.classId = "savant";
+    save.run.classHistory = ["savant"];
+  });
+  await runUnlockChecksAndPersist(page);
+  expect((await getSave(page)).legacy.unlockedClasses).toContain("savant");
+
+  const studyIds = await page.evaluate(async () =>
+    (await import("/src/activities.js")).availableStudies().map(s => s.id)
+  );
+  expect(studyIds).toContain("mana");
+  expect(studyIds).not.toContain("element-fire");
+});
+
+test("archivist unlocks at archive rank Initié and scales damage cumulatively with archive mastery levels", async ({ page }) => {
+  await startNewRun(page);
+  await patchSave(page, save => {
+    save.legacy.unlockedClasses = ["none", "savant"];
+    save.run.classId = "savant";
+    save.run.classHistory = ["savant"];
+    save.run.techniqueMastery.concentration.xp = 20;
+  });
+  await runUnlockChecksAndPersist(page);
+  expect((await getSave(page)).legacy.unlockedClasses).not.toContain("archivist");
+
+  await patchSave(page, save => {
+    save.run.techniqueMastery.manaExpansion.xp = 20;
+    save.run.techniqueMastery.manaHeart.xp = 5;
+  });
+  await runUnlockChecksAndPersist(page);
+  expect((await getSave(page)).legacy.unlockedClasses).toContain("archivist");
+
+  const scaling = await page.evaluate(async () => {
+    const state = await import("/src/state.js");
+    const prog = await import("/src/progression.js");
+    const data = await import("/src/game-data.js");
+    const atk = data.ATTACKS.find(a => a.id === "archivist-tome");
+    const totalLvl = prog.archiveMasteryTotalLevel(state.save.run);
+    const p1 = prog.effectiveAttackPower(state.save.run, atk, {}, 30);
+    state.save.run.techniqueMastery.arcaneResonance.xp = 20;
+    const p2 = prog.effectiveAttackPower(state.save.run, atk, {}, 30);
+    return { totalLvl, delta: p2 - p1 };
+  });
+  expect(scaling.totalLvl).toBe(3);
+  expect(scaling.delta).toBe(8);
+});
+
+test("strategist unlocks only after winning with >= 2 active non-player allies and discounts costs consistently", async ({ page }) => {
+  await startNewRun(page);
+
+  const setupAllies = () =>
+    page.evaluate(async () => {
+      const data = await import("/src/game-data.js");
+      const state = await import("/src/state.js");
+      const ui = await import("/src/ui.js");
+      const compId = data.COMPANIONS[0]?.id;
+      const elem = data.ELEMENTALS[0];
+      if (!compId || !elem) throw new Error("Compagnon ou élémentaire manquant dans game-data.js");
+      state.save.legacy.unlockedClasses = ["none", "savant"];
+      state.save.run.classId = "savant";
+      state.save.run.classHistory = ["savant"];
+      state.save.run.unlockedCompanions = [compId];
+      state.save.run.selectedCompanions = [compId];
+      state.save.run.unlockedElementals = [elem.id];
+      state.save.run.selectedElementals = [elem.id];
+      state.save.run.elementMastery[elem.element].xp = 5;
+      state.save.run.allyAutoModes = { player: false, [compId]: false, [elem.id]: false };
+      state.save.run.gold = 200;
+      state.save.run.mana = 100;
+      state.persist();
+      ui.renderGame();
+      return { compId, elemId: elem.id };
+    });
+
+  await setupAllies();
+  await page.getByRole("button", { name: "Combat", exact: true }).click();
+  await page.locator('[data-combat-zone="forest"]').click();
+  expect((await getSave(page)).legacy.unlockedClasses).not.toContain("strategist");
+
+  // Défaite : la run est terminée (run === null) et Stratège reste verrouillé
+  await page.evaluate(async () => {
+    const combatMod = await import("/src/combat.js");
+    combatMod.finishCombat(false);
+  });
+  const afterDefeat = await getSave(page);
+  expect(afterDefeat.run).toBeNull();
+  expect(afterDefeat.legacy.unlockedClasses).not.toContain("strategist");
+
+  // Nouvelle run pour tester la victoire avec >= 2 alliés actifs
+  await page.evaluate(() => localStorage.clear());
+  await page.goto("/");
+  await startNewRun(page);
+  const { compId, elemId } = await setupAllies();
+  await page.getByRole("button", { name: "Combat", exact: true }).click();
+  await page.locator('[data-combat-zone="forest"]').click();
+  await page.evaluate(async () => {
+    const combatMod = await import("/src/combat.js");
+    combatMod.finishCombat(true);
+  });
+  const afterWin = await getSave(page);
+  expect(afterWin.run.maxAlliesInWonCombat).toBeGreaterThanOrEqual(2);
+  expect(afterWin.legacy.unlockedClasses).toContain("strategist");
+
+  await patchSave(page, save => {
+    save.run.classId = "strategist";
+    save.run.classHistory = ["savant", "strategist"];
+    save.run.gold = 200;
+    save.run.mana = 100;
+  });
+  const check = await page.evaluate(async ({ cId, eId }) => {
+    const data = await import("/src/game-data.js");
+    const prog = await import("/src/progression.js");
+    const state = await import("/src/state.js");
+    const dmg = await import("/src/combat-damage.js");
+    const comp = data.COMPANIONS.find(c => c.id === cId);
+    const elem = data.ELEMENTALS.find(e => e.id === eId);
+    const expectedMerc = prog.scaledAllyCost(comp.combatCost || 0, state.save.run);
+    const elemCost = prog.elementalStats(elem, state.save.run).combatManaCost;
+    const allyCost = dmg.computeAttackStatsForAlly(
+      { isCompanion: true, mana: 50, maxHp: 50, hp: 50 },
+      { id: "t", mana: 8, power: 10, type: "magic" },
+      state.save.run
+    ).cost;
+    return { expectedMerc, elemCost, allyCost, mult: prog.allyCostMultiplier(state.save.run) };
+  }, { cId: compId, eId: elemId });
+  expect(check.mult).toBe(0.75);
+  expect(check.allyCost).toBe(6);
+
+  await page.getByRole("button", { name: "Combat", exact: true }).click();
+  await expect(page.locator("#tab-content")).toContainText("Stratège -25 %");
+  await page.locator('[data-combat-zone="forest"]').click();
+  await expect.poll(async () => (await getSave(page)).run.gold).toBe(200 - check.expectedMerc);
+  await expect.poll(async () => (await getSave(page)).run.mana).toBe(100 - check.elemCost);
+});
   });
 }

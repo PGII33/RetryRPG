@@ -1,4 +1,4 @@
-import { MASTERY_LEVELS, MASTERY_XP, MASTERY_DOMAINS, WEAPONS, ELEMENTS, CLASSES, ATTACKS, CLASS_STARTING_EQUIPMENT, TECHNIQUE_IDS } from "./game-data.js";
+import { MASTERY_LEVELS, MASTERY_XP, MASTERY_DOMAINS, WEAPONS, ELEMENTS, CLASSES, ATTACKS, CLASS_STARTING_EQUIPMENT, TECHNIQUE_IDS, ARCHIVE_TECHNIQUE_IDS } from "./game-data.js";
 import { fmtNumber, item, countPlayerRelics } from "./game-helpers.js";
 
 export const DEFAULT_RANK_CURVE = [1, 2, 3, 4, 5, 6, 7];
@@ -10,6 +10,8 @@ export const CLASS_EVOLUTION_STATS = {
   reaver: [{ strength: 0.5 }, { strength: 0.5, agility: 0.5 }],
   bloodBerserker: [{ strength: 0.5 }, { strength: 0.5, constitution: 0.5 }],
   dragonSlayer: [{ strength: 0.5 }, { strength: 0.5, constitution: 0.5 }],
+  colossus: [{ constitution: 0.5 }, { constitution: 0.5, strength: 0.5 }],
+  citadel: [{ constitution: 0.5 }, { constitution: 0.5, strength: 0.5 }],
   archer: [{ agility: 0.5 }, { agility: 0.5, strength: 0.5 }],
   rogue: [{ agility: 0.5 }, { agility: 0.5, luck: 0.5 }],
   relicHunter: [{ agility: 0.5 }, { agility: 0.5, knowledge: 0.5 }],
@@ -22,6 +24,8 @@ export const CLASS_EVOLUTION_STATS = {
   darkMage: [{ magic: 0.5 }, { magic: 0.5, knowledge: 0.5 }],
   chronomancer: [{ magic: 0.5 }, { magic: 0.5, knowledge: 0.5 }],
   primordial: [{ magic: 0.5 }, { magic: 0.5, knowledge: 0.5 }],
+  archivist: [{ knowledge: 0.5 }, { knowledge: 0.5, magic: 0.5 }],
+  strategist: [{ knowledge: 0.5 }, { knowledge: 0.5, constitution: 0.5 }],
   richman: [{ luck: 0.5 }, { luck: 0.5, strength: 0.5 }],
   fateProdigy: [{ luck: 0.5 }, { luck: 0.5, magic: 0.5 }],
   fortuneOracle: [{ luck: 0.5 }, { luck: 0.5, knowledge: 0.5 }],
@@ -226,6 +230,36 @@ export function computeLifeExpectancyBonus(lifeExp = 30, age = 16) {
   return +((lifeExp || 30) * 0.2 + remaining * 0.35).toFixed(2);
 }
 
+export function hasClassInHistory(run, classId) {
+  return Boolean(classId && classProgressionHistory(run).includes(classId));
+}
+
+export function archiveMasteryTotalLevel(run) {
+  if (!run) return 0;
+  return ARCHIVE_TECHNIQUE_IDS.reduce(
+    (sum, id) => sum + level(run.techniqueMastery?.[id]?.xp || 0),
+    0
+  );
+}
+
+export function classPassiveBonuses(run) {
+  const out = {};
+  if (hasClassInHistory(run, "colossus")) {
+    out.bluntRes = (out.bluntRes || 0) + 10;
+  }
+  return out;
+}
+
+export function allyCostMultiplier(run) {
+  return hasClassInHistory(run, "strategist") ? 0.75 : 1;
+}
+
+export function scaledAllyCost(cost, run) {
+  const base = Number(cost) || 0;
+  if (base <= 0) return 0;
+  return Math.max(0, Math.round(base * allyCostMultiplier(run)));
+}
+
 export function effectiveAttackPower(run, attack, statsTotals = null, lifeExp = null) {
   const base = attackMasteryStats(run, attack).power;
   if (!run || !attack) return base;
@@ -233,10 +267,17 @@ export function effectiveAttackPower(run, attack, statsTotals = null, lifeExp = 
   const luckBonus = attack.luckScaling ? luck * attack.luckScaling : 0;
   const relicBonus = attack.relicScaling ? countPlayerRelics(run) * attack.relicScaling : 0;
   const goldBonus = attack.goldScaling ? Math.min(40, (run.gold || 0) * attack.goldScaling) : 0;
+  const defense = statsTotals?.defense ?? (run.stats?.constitution || 0);
+  const defenseBonus = attack.defenseScaling ? defense * attack.defenseScaling : 0;
+  const knowledge = statsTotals?.knowledge ?? (run.stats?.knowledge || 0);
+  const knowledgeBonus = attack.knowledgeScaling ? knowledge * attack.knowledgeScaling : 0;
+  const archiveBonus = attack.archiveMasteryScaling
+    ? archiveMasteryTotalLevel(run) * attack.archiveMasteryScaling
+    : 0;
   const lifeExpBonus = attack.lifeExpectancyScaling
     ? computeLifeExpectancyBonus(lifeExp ?? 30, run.age ?? 16)
     : 0;
-  return +(base + luckBonus + relicBonus + goldBonus + lifeExpBonus).toFixed(2);
+  return +(base + luckBonus + relicBonus + goldBonus + defenseBonus + knowledgeBonus + archiveBonus + lifeExpBonus).toFixed(2);
 }
 
 export function elementalStats(elemental, run = null) {
@@ -246,6 +287,7 @@ export function elementalStats(elemental, run = null) {
   const scale = 1 + affinityLevel * 0.25;
   const hp = Math.round(elemental.baseHp * scale);
   const mana = Math.round(elemental.baseMana * (1 + affinityLevel * 0.15));
+  const rawCombatManaCost = Math.round(elemental.baseCombatMana * (1 + affinityLevel * 0.35));
   return {
     affinityLevel,
     affinityLabel: MASTERY_LEVELS[affinityLevel],
@@ -259,7 +301,7 @@ export function elementalStats(elemental, run = null) {
     power: Math.round(elemental.basePower * scale),
     magicPower: Math.round(elemental.baseMagicPower * scale),
     unlockManaCost: Math.round(elemental.baseUnlockMana * (1 + Math.max(0, affinityLevel - 1) * 0.25)),
-    combatManaCost: Math.round(elemental.baseCombatMana * (1 + affinityLevel * 0.35))
+    combatManaCost: scaledAllyCost(rawCombatManaCost, run)
   };
 }
 

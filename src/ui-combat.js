@@ -2,7 +2,7 @@ import { STATS, STAT_LABELS, WEAPONS, ELEMENTS, ZONES, ATTACKS, COMPANIONS, ELEM
 import { esc, fmtGold, fmtNumber, statName, itemName } from "./game-helpers.js";
 import { save, combat, equippedBonuses } from "./state.js";
 import { totals, masteryText, level, fmtPassiveValues, lifeExpectancy } from "./formulas.js";
-import { attackAvailability, classProgressionHistory, hasEquippedWeapon, attackMasteryStats, effectiveAttackPower, elementalStats } from "./progression.js";
+import { attackAvailability, classProgressionHistory, hasEquippedWeapon, attackMasteryStats, effectiveAttackPower, elementalStats, allyCostMultiplier, scaledAllyCost } from "./progression.js";
 import { coopState, isCoopConnected } from "./coop.js";
 import { zoneCard, effectiveAttackCost, formatAttackCost, attackTagsMarkup, formatAttackDetails } from "./ui-shared.js";
 
@@ -15,9 +15,11 @@ function companionSelectorMarkup() {
   const selected = (r.selectedCompanions || []).filter(id => unlocked.includes(id));
   const selectedElems = (r.selectedElementals || []).filter(id => unlockedElems.includes(id));
   const totalSelected = selected.length + selectedElems.length;
+  const hasStrategistDiscount = allyCostMultiplier(r) < 1;
+  const discountTag = hasStrategistDiscount ? ' <span class="tag">Stratège -25 %</span>' : "";
   const totalUpkeep = selected.reduce((sum, id) => {
     const comp = COMPANIONS.find(c => c.id === id);
-    return sum + (comp?.combatCost || 0);
+    return sum + scaledAllyCost(comp?.combatCost || 0, r);
   }, 0);
   const totalManaUpkeep = selectedElems.reduce((sum, id) => {
     const elem = ELEMENTALS.find(e => e.id === id);
@@ -34,9 +36,10 @@ function companionSelectorMarkup() {
   const mercenaryCards = hiredCompanions.map(c => {
     const isSelected = selected.includes(c.id);
     const isAuto = typeof r.allyAutoModes?.[c.id] === "boolean" ? r.allyAutoModes[c.id] : c.auto;
+    const combatCost = scaledAllyCost(c.combatCost || 0, r);
     return `<article class="zone-card${isSelected ? " selected-card" : ""}">
       <header><strong>${esc(c.name)}</strong><span class="tag">${esc(c.role)} · Vit. ${c.speed}</span></header>
-      <p>${esc(c.description)}<br><small class="muted">PV ${c.maxHp} · Mana ${c.maxMana} · Déf. ${c.defense} · Solde : <b>${fmtGold(c.combatCost)}/combat</b></small></p>
+      <p>${esc(c.description)}<br><small class="muted">PV ${c.maxHp} · Mana ${c.maxMana} · Déf. ${c.defense} · Solde : <b>${fmtGold(combatCost)}/combat</b>${hasStrategistDiscount ? " (-25 %)" : ""}</small></p>
       <div class="inline-actions">
         <button class="mini-button" data-toggle-companion="${c.id}">${isSelected ? "Retirer" : "Embarquer"}</button>
         <button class="secondary-button mini-button" data-toggle-ally-auto="${c.id}">Auto : ${isAuto ? "ON" : "OFF"}</button>
@@ -50,7 +53,7 @@ function companionSelectorMarkup() {
     const isAuto = typeof r.allyAutoModes?.[el.id] === "boolean" ? r.allyAutoModes[el.id] : el.auto;
     return `<article class="zone-card${isSelected ? " selected-card" : ""}">
       <header><strong>${esc(el.name)}</strong><span class="tag">${esc(st.affinityLabel)} (niv. ${st.affinityLevel}) · Vit. ${st.speed}</span></header>
-      <p>${esc(el.description)}<br><small class="muted">PV ${fmtNumber(st.maxHp)} · Mana ${fmtNumber(st.maxMana)} · Puiss. mag. ${fmtNumber(st.magicPower)} · Déf. ${fmtNumber(st.defense)} · Coût : <b>${fmtNumber(st.combatManaCost)} mana/combat</b></small></p>
+      <p>${esc(el.description)}<br><small class="muted">PV ${fmtNumber(st.maxHp)} · Mana ${fmtNumber(st.maxMana)} · Puiss. mag. ${fmtNumber(st.magicPower)} · Déf. ${fmtNumber(st.defense)} · Coût : <b>${fmtNumber(st.combatManaCost)} mana/combat</b>${hasStrategistDiscount ? " (-25 %)" : ""}</small></p>
       <div class="inline-actions">
         <button class="mini-button" data-toggle-elemental="${el.id}">${isSelected ? "Retirer" : "Invoquer au combat"}</button>
         <button class="secondary-button mini-button" data-toggle-ally-auto="${el.id}">Auto : ${isAuto ? "ON" : "OFF"}</button>
@@ -59,7 +62,7 @@ function companionSelectorMarkup() {
   }).join("");
 
   return `<div class="panel">
-    <h2>Alliés et invocations (${totalSelected})</h2>
+    <h2>Alliés et invocations (${totalSelected})${discountTag}</h2>
     <p class="muted">Sélectionnez les alliés (mercenaires ou élémentaires) qui combattront à vos côtés. Coût par combat : <b>${fmtGold(totalUpkeep)}</b> (Or : <b>${fmtGold(r.gold || 0)}</b>) · <b>${fmtNumber(totalManaUpkeep)} mana</b> (Mana : <b>${fmtNumber(Math.floor(r.mana || 0))}</b>).</p>
     <div class="zone-grid">${mercenaryCards}${elementalCards}</div>
   </div>`;
@@ -215,14 +218,15 @@ function enemyCardMarkup(e, idx, c) {
 
 function companionAttackCard(a, ally) {
   if (!a) return "";
-  const cost = a.mana || 0;
+  const cost = scaledAllyCost(a.mana || 0, save.run);
+  const hasDiscount = allyCostMultiplier(save.run) < 1 && (a.mana || 0) > 0;
   const hasMana = ally.mana >= cost;
   const power = ally.isElemental
     ? Math.round((a.power || 0) * (1 + (ally.affinityLevel || 0) * 0.15))
     : (a.power || 0);
   return `<article class="attack-card${hasMana ? "" : " locked"}" data-attack-card="${a.id}">
     <strong>${esc(a.name)}</strong>
-    <small>${a.damage || a.type} · puissance ${power} · Précision : ${a.accuracy || 92}% · ${fmtNumber(cost)} mana</small>
+    <small>${a.damage || a.type} · puissance ${power} · Précision : ${a.accuracy || 92}% · ${fmtNumber(cost)} mana${hasDiscount ? " (-25 %)" : ""}</small>
     ${attackTagsMarkup(a)}
     <p>${esc(a.desc)}</p>
     ${hasMana ? "" : `<small class="danger">Mana insuffisant (${fmtNumber(cost)} requis)</small>`}
@@ -295,9 +299,15 @@ export function attackCard(a) {
   const stats = attackMasteryStats(save.run, a);
   const power = effectiveAttackPower(save.run, a, totals(), lifeExpectancy());
   const levelBadge = (!a.classId && (a.weapon || a.element)) ? ` · ${stats.levelLabel}` : "";
+  const scalingNotes = [];
+  if (a.defenseScaling) scalingNotes.push(`Déf. ×${fmtNumber(a.defenseScaling)}`);
+  if (a.knowledgeScaling) scalingNotes.push(`Sav. ×${fmtNumber(a.knowledgeScaling)}`);
+  if (a.archiveMasteryScaling) scalingNotes.push(`Archives +${fmtNumber(a.archiveMasteryScaling)}/rang`);
+  if (a.guardDamageMult) scalingNotes.push(`Protection ×${fmtNumber(a.guardDamageMult)}`);
+  const scalingBadge = scalingNotes.length ? `<small class="muted">${esc(scalingNotes.join(" · "))}</small>` : "";
   const check = attackAvailability(save.run, a, cost);
   const lockNote = !check.available ? `<small class="danger">${esc(check.reasons.join(" · "))}</small>` : "";
-  return `<article class="attack-card${check.available ? "" : " locked"}" data-attack-card="${a.id}"><strong>${esc(a.name)}${levelBadge}</strong><small>${a.damage || a.type} · puissance ${power} · Précision : ${stats.accuracy}% · ${formatAttackCost(a)}</small>${attackTagsMarkup(a)}<p>${esc(a.desc)}</p>${lockNote}<button class="mini-button" data-attack="${a.id}" ${check.available ? "" : "disabled"}>Utiliser</button></article>`;
+  return `<article class="attack-card${check.available ? "" : " locked"}" data-attack-card="${a.id}"><strong>${esc(a.name)}${levelBadge}</strong><small>${a.damage || a.type} · puissance ${power} · Précision : ${stats.accuracy}% · ${formatAttackCost(a)}</small>${scalingBadge}${attackTagsMarkup(a)}<p>${esc(a.desc)}</p>${lockNote}<button class="mini-button" data-attack="${a.id}" ${check.available ? "" : "disabled"}>Utiliser</button></article>`;
 }
 
 export function lockedAttackCard(a) {

@@ -3,7 +3,7 @@ import { ENEMY_STATUS_EFFECTS, PLAYER_STATUS_EFFECTS } from "./status-config.js"
 import { countPlayerRelics } from "./game-helpers.js";
 import { save } from "./state.js";
 import { totals, inheritedBonuses, inheritedDomainBonuses, lifeExpectancy } from "./formulas.js";
-import { attackAvailability, attackMasteryStats, computeLifeExpectancyBonus } from "./progression.js";
+import { archiveMasteryTotalLevel, attackAvailability, attackMasteryStats, computeLifeExpectancyBonus, hasClassInHistory, scaledAllyCost } from "./progression.js";
 import { hasPlayerStatus, hasEnemyStatus } from "./combat-statuses.js";
 
 export function allyTotals(ally) {
@@ -13,6 +13,7 @@ export function allyTotals(ally) {
     strength: ally.power || 8,
     magicPower: ally.magicPower || 4,
     defense: ally.defense || 5,
+    knowledge: 0,
     attackSpeed: ally.speed || 10,
     evasion: 6,
     accuracy: 85,
@@ -33,14 +34,14 @@ export function allyTotals(ally) {
   };
 }
 
-export function computeAttackStatsForAlly(ally, a) {
+export function computeAttackStatsForAlly(ally, a, run = save.run) {
   const blindPenalty = hasPlayerStatus(ally, "blind")
     ? (PLAYER_STATUS_EFFECTS.blind?.accuracyPenalty ?? 25)
     : 0;
   const applyBlind = s => (blindPenalty ? { ...s, accuracy: Math.max(0, (s.accuracy ?? 95) - blindPenalty) } : s);
 
   if (ally.isPlayer) {
-    const r = save.run;
+    const r = run;
     const inherited = inheritedBonuses();
     const stats = applyBlind(attackMasteryStats(r, a));
     const cost = Math.max(0, Math.ceil(stats.mana * (1 - (inherited.manaEfficiency || 0) / 100)));
@@ -61,7 +62,7 @@ export function computeAttackStatsForAlly(ally, a) {
       levelLabel: "",
       available: true
     };
-    const weaponOk = !a.weapon || (ally.snapshot.equippedWeapons || []).includes(a.weapon);
+    const weaponOk = !a.weapon || a.weapon === "unarmed" || (ally.snapshot.equippedWeapons || []).includes(a.weapon);
     const manaOk = ally.mana >= det.mana;
     const hpCostAmount = a.hpCost ? Math.max(1, Math.round((ally.maxHp || 100) * a.hpCost)) : 0;
     const hpOk = !hpCostAmount || ally.hp > hpCostAmount;
@@ -78,8 +79,7 @@ export function computeAttackStatsForAlly(ally, a) {
       check: { available: weaponOk && manaOk && hpOk, reasons }
     };
   }
-  // Companion / Elemental
-  const cost = a.mana || 0;
+  const cost = scaledAllyCost(a.mana || 0, run);
   const manaOk = ally.mana >= cost;
   const hpCostAmount = a.hpCost ? Math.max(1, Math.round((ally.maxHp || 100) * a.hpCost)) : 0;
   const hpOk = !hpCostAmount || ally.hp > hpCostAmount;
@@ -110,6 +110,11 @@ export function calculateAllyDamage(ally, target, attack, attackContext, run = s
     : 0;
   const goldSource = ally.isPlayer ? (run?.gold || 0) : (ally.snapshot?.gold || 0);
   const goldBonus = attack.goldScaling ? Math.min(40, goldSource * attack.goldScaling) : 0;
+  const defenseBonus = attack.defenseScaling ? (tot.defense || 0) * attack.defenseScaling : 0;
+  const knowledgeBonus = attack.knowledgeScaling ? (tot.knowledge || 0) * attack.knowledgeScaling : 0;
+  const archiveBonus = attack.archiveMasteryScaling
+    ? (ally.isPlayer ? archiveMasteryTotalLevel(run) : (ally.snapshot?.archiveMasteryLevel || 0)) * attack.archiveMasteryScaling
+    : 0;
   const lifeExpBonus = attack.lifeExpectancyScaling
     ? computeLifeExpectancyBonus(
         ally.isPlayer ? lifeExpectancy() : (ally.snapshot?.lifeExpectancy || 30),
@@ -123,10 +128,17 @@ export function calculateAllyDamage(ally, target, attack, attackContext, run = s
     (attack.luckScaling ? (tot.luck || 0) * attack.luckScaling : 0) +
     relicBonus +
     goldBonus +
+    defenseBonus +
+    knowledgeBonus +
+    archiveBonus +
     lifeExpBonus +
     (weaponLegacy.damage || 0) +
     (inherited.damage || 0);
 
+  if (attack.guardDamageMult && attack.guardDamageMult > 1 && hasPlayerStatus(ally, "guard")) {
+    damage *= attack.guardDamageMult;
+    notes.push(`Protection amplifie la frappe (×${attack.guardDamageMult}).`);
+  }
   const hpMult = attack.hpDamageMult || (attack.hpCost ? +(1 + attack.hpCost * 4).toFixed(2) : 1);
   if (hpMult > 1) {
     damage *= hpMult;
@@ -208,4 +220,12 @@ export function calculateEnemyDamage(enemy, ally, attack, zoneDifficulty = 1) {
     : enemyDamage;
 
   return { damageTaken, isSlowed, isGuarded, isBlinded, accuracy };
+}
+
+export function calculateCitadelThorns(ally, isGuarded = false, run = save.run) {
+  if (!ally?.isPlayer || !hasClassInHistory(run, "citadel")) return 0;
+  const tot = allyTotals(ally);
+  const base = Math.max(1, (tot.defense || 0) * 0.6 + Math.max(0, tot.earthRes || 0) * 0.4);
+  const guarded = isGuarded || hasPlayerStatus(ally, "guard");
+  return Math.max(1, Math.round(base * (guarded ? 1.75 : 1)));
 }

@@ -10,7 +10,7 @@ export function registerLifecycleUiTests() {
       await page.reload();
 
       await expect(page.locator("#create-screen")).toBeVisible();
-      await expect(page.locator("#class-options input")).toHaveCount(5);
+      await expect(page.locator("#class-options input")).toHaveCount(7);
       await expect(page.locator("#job-options input")).toHaveCount(7);
       expect(pageErrors).toEqual([]);
     });

@@ -2,8 +2,8 @@ import { COMPANIONS, ELEMENTALS, ZONES, BASE_WIN_XP, BASE_DIFFICULTY_BONUS_XP } 
 import { notify, fmtGold, fmtNumber, item, itemName } from "./game-helpers.js";
 import { save, combat, setCombat, persist, runState, addItem } from "./state.js";
 import { totals } from "./formulas.js";
-import { elementalStats } from "./progression.js";
-import { gainClassXp, advanceYear, die, log, addShopItem, completeAction, spendGold } from "./actions.js";
+import { elementalStats, scaledAllyCost } from "./progression.js";
+import { gainClassXp, advanceYear, die, log, addShopItem, completeAction, spendGold, unlockChecks } from "./actions.js";
 import { sendCoopState, sendCoopFinish } from "./coop.js";
 import { renderGame } from "./ui.js";
 import { attachCombatGetters, enemiesForZone, buildPlayerAlly, buildCompanionAlly, buildElementalAlly } from "./combat-units.js";
@@ -29,7 +29,7 @@ export function startCombat(zoneId, force = false) {
   const selectedConfigs = validSelectedIds
     .map(cid => COMPANIONS.find(c => c.id === cid))
     .filter(Boolean);
-  const totalMercenaryCost = selectedConfigs.reduce((sum, c) => sum + (c.combatCost || 0), 0);
+  const totalMercenaryCost = selectedConfigs.reduce((sum, c) => sum + scaledAllyCost(c.combatCost || 0, r), 0);
 
   const unlockedElems = r.unlockedElementals || [];
   const validSelectedElemIds = (r.selectedElementals || [])
@@ -68,7 +68,7 @@ export function startCombat(zoneId, force = false) {
   const unpaidNames = [];
   let paidTotal = 0;
   for (const comp of selectedConfigs) {
-    const cost = comp.combatCost || 0;
+    const cost = scaledAllyCost(comp.combatCost || 0, r);
     if ((r.gold || 0) >= cost) {
       spendGold(cost);
       paidTotal += cost;
@@ -156,6 +156,11 @@ export function finishCombat(win) {
     e.statuses = [];
   });
   if (r) r.statuses = [];
+  if (win && r) {
+    const activeNonPlayerAllies = (c.allies || []).filter(u => !u.isPlayer && (u.isCompanion || u.isElemental)).length;
+    r.maxAlliesInWonCombat = Math.max(r.maxAlliesInWonCombat || 0, activeNonPlayerAllies);
+    unlockChecks();
+  }
 
   if (!win) {
     c.log.unshift(`Défaite dans ${z.name} contre ${enemyNames}.`);

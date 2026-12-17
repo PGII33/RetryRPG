@@ -58,6 +58,7 @@ export function newRun() {
     itemsFound: 0,
     materials: 0,
     ingredients: 0,
+    maxAlliesInWonCombat: 0,
     shopStock: rollShopStock(),
     companionShopStock: rollCompanionShopStock([]),
     learned: ["punch"],
@@ -93,6 +94,9 @@ export function normalizeRun(r) {
   r.discoveredZones ||= [];
   r.clearedZones ||= [];
   r.goldSpent ||= 0;
+  r.maxAlliesInWonCombat = Number.isFinite(r.maxAlliesInWonCombat) && r.maxAlliesInWonCombat >= 0
+    ? Math.floor(r.maxAlliesInWonCombat)
+    : 0;
   r.log ||= [];
   r.statuses ||= [];
   r.classXPById ||= {};

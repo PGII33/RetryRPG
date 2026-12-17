@@ -448,7 +448,7 @@ export function registerActionsEconomyTests() {
 
 
 
-    test("rotates mercenary shop up to 3 unlocked companions every 10 years (#67)", async ({ page }) => {
+test("rotates mercenary shop up to 3 unlocked companions every 10 years (#67)", async ({ page }) => {
       await startNewRun(page);
 
       // Début : au plus 3 mercenaires distincts proposés
@@ -478,7 +478,17 @@ export function registerActionsEconomyTests() {
 
       // Si tous les mercenaires sont débloqués -> 0 affiché
       await patchSave(page, save => {
+        save.legacy.heritageDomains ||= {};
+        save.legacy.heritageDomains.timeMastery = {
+          currentLevel: 0,
+          lastLevel: 20,
+          lastXp: 0,
+          lastAcquired: {},
+          lastCharacter: "",
+          permanent: {}
+        };
         save.run.age = 29;
+        save.run.diseases = [];
         save.run.unlockedCompanions = ["lyra", "kael", "sylva", "ignis"];
       });
 

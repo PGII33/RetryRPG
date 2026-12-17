@@ -35,7 +35,7 @@ export const STUDIES = [
     description: "Comprendre les flux de mana et préparer les techniques arcaniques.",
     cost: 20,
     gains: { magic: 0.50, knowledge: 0.15 },
-    available: r => isClassOrSubclassOf(r.classId, "mage")
+    available: r => isClassOrSubclassOf(r.classId, "mage") || isClassOrSubclassOf(r.classId, "savant")
   },
   ...Object.entries(ELEMENTS).map(([id, name]) => ({
     id: `element-${id}`,
@@ -56,16 +56,14 @@ export const TRAINING = [
     description: "Renforcer Force, Agilité et Constitution.",
     gains: { strength: 0.22, agility: 0.16, constitution: 0.22 }
   },
-  ...Object.entries(WEAPONS)
-    .filter(([id]) => id !== "unarmed")
-    .map(([id, name]) => ({
-      id: `weapon-${id}`,
-      category: "Techniques de combat",
-      name: `S'entraîner : ${name}`,
-      description: `Améliorer la maîtrise des ${name.toLowerCase()} et débloquer des techniques.`,
-      weapon: id,
-      gains: { strength: 0.1, agility: 0.1 }
-    })),
+  ...Object.entries(WEAPONS).map(([id, name]) => ({
+    id: `weapon-${id}`,
+    category: "Techniques de combat",
+    name: `S'entraîner : ${name}`,
+    description: `Améliorer la maîtrise des ${name.toLowerCase()} et débloquer des techniques.`,
+    weapon: id,
+    gains: { strength: 0.1, agility: 0.1 }
+  })),
   {
     id: "concentration",
     category: "Techniques magiques",
@@ -129,7 +127,7 @@ export function availableTraining() {
   return TRAINING.filter(activity => {
     if (activity.id === "physical") return true;
     if (activity.weapon) {
-      return hasEquippableWeapon(activity.weapon);
+      return activity.weapon === "unarmed" || hasEquippableWeapon(activity.weapon);
     }
     if (activity.magicOnly) {
       return isClassOrSubclassOf(classId, "mage");
@@ -395,6 +393,7 @@ export function canEquipItem(equipmentItem) {
 }
 
 export function hasEquippableWeapon(weapon) {
+  if (weapon === "unarmed") return true;
   const equippedIds = Object.values(save.run?.equipment || {});
   return ITEMS.some(
     i =>

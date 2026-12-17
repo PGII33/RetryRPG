@@ -1,7 +1,7 @@
 import { CLASSES, JOBS, STATS, STAT_LABELS, PASSIVE_LABELS, WEAPONS, ELEMENTS, MASTERY_DOMAINS } from "./game-data.js";
 import { fmtNumber, statName } from "./game-helpers.js";
 import { save, equippedBonuses } from "./state.js";
-import { level, heritageProgress, heritageAcquired, skillLevelBonuses } from "./progression.js";
+import { level, heritageProgress, heritageAcquired, skillLevelBonuses, classPassiveBonuses } from "./progression.js";
 
 export function historicalLevel(id) {
   return save.legacy.heritageDomains?.[id]?.lastLevel || level(save.legacy.masteryBonuses?.[id]?.bestXp || 0);
@@ -71,8 +71,9 @@ export function totals() {
   Object.entries(eq).forEach(([k, v]) => (s[k] = (s[k] || 0) + v));
   const inherited = inheritedBonuses();
   const skill = skillLevelBonuses(r);
+  const classPassives = classPassiveBonuses(r);
 
-  return {
+  const out = {
     ...s,
     accuracy: 80 + s.agility * 2 + (eq.accuracy || 0) + (inherited.accuracy || 0) + (skill.accuracy || 0),
     evasion: 3 + s.agility + (eq.evasion || 0) + (inherited.evasion || 0) + (skill.evasion || 0),
@@ -96,6 +97,12 @@ export function totals() {
     poisonRes: (eq.poisonRes || 0) + (inherited.poisonRes || 0) + level(r.techniqueMastery?.poisonResistance?.xp || 0) * (MASTERY_DOMAINS.poisonResistance?.passive?.poisonRes || 1),
     damage: (inherited.damage || 0) + (skill.damage || 0)
   };
+
+  Object.entries(classPassives).forEach(([k, v]) => {
+    out[k] = +((out[k] || 0) + v).toFixed(2);
+  });
+
+  return out;
 }
 
 export function estimatedWork() {
