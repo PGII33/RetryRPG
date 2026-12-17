@@ -144,7 +144,7 @@ export function checkAgingMortality() {
   if (!r) return false;
   const maxAge = lifeExpectancy();
   if (r.age >= maxAge - 3 && Math.random() < 0.08 + (r.age - (maxAge - 3)) * 0.1) {
-    die("Le vieillissement probabiliste vous emporte.");
+    die("Le vieillissement vous emporte.");
     return true;
   }
   return false;
