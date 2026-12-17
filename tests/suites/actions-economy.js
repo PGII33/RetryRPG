@@ -142,6 +142,9 @@ export function registerActionsEconomyTests() {
       expect(saved.run.gold).toBe(70);
       expect(saved.run.goldSpent).toBe(30);
 
+      await patchSave(page, save => { 
+        save.run.shopStock = [{ id: "iron-sword", sold: false }];
+      });
       await page.getByRole("button", { name: "Commerce" }).click();
       await expect(page.locator("#tab-content")).toContainText("Épée de fer +2");
       await expect(page.locator("#tab-content")).toContainText("+1.2 Force, +2.4 Précision");
@@ -515,5 +518,58 @@ export function registerActionsEconomyTests() {
       expect(saved.run.unlockedCompanions).toContain("lyra");
       expect(saved.run.companionShopStock).toEqual(["kael", "sylva"]);
       expect(saved.run.unlockedElementals).toContain("elem-fire");
+    });
+
+    test("randomizes initial shop items and mercenaries from existing catalogs", async ({ page }) => {
+      await startNewRun(page);
+
+      const check = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        const data = await import("/src/game-data.js");
+
+        const eligibleIds = state.eligibleShopItems().map(i => i.id);
+        const companionIds = data.COMPANIONS.map(c => c.id);
+        const initialRun = state.save.run;
+
+        const origRandom = Math.random;
+        let firstRoll;
+        let secondRoll;
+        try {
+          Math.random = () => 0;
+          firstRoll = state.newRun();
+          Math.random = () => 0.99;
+          secondRoll = state.newRun();
+        } finally {
+          Math.random = origRandom;
+        }
+
+        return {
+          expectedShopCount: data.GAME_CONFIG.BASE_SHOP_SLOTS,
+          expectedCompanionCount: Math.min(data.GAME_CONFIG.COMPANION_SHOP_SLOTS, companionIds.length),
+          eligibleIds,
+          companionIds,
+          initialShop: initialRun.shopStock,
+          initialCompanions: initialRun.companionShopStock,
+          firstShopIds: firstRoll.shopStock.map(e => e.id),
+          secondShopIds: secondRoll.shopStock.map(e => e.id),
+          firstCompanionIds: firstRoll.companionShopStock,
+          secondCompanionIds: secondRoll.companionShopStock
+        };
+      });
+
+      expect(check.initialShop).toHaveLength(check.expectedShopCount);
+      check.initialShop.forEach(entry => {
+        expect(check.eligibleIds).toContain(entry.id);
+        expect(entry.sold).toBe(false);
+      });
+
+      expect(check.initialCompanions).toHaveLength(check.expectedCompanionCount);
+      expect(new Set(check.initialCompanions).size).toBe(check.expectedCompanionCount);
+      check.initialCompanions.forEach(id => {
+        expect(check.companionIds).toContain(id);
+      });
+
+      expect(check.firstShopIds).not.toEqual(check.secondShopIds);
+      expect(check.firstCompanionIds).not.toEqual(check.secondCompanionIds);
     });
 }

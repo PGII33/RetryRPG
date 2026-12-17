@@ -2,17 +2,6 @@ import { GAME_CONFIG, STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, ATTACKS, CLASSE
 import { loadSave, saveGame } from "./storage.js";
 import { heritageProgress, ensureClassAttack } from "./progression.js";
 
-const DEFAULT_SHOP_ITEMS = ["iron-sword", "leather-hood", "health-potion", "old-gem"];
-
-function normalizeShopStock(stock) {
-  const source = Array.isArray(stock) && stock.length ? stock : DEFAULT_SHOP_ITEMS;
-  return source.map(entry =>
-    typeof entry === "string"
-      ? { id: entry, sold: false }
-      : { id: entry.id, sold: Boolean(entry.sold) }
-  );
-}
-
 export function newLegacy() {
   return {
     deaths: 0,
@@ -69,7 +58,7 @@ export function newRun() {
     itemsFound: 0,
     materials: 0,
     ingredients: 0,
-    shopStock: normalizeShopStock(DEFAULT_SHOP_ITEMS),
+    shopStock: rollShopStock(),
     companionShopStock: rollCompanionShopStock([]),
     learned: ["punch"],
     equippedAttacks: ["punch", null, null, null],
@@ -161,7 +150,8 @@ export function normalizeRun(r) {
     : [];
   if (!r.allyAutoModes || typeof r.allyAutoModes !== "object") r.allyAutoModes = {};
   if (typeof r.allyAutoModes.player !== "boolean") r.allyAutoModes.player = false;
-  r.shopStock = normalizeShopStock(r.shopStock);
+  const discoveredCount = Array.isArray(r.discoveredZones) ? r.discoveredZones.length : 0;
+  r.shopStock = normalizeShopStock(r.shopStock, GAME_CONFIG.BASE_SHOP_SLOTS + discoveredCount);
 
   r.masteryLevels ||= {};
   Object.keys(MASTERY_DOMAINS).forEach(id => {
@@ -347,4 +337,44 @@ function normalizeCompanionShopStock(stock, unlockedIds = []) {
   return [...new Set(
     stock.filter(id => COMPANIONS.some(c => c.id === id) && !unlockedIds.includes(id))
   )].slice(0, GAME_CONFIG.COMPANION_SHOP_SLOTS);
+}
+
+// Supprimer :
+// const DEFAULT_SHOP_ITEMS = ["iron-sword", "leather-hood", "health-potion", "old-gem"];
+
+export function eligibleShopItems() {
+  return ITEMS.filter(i => i.price && (i.kind !== "special" || i.shopEligible) && !i.craft_only);
+}
+
+export function createRandomShopEntry(candidates = eligibleShopItems()) {
+  if (!candidates.length) return null;
+  const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+  return { id: chosen.id, sold: false };
+}
+
+export function rollShopStock(
+  count = GAME_CONFIG.BASE_SHOP_SLOTS,
+  candidates = eligibleShopItems()
+) {
+  const nextStock = [];
+  if (!candidates.length || count <= 0) return nextStock;
+  for (let i = 0; i < count; i++) {
+    const entry = createRandomShopEntry(candidates);
+    if (entry) nextStock.push(entry);
+  }
+  return nextStock;
+}
+
+function normalizeShopStock(stock, count = GAME_CONFIG.BASE_SHOP_SLOTS) {
+  if (!Array.isArray(stock) || !stock.length) {
+    return rollShopStock(count);
+  }
+  const normalized = stock
+    .map(entry =>
+      typeof entry === "string"
+        ? { id: entry, sold: false }
+        : { id: entry?.id, sold: Boolean(entry?.sold) }
+    )
+    .filter(entry => typeof entry.id === "string" && ITEMS.some(i => i.id === entry.id));
+  return normalized.length ? normalized : rollShopStock(count);
 }

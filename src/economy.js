@@ -1,11 +1,13 @@
 import { GAME_CONFIG, ELEMENTS, CLASSES, ITEMS, COMPANIONS, ELEMENTALS } from "./game-data.js";
 import { notify, statName, fmtGold, item, itemName, countAlchemistIngredients } from "./game-helpers.js";
-import { save, persist, runState, qty, removeItem, grantRunItem, combat, rollCompanionShopStock } from "./state.js";
+import { save, persist, runState, qty, removeItem, grantRunItem, combat, rollCompanionShopStock, eligibleShopItems, rollShopStock } from "./state.js";
 import { totals } from "./formulas.js";
 import { elementalStats } from "./progression.js";
 import { canUseClassItem } from "./activities.js";
 import { log, gainStat, unlockChecks, chooseClass } from "./actions.js";
 import { renderGame } from "./ui.js";
+
+export { eligibleShopItems };
 
 export function spendGold(amount) {
   if (!save.run || amount <= 0) return;
@@ -14,11 +16,7 @@ export function spendGold(amount) {
 }
 
 export function shopItemCount() {
-  return 4 + (save.run.discoveredZones?.length || 0);
-}
-
-export function eligibleShopItems() {
-  return ITEMS.filter(i => i.price && (i.kind !== "special" || i.shopEligible) && !i.craft_only);
+  return GAME_CONFIG.BASE_SHOP_SLOTS + (save.run.discoveredZones?.length || 0);
 }
 
 function createRandomShopEntry(candidates = eligibleShopItems()) {
@@ -29,14 +27,7 @@ function createRandomShopEntry(candidates = eligibleShopItems()) {
 
 export function refreshShop(notifyPlayer = true) {
   if (!save.run) return;
-  const candidates = eligibleShopItems();
-  const count = shopItemCount();
-  const nextStock = [];
-  for (let i = 0; i < count; i++) {
-    const entry = createRandomShopEntry(candidates);
-    if (entry) nextStock.push(entry);
-  }
-  save.run.shopStock = nextStock;
+  save.run.shopStock = rollShopStock(shopItemCount());
   if (notifyPlayer) log("Le commerce se renouvelle pour les cinq prochaines années.");
 }
 
@@ -47,11 +38,7 @@ export function addShopItem(count = 1) {
       ? { id: entry, sold: false }
       : { id: entry.id, sold: Boolean(entry.sold) }
   );
-  const candidates = eligibleShopItems();
-  for (let i = 0; i < count; i++) {
-    const entry = createRandomShopEntry(candidates);
-    if (entry) save.run.shopStock.push(entry);
-  }
+  save.run.shopStock.push(...rollShopStock(count));
 }
 
 export function buy(slotOrId) {
