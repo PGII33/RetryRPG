@@ -1,9 +1,142 @@
-import { save, persist, setActiveTab, setActiveActionTab, ensureSaveShape, combat, setLastDeathSummary } from "./src/state.js";
+import {
+  save,
+  defaultSave,
+  persist,
+  setSave,
+  setActiveTab,
+  setActiveActionTab,
+  ensureSaveShape,
+  normalizeLoadedSave,
+  combat,
+  setLastDeathSummary
+} from "./src/state.js";
 import { renderCreate, renderGame, legacyUiState, resetLegacyUiState } from "./src/ui.js";
-import { doAction, buy, buyCompanion, unlockElemental, sell, useItem, equip, exploreZone, setAttack, removeAttackFromSlot, equipAttackToSlot, chooseClass, chooseJob, startLife, abandonLife, toggleElemental } from "./src/actions.js";
-import { startCombat, startCoopCombat, chooseAttack, autoTurn, selectTarget, toggleCompanion, toggleAllyAuto } from "./src/combat.js";
+import {
+  doAction,
+  buy,
+  buyCompanion,
+  unlockElemental,
+  sell,
+  useItem,
+  equip,
+  exploreZone,
+  setAttack,
+  removeAttackFromSlot,
+  equipAttackToSlot,
+  chooseClass,
+  chooseJob,
+  startLife,
+  abandonLife,
+  toggleElemental
+} from "./src/actions.js";
+import {
+  startCombat,
+  startCoopCombat,
+  chooseAttack,
+  autoTurn,
+  selectTarget,
+  toggleCompanion,
+  toggleAllyAuto
+} from "./src/combat.js";
 import { createHostSession, acceptGuestAnswer, joinHostSession, disconnectCoop } from "./src/coop.js";
 import { notify } from "./src/game-helpers.js";
+import { downloadSave, parseImportedSave } from "./src/storage.js";
+
+function ensureSaveControls() {
+  const hasExport = document.querySelector("[data-export-save]");
+  const hasImport = document.querySelector("[data-import-save]");
+  const hasInput = document.querySelector("[data-import-save-input]");
+  if (hasExport && hasImport && hasInput) return;
+
+  const container = document.querySelector(".top-actions") || document.querySelector(".topbar");
+  if (!container) return;
+
+  container.style.flexWrap = "wrap";
+  const newLifeBtn = container.querySelector("#new-life");
+  const insertNode = node => {
+    if (newLifeBtn && newLifeBtn.parentElement === container) {
+      container.insertBefore(node, newLifeBtn);
+    } else {
+      container.appendChild(node);
+    }
+  };
+
+  if (!hasExport) {
+    const exportBtn = document.createElement("button");
+    exportBtn.type = "button";
+    exportBtn.className = "secondary-button";
+    exportBtn.dataset.exportSave = "";
+    exportBtn.textContent = "Exporter";
+    insertNode(exportBtn);
+  }
+
+  if (!hasImport) {
+    const importBtn = document.createElement("button");
+    importBtn.type = "button";
+    importBtn.className = "secondary-button";
+    importBtn.dataset.importSave = "";
+    importBtn.textContent = "Importer";
+    insertNode(importBtn);
+  }
+
+  if (!hasInput) {
+    const fileInput = document.createElement("input");
+    fileInput.type = "file";
+    fileInput.accept = ".json,application/json";
+    fileInput.dataset.importSaveInput = "";
+    fileInput.hidden = true;
+    insertNode(fileInput);
+  }
+}
+
+async function handleImportFile(input) {
+  const file = input.files?.[0];
+  const previousSave = save;
+  const previousLastDeathSummary = save?.legacy?.lastDeathSummary ?? null;
+  let replacedSave = false;
+
+  try {
+    if (!file) return;
+    if (combat) {
+      notify("Impossible d'importer une sauvegarde pendant un combat.");
+      return;
+    }
+
+    const rawText = await file.text();
+    const imported = parseImportedSave(rawText, normalizeLoadedSave);
+    const mergedLegacy = { ...defaultSave().legacy };
+    Object.entries(imported.legacy).forEach(([key, value]) => {
+      if (value !== undefined) mergedLegacy[key] = value;
+    });
+
+    setSave({
+      schema: imported.schema ?? 3,
+      legacy: mergedLegacy,
+      run: imported.run
+    });
+    replacedSave = true;
+
+    ensureSaveShape();
+    setLastDeathSummary(save.run ? null : (save.legacy.lastDeathSummary ?? null));
+    if (save.run) setActiveTab("summary");
+    persist();
+    renderCreate();
+    notify("Sauvegarde importée.");
+  } catch (error) {
+    if (replacedSave) {
+      setSave(previousSave);
+      setLastDeathSummary(previousLastDeathSummary);
+      try {
+        persist();
+      } catch {
+        // Ignore les erreurs de persistance lors du rollback.
+      }
+    }
+    notify(error?.message || "Échec de l'import de la sauvegarde.");
+  } finally {
+    input.value = "";
+  }
+}
 
 function handleGameClick(e) {
   if (combat) {
@@ -26,6 +159,7 @@ function handleGameClick(e) {
     setActiveTab(tab.dataset.tab);
     return renderGame();
   }
+
   const actionTab = e.target.closest("[data-action-tab]");
   if (actionTab) {
     if (actionTab.dataset.actionTab === "exploration") {
@@ -36,6 +170,7 @@ function handleGameClick(e) {
     setActiveTab("actions");
     return renderGame();
   }
+
   const action = e.target.closest("[data-action]");
   if (action) return doAction(action.dataset.action);
 
@@ -124,6 +259,30 @@ function setupEventListeners() {
     if (e.target.closest("#continue-next-life")) {
       setLastDeathSummary(null);
       renderCreate();
+    }
+  });
+
+  ensureSaveControls();
+
+  document.addEventListener("click", event => {
+    if (event.target.closest?.("[data-export-save]")) {
+      downloadSave(save);
+      notify("Sauvegarde exportée.");
+    } else if (event.target.closest?.("[data-import-save]")) {
+      if (combat) {
+        notify("Impossible d'importer une sauvegarde pendant un combat.");
+        return;
+      }
+      const input = document.querySelector("[data-import-save-input]");
+      if (input) input.click();
+    }
+  });
+
+  document.addEventListener("change", event => {
+    const input = event.target.closest?.("[data-import-save-input]");
+    if (input) {
+      handleImportFile(input);
+      return;
     }
   });
 
