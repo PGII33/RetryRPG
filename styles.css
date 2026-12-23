@@ -343,6 +343,8 @@ legend { color: var(--gold); font-weight: 700; }
 .status-bar > * { flex-shrink: 0; background: var(--panel); }
 .status-bar .gauge { width: 130px; }
 .status-bar .gauge-life { width: 200px; }
+/* Classe et métier cèdent leur place quand une maladie s'affiche. */
+.status-bar .gauge-path { flex: 0 1 130px; min-width: 40px; }
 .purse {
   display: flex;
   align-items: center;
@@ -357,9 +359,8 @@ legend { color: var(--gold); font-weight: 700; }
 .ill:hover:not(:disabled) { filter: brightness(1.2); }
 .status-bar .menus {
   display: flex;
-  flex: 1 1 0;
+  flex: 1 0 auto;
   justify-content: flex-end;
-  min-width: 0;
 }
 .menu { padding: 0 8px; color: #ccd0db; white-space: nowrap; }
 .menu:hover:not(:disabled) { color: #fff; background: var(--control); }
@@ -680,6 +681,10 @@ legend { color: var(--gold); font-weight: 700; }
 .help-stat:hover { background: #22252d; }
 .help-stat.active { background: var(--control); }
 .row-help { display: grid; grid-template-columns: 124px 48px minmax(0, 1fr); gap: 8px; }
+.codex-sheet dl { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 1px 8px; }
+.codex-sheet dt { color: var(--muted); }
+.trait { padding: 1px 7px; background: var(--panel-light); border-radius: var(--radius); }
+.trait.weak { color: #0b2a16; background: var(--accent); }
 .pin { color: var(--muted); font-size: 1.2rem; line-height: 1; }
 .pin.active { color: var(--gold); }
 

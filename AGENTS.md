@@ -33,6 +33,7 @@ Le code est stratifié. Un module n'importe que des modules de sa couche ou des 
    * `src/state.js` : État mutable (`save`, `combat`, onglets), mutators (`addItem`, `grantRunItem`, `removeItem`, …) et normalisation (`normalizeRun`, `ensureSaveShape`).
    * `src/game-helpers.js` : Améliorations d'objets (`itemName`, `itemBonuses`, `itemUpgradeLevel`) et décomptes d'inventaire.
    * `src/formulas.js` : `totals`, `lifeExpectancy`, `estimatedWork`, `recordLegacyMasteries`, `refreshHeritageBonuses`.
+   * `src/codex.js` : Codex de la lignée (`observeCodex`, `recordKills`), alimenté en observant la partie en cours.
    * `src/activities.js` : Études, entraînements, options de repos et prérequis (`canChangeClass`, `canUseClassItem`, `canEquipItem`, `isZoneLocked`).
    * `src/jobs.js` : **Source unique** des coûts, récoltes et chances des métiers.
    * `src/work-activities.js` : Liste des actions de travail proposées (`availableWorkActivities`).
@@ -58,7 +59,7 @@ Le code est stratifié. Un module n'importe que des modules de sa couche ou des 
    * `src/ui-dom.js` : Conservation du focus, du défilement, des champs et des `<details>` entre deux rendus.
    * `src/ui-shared.js`, `src/ui-attacks.js` : Composants réutilisables.
    * `src/ui-status.js`, `src/ui-board.js`, `src/ui-actions.js`, `src/ui-group.js`, `src/ui-inventory.js`, `src/ui-quests.js`, `src/ui-combat.js` : Barre du haut, plateau d'actions, groupe, sac, marché, équipement, quêtes et combat.
-   * `src/ui-summary.js`, `src/ui-journal.js`, `src/ui-help.js`, `src/ui-coop.js`, `src/ui-stats.js`, `src/ui-legacy.js` : Contenu des autres panneaux et bilan de fin de vie.
+   * `src/ui-summary.js`, `src/ui-journal.js`, `src/ui-codex.js`, `src/ui-help.js`, `src/ui-coop.js`, `src/ui-stats.js`, `src/ui-legacy.js` : Contenu des autres panneaux et bilan de fin de vie.
    * `src/ui.js` : Écrans, panneaux (`PANELS`) et rendu.
    * `app.js` : Écouteurs DOM. Chaque attribut `data-*` d'un bouton est associé à une action dans `GAME_CLICKS` ou `COMBAT_CLICKS`.
 
@@ -80,7 +81,7 @@ Le code est stratifié. Un module n'importe que des modules de sa couche ou des 
   * Ne jamais utiliser `alert()` ou `confirm()` : passer par `confirmDialog()` pour une action irréversible, `warn()` pour un refus et `notify(texte, "success")` pour une réussite.
   * Pour ajouter un bouton : poser un attribut `data-*` dans le template et l'associer dans `GAME_CLICKS` (ou `COMBAT_CLICKS`) de `app.js`.
   * Donner un `data-keep-open="<id>"` à tout `<details>` rendu dynamiquement, sinon il se referme au rendu suivant.
-  * **Le plateau** : lire `docs/interface.md` avant d'ajouter ou de modifier une action, un menu, un panneau, un affichage de combat ou un style. Il fixe où va chaque élément, le débordement, les raccourcis et les couleurs, ainsi que les décisions prises pour le Codex et la renaissance.
+  * **Le plateau** : lire `docs/interface.md` avant d'ajouter ou de modifier une action, un menu, un panneau, un affichage de combat ou un style. Il fixe où va chaque élément, le débordement, les raccourcis et les couleurs, ainsi que les décisions prises pour la renaissance.
   * Aucun style en ligne, hormis la largeur calculée des jauges ; utiliser les variables CSS de `:root`.
   * Aucun panneau ne doit déborder horizontalement à 360 px de large ; envelopper les tableaux dans `.table-wrap`.
 * **Accès aux catalogues** : utiliser `item(id)`, `attackById(id)`, `zoneById(id)`, etc. plutôt que `CATALOGUE.find(...)`.
@@ -131,6 +132,7 @@ Tout refactoring doit améliorer la lisibilité et la maintenabilité sans alté
   * Toute nouvelle propriété ajoutée à `newRun()` ou `newLegacy()` dans `src/state.js` doit également être initialisée par défaut dans `normalizeRun(r)` ou `ensureSaveShape()` (schéma v3).
   * Les améliorations de forge (`save.legacy.itemUpgrades`) sont permanentes entre les générations et sans plafond de niveau.
 * **Quêtes** : elles vivent dans `save.run.quests` et disparaissent avec le personnage. Les propositions se renouvellent tous les `QUEST_REFRESH_YEARS` ans et ne visent que des zones accessibles. Toute nouvelle façon de vaincre un monstre ou d'explorer doit appeler `recordVictory` ou `recordExploration`.
+* **Codex** : `save.legacy.codex` est conservé d'une vie à l'autre. `observeCodex()` y inscrit ce que montrent `save.run` et `combat` ; une nouvelle catégorie s'ajoute là et dans `SHELVES` (`src/ui-codex.js`). Ce qui reste inconnu n'apparaît que sous forme de nombre.
 * **Séparation Exploration / Combat** :
   * Explorer une zone (`exploreZone`) ne déclenche jamais de combat.
   * Combattre dans une zone (`startCombat`) n'augmente pas le compteur `explorations` mais marque la zone comme découverte et, en cas de victoire, l'ajoute à `clearedZones`.
@@ -139,7 +141,7 @@ Tout refactoring doit améliorer la lisibilité et la maintenabilité sans alté
 
 ## 6. Tests et checklist avant validation d'une tâche
 * **Organisation des tests** :
-  * `tests/game.spec.js` enregistre les suites définies dans `tests/suites/` (`actions-economy.js`, `classes-jobs.js`, `combat-statuses.js`, `lifecycle-ui.js`, `progression-legacy.js`, `board.js`, `quests.js`, `ui-feedback.js`, `unlocks-all.js`) et utilise les helpers de `tests/helpers/test-utils.js`.
+  * `tests/game.spec.js` enregistre les suites définies dans `tests/suites/` (`actions-economy.js`, `classes-jobs.js`, `combat-statuses.js`, `lifecycle-ui.js`, `progression-legacy.js`, `board.js`, `quests.js`, `codex.js`, `ui-feedback.js`, `unlocks-all.js`) et utilise les helpers de `tests/helpers/test-utils.js`.
   * `architecture.spec.js` et `save-import-export.spec.js` sont des fichiers autonomes, exécutés directement par Playwright.
   * Utiliser `endLife(page)` pour terminer une vie : la confirmation est une fenêtre HTML, pas une boîte de dialogue native.
   * Ajouter tout nouveau test dans la suite thématique correspondante.

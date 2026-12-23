@@ -15,6 +15,7 @@ import { battleLogMarkup, combatMarkup } from "./ui-combat.js";
 import { questPaneMarkup } from "./ui-quests.js";
 import { coopPanelMarkup } from "./ui-coop.js";
 import { journalPanelMarkup, miniJournalMarkup } from "./ui-journal.js";
+import { codexPanelMarkup } from "./ui-codex.js";
 import { helpPanelMarkup } from "./ui-help.js";
 import { legacyMarkup } from "./ui-legacy.js";
 import { familyEntries } from "./ui-actions.js";
@@ -38,6 +39,7 @@ const PANELS = {
   equipment: equipmentPanelMarkup,
   character: characterPanelMarkup,
   journal: journalPanelMarkup,
+  codex: codexPanelMarkup,
   duo: coopPanelMarkup,
   legacy: legacyMarkup,
   help: helpPanelMarkup,

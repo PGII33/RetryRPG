@@ -81,7 +81,7 @@ export function registerUiFeedbackTests() {
     test("no tab overflows horizontally on a phone", async ({ page }) => {
       await page.setViewportSize({ width: 360, height: 760 });
       await startNewRun(page);
-      for (const id of ["bag", "market", "quests", "group", "equipment", "character", "journal", "duo", "legacy", "help", "game"]) {
+      for (const id of ["bag", "market", "quests", "group", "equipment", "character", "journal", "codex", "duo", "legacy", "help", "game"]) {
         await openPanel(page, id);
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         expect(overflow, id).toBeLessThanOrEqual(0);

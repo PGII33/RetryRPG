@@ -85,8 +85,9 @@ Toute la partie tient sur un écran : les actions les plus fréquentes se jouent
 * **Barre du haut** : âge, PV, mana, or, classe et métier, maladie en cours (un clic la soigne) et menus.
 * **Statistiques et répétition** : cliquer sur une statistique surligne les actions qui la font monter. **×1**, **×5**, **×10** et **Max** répètent les actions et explorations ; la répétition s'arrête avant l'âge mortel et dès qu'une maladie apparaît ou s'aggrave.
 * **Plateau** : *Études*, *Entraînement*, *Travail*, *Repos* et *Zones* côte à côte, puis le *Sac*, le *Marché* et les *Quêtes*. Une colonne trop pleine affine ses tuiles puis range le surplus dans **Tout voir**, où une étoile garde un favori sur le plateau.
-* **Colonne de droite** : le *Groupe* (alliés, rôle, coût du prochain combat) et les dernières lignes du *Journal*. Les menus s'y ouvrent sans masquer le plateau : *Équipement* (comparaison par emplacement), *Perso*, *Journal*, *Duo*, *Lignée*, *Aide* et *Partie*.
+* **Colonne de droite** : le *Groupe* (alliés, rôle, coût du prochain combat) et les dernières lignes du *Journal*. Les menus s'y ouvrent sans masquer le plateau : *Équipement* (comparaison par emplacement), *Perso*, *Journal*, *Codex*, *Duo*, *Lignée*, *Aide* et *Partie*.
 * **Journal** : relit la vie en cours et les vies passées, par catégorie ou par mot.
+* **Codex** : fiches des monstres rencontrés, des objets obtenus, des alliés, zones, attaques, classes, métiers et altérations connus. Il est conservé d'une vie à l'autre et indique combien il reste à découvrir.
 * **Clavier** : la lettre d'une tuile la joue, un chiffre combat dans la zone, Maj + chiffre l'explore, Espace refait la dernière action et Échap ferme un panneau.
 * **Sauvegarde** : **Exporter** et **Importer** permettent de transférer une partie sous forme de fichier JSON. Une confirmation est demandée avant de remplacer une partie existante.
 
@@ -205,6 +206,7 @@ Le code est découpé en couches ; une couche n'importe jamais celle du dessus (
 │   ├── state.js                # État global et normalisation des sauvegardes
 │   ├── game-helpers.js         # Améliorations d'objets et décomptes d'inventaire
 │   ├── formulas.js             # Statistiques totales, espérance de vie et rendement du travail
+│   ├── codex.js                # Découvertes de la lignée, observées dans la partie en cours
 │   ├── activities.js           # Études, entraînements, repos, prérequis de classes, d'objets et de zones
 │   ├── jobs.js                 # Règles de métier : coûts, récoltes, chances de pari, archives, élixirs
 │   ├── work-activities.js      # Liste des actions de travail proposées au personnage
@@ -243,6 +245,7 @@ Le code est découpé en couches ; une couche n'importe jamais celle du dessus (
 │   ├── ui-attacks.js           # Cartes, détails et dégâts attendus des attaques
 │   ├── ui-combat.js            # Combat en cours et déroulé du tour
 │   ├── ui-journal.js           # Journal condensé et journal complet
+│   ├── ui-codex.js             # Panneau Codex : rayons et fiches
 │   ├── ui-help.js              # Aide sur les statistiques
 │   ├── ui-summary.js           # Panneau Perso et bilan de fin de vie
 │   ├── ui-coop.js              # Panneau Duo (connexion Coop 2v2)
@@ -258,6 +261,7 @@ Le code est découpé en couches ; une couche n'importe jamais celle du dessus (
         ├── actions-economy.js          # Actions, entraînements, forgeron, commerce et inventaire
         ├── board.js                    # Plateau, répétition, équipement, journal et lisibilité du combat
         ├── quests.js                   # Propositions, avancement, récompenses et expiration des quêtes
+        ├── codex.js                    # Découvertes, persistance entre les vies et fiches du Codex
         ├── classes-jobs.js             # Classes, évolutions, équipements de départ et métiers
         ├── combat-statuses.js          # Combat, emplacements d'attaques et altérations d'état
         ├── lifecycle-ui.js             # Cycle de vie, sauvegarde et rendu

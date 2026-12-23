@@ -23,6 +23,7 @@ export function newLegacy() {
     primalHeart: false,
     itemUpgrades: {},
     pinnedActions: [],
+    codex: { creatures: {}, items: [], allies: [], attacks: [], statuses: [] },
     lastDeathSummary: null
   };
 }
@@ -263,6 +264,20 @@ function normalizeAbandonedLives(legacy) {
   legacy.abandoned = Math.max(legacy.abandoned || 0, voluntaryDeaths);
 }
 
+/** Codex de la lignée ; les attaques des anciennes vies sont retrouvées dans leurs fiches. */
+function normalizeCodex(legacy) {
+  const codex = legacy.codex || {};
+  const list = value => (Array.isArray(value) ? value : []);
+  const pastAttacks = legacy.codex ? [] : (legacy.characters || []).flatMap(c => list(c.achievements));
+  legacy.codex = {
+    creatures: codex.creatures && typeof codex.creatures === "object" ? codex.creatures : {},
+    items: list(codex.items),
+    allies: list(codex.allies),
+    attacks: [...new Set([...list(codex.attacks), ...pastAttacks])],
+    statuses: list(codex.statuses)
+  };
+}
+
 export function ensureSaveShape() {
   save.legacy ||= newLegacy();
   save.legacy.masteryBonuses ||= {};
@@ -272,6 +287,7 @@ export function ensureSaveShape() {
   save.legacy.unlockedJobs ||= ["none"];
   save.legacy.itemUpgrades ||= {};
   if (!Array.isArray(save.legacy.pinnedActions)) save.legacy.pinnedActions = [];
+  normalizeCodex(save.legacy);
   normalizeAbandonedLives(save.legacy);
   normalizeHeritage();
   save.legacy.lastDeathSummary ??= null;

@@ -7,6 +7,8 @@ const DEFAULT_UI_STATE = {
   repeat: 1,         // nombre de répétitions d'une action (Infinity = Max)
   last: null,        // dernière action jouée : { kind, id }
   stop: "",          // raison du dernier arrêt de la répétition
+  codexShelf: "creatures",
+  codexEntry: null,
   journalKind: "all",
   journalLife: "current",
   journalSearch: ""

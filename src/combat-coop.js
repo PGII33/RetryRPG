@@ -5,6 +5,7 @@ import { itemName } from "./game-helpers.js";
 import { save, combat, setCombat, persist, runState, grantRunItem } from "./state.js";
 import { gainClassXp, log } from "./gains.js";
 import { die } from "./lifecycle.js";
+import { recordKills } from "./codex.js";
 import { recordVictory } from "./quests.js";
 import {
   coopState,
@@ -89,6 +90,7 @@ registerCoopHandlers({
     const r = save.run;
     if (!r) return;
     if (info.win) {
+      recordKills(combat?.enemies);
       recordVictory(combat?.enemies);
       r.statuses = [];
       (info.items || []).forEach(id => {
