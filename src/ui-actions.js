@@ -3,7 +3,7 @@ import { fmtBonuses, fmtGold, fmtNumber } from "./format.js";
 import { save, activeActionTab } from "./state.js";
 import { fmtPassiveValues } from "./formulas.js";
 import { masteryDomain, masteryText } from "./progression.js";
-import { REST_OPTIONS, availableStudies, availableTraining, canChangeClass } from "./activities.js";
+import { FREE_REST, REST_OPTIONS, availableStudies, availableTraining, canChangeClass } from "./activities.js";
 import { availableWorkActivities } from "./work-activities.js";
 import { renderActionCard } from "./ui-shared.js";
 
@@ -89,7 +89,7 @@ function restMarkup() {
   const freeRest = renderActionCard(
     { name: "Repos réparateur", description: "Récupération gratuite avec une chance de guérison.", price: "Gratuit" },
     "rest",
-    "PV +18 · mana +12 · 45 % guérison · 1 an"
+    `PV +${FREE_REST.hp} · mana +${FREE_REST.mana} · ${Math.round(FREE_REST.cureChance * 100)} % guérison · 1 an`
   );
   return `<div class="panel"><h2>Se reposer</h2><p class="muted">Choisissez entre un repos simple gratuit et des soins spécialisés payants.</p><div class="action-grid">${freeRest}${REST_OPTIONS.map(restOptionCard).join("")}</div></div>`;
 }

@@ -55,7 +55,9 @@ test("turns Terminer sa vie into a voluntary death and shows life summary screen
 
       await patchSave(page, save => {
         const [mira] = save.legacy.characters;
-        save.legacy.characters = [mira, { ...mira }, { ...mira, causeCategory: "Combat" }];
+        const { causeCategory, ...older } = mira; // Fiches antérieures à la catégorie de décès
+        const fallen = { ...mira, causeCategory: "Combat", reason: "Vos blessures de combat sont mortelles." };
+        save.legacy.characters = [mira, older, fallen];
         save.legacy.deaths = 3;
         save.legacy.abandoned = 0;
       });

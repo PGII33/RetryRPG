@@ -1,6 +1,7 @@
 import { GAME_CONFIG, STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, ATTACKS, CLASSES, COMPANIONS, ELEMENTALS, emptyMastery, TECHNIQUE_IDS } from "./game-data.js";
 import { normalizeCompanionShopStock, normalizeShopStock, rollCompanionShopStock, rollShopStock } from "./stock.js";
 import { item } from "./catalog.js";
+import { deathCauseCategory } from "./format.js";
 import { loadSave, saveGame } from "./storage.js";
 import { heritageProgress, ensureClassAttack, classLineage } from "./progression.js";
 
@@ -261,7 +262,7 @@ export function normalizeHeritage() {
 
 /** D'anciennes versions ne comptaient pas les morts volontaires : l'historique permet de les retrouver. */
 function normalizeAbandonedLives(legacy) {
-  const voluntaryDeaths = (legacy.characters || []).filter(c => c.causeCategory === "Suicide").length;
+  const voluntaryDeaths = (legacy.characters || []).filter(c => deathCauseCategory(c.reason) === "Suicide").length;
   legacy.abandoned = Math.max(legacy.abandoned || 0, voluntaryDeaths);
 }
 

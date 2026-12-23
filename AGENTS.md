@@ -22,7 +22,7 @@ Le code est stratifié. Un module n'importe que des modules de sa couche ou des 
    * `src/game-data.js` : Constantes (`GAME_CONFIG`, `UNLOCK`, `BASE_*`) et catalogues (`CLASSES`, `JOBS`, `ITEMS`, `ATTACKS`, `ZONES`, `STATUS`, `MASTERY_DOMAINS`, …).
    * `src/status-config.js` : Paramètres des altérations d'état.
    * `src/catalog.js` : Accès par identifiant (`item`, `attackById`, `zoneById`, `companionById`, `elementalById`), `countPlayerRelics`.
-   * `src/format.js` : `esc`, `fmtNumber`, `fmtGold`, `fmtBonuses`, `statName`.
+   * `src/format.js` : `esc`, `fmtNumber`, `fmtGold`, `fmtBonuses`, `statName`, `deathCauseCategory`.
    * `src/feedback.js` : `notify(texte, type)`, `warn(texte)` et `confirmDialog(options)`.
    * `src/render.js` : Pont de rendu (`renderGame`, `renderCreate`, `renderDeath`) dont `ui.js` enregistre l'implémentation.
    * `src/storage.js` : `localStorage` (`retry-rpg-save-v2`), export et lecture d'un fichier de sauvegarde.

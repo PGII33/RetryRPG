@@ -132,6 +132,9 @@ export function isZoneLocked(zone, run = save.run) {
   return current < zone.req.value;
 }
 
+/** Repos gratuit : récupération et chance de guérir la maladie en cours ou attrapée dans l'année. */
+export const FREE_REST = { hp: 18, mana: 12, cureChance: 0.45 };
+
 export const REST_OPTIONS = [
   {
     id: "cure",

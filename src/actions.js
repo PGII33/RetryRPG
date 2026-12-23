@@ -5,7 +5,7 @@ import { notify, warn } from "./feedback.js";
 import { itemName } from "./game-helpers.js";
 import { save, combat, persist, runState, grantRunItem } from "./state.js";
 import { totals } from "./formulas.js";
-import { REST_OPTIONS, STUDIES, availableTraining, elementalStudyGain, isZoneLocked } from "./activities.js";
+import { FREE_REST, REST_OPTIONS, STUDIES, availableTraining, elementalStudyGain, isZoneLocked } from "./activities.js";
 import { gainMastery, log } from "./gains.js";
 import { discoverZone, spendGold } from "./economy.js";
 import { advanceYear, completeAction } from "./lifecycle.js";
@@ -46,12 +46,13 @@ function train(r, type) {
 }
 
 function restFree(r) {
-  const heals = Math.random() < 0.45;
-  advanceYear({ diseaseRisk: !heals });
+  // Un repos réussi protège toute l'année, même un personnage encore en bonne santé.
+  const restSucceeds = Math.random() < FREE_REST.cureChance;
+  advanceYear({ diseaseRisk: !restSucceeds });
   if (!save.run) return;
-  r.hp = Math.min(r.maxHp, r.hp + 18);
-  r.mana = Math.min(totals().maxMana, r.mana + 12);
-  if (heals && r.diseases.length) {
+  r.hp = Math.min(r.maxHp, r.hp + FREE_REST.hp);
+  r.mana = Math.min(totals().maxMana, r.mana + FREE_REST.mana);
+  if (restSucceeds && r.diseases.length) {
     const healed = r.diseases.shift();
     log(`Repos efficace : ${healed.name} est guérie.`);
     notify(`Vous êtes guéri de : ${healed.name} !`, "success");

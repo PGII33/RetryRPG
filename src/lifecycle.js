@@ -1,5 +1,5 @@
 import { GAME_CONFIG, CLASSES, JOBS, STATS, RANDOM_NAMES, MASTERY_DOMAINS, MASTERY_LEVELS } from "./game-data.js";
-import { fmtNumber, statName } from "./format.js";
+import { deathCauseCategory, fmtNumber, statName } from "./format.js";
 import { confirmDialog, notify, warn } from "./feedback.js";
 import { save, combat, persist, newRun, setSaveRun, setCombat, setLastDeathSummary, equippedBonuses } from "./state.js";
 import { isShopRenewalAge } from "./stock.js";
@@ -20,15 +20,6 @@ export function contractDisease() {
   save.run.diseases.push({ name: d[0], severity: d[1], progression: d[2] });
   log(`Maladie contractée : ${d[0]} (${d[1]}).`);
   notify(`Vous avez contracté une maladie : ${d[0]} (${d[1]}) !`);
-}
-
-export function deathCauseCategory(reason = "") {
-  const lower = String(reason).toLowerCase();
-  if (lower.includes("volontairement") || lower.includes("suicide")) return "Suicide";
-  if (lower.includes("combat") || lower.includes("coop")) return "Combat";
-  if (lower.includes("maladie")) return "Maladie";
-  if (lower.includes("vieillissement") || lower.includes("vieillesse")) return "Vieillesse";
-  return "Autre";
 }
 
 export function progressDisease() {

@@ -49,3 +49,13 @@ export function fmtBonuses(obj = {}) {
     .map(([key, value]) => `${value >= 0 ? "+" : ""}${fmtNumber(value)} ${statName(key)}`)
     .join(", ") || "Aucun bonus";
 }
+
+/** Catégorie de décès affichée, déduite du motif enregistré. */
+export function deathCauseCategory(reason = "") {
+  const lower = String(reason).toLowerCase();
+  if (lower.includes("volontairement") || lower.includes("suicide")) return "Suicide";
+  if (lower.includes("combat") || lower.includes("coop")) return "Combat";
+  if (lower.includes("maladie")) return "Maladie";
+  if (lower.includes("vieillissement") || lower.includes("vieillesse")) return "Vieillesse";
+  return "Autre";
+}
