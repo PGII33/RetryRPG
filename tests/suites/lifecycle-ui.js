@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
+import { endLife, getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
 
 export function registerLifecycleUiTests() {
   test.describe("Cycle de vie & Interface", () => {
@@ -27,8 +27,7 @@ export function registerLifecycleUiTests() {
 
 test("turns Terminer sa vie into a voluntary death and shows life summary screen", async ({ page }) => {
       await startNewRun(page, { name: "Mira" });
-      page.once("dialog", dialog => dialog.accept());
-      await page.getByRole("button", { name: "Terminer sa vie" }).click();
+      await endLife(page);
 
       await expect(page.locator("#death-screen")).toBeVisible();
       await expect(page.locator("#death-screen")).toContainText("Suicide");
@@ -163,8 +162,7 @@ test("turns Terminer sa vie into a voluntary death and shows life summary screen
   await page.getByRole("button", { name: "Commerce" }).click();
   await expect(page.locator("#tab-content")).toContainText("Or en poche : 1.25 M po");
 
-  page.once("dialog", dialog => dialog.accept());
-  await page.getByRole("button", { name: "Terminer sa vie" }).click();
+  await endLife(page);
   await expect(page.locator("#death-screen")).toContainText("1.25 M po en poche");
   await expect(page.locator("#death-screen")).toContainText("45 800 po dépensées ou perdues");
 });
@@ -178,8 +176,7 @@ test("shows equipped item stat bonuses on death screen and legacy character hist
     save.run.equipment.accessory1 = "luck-charm";
   });
 
-  page.once("dialog", dialog => dialog.accept());
-  await page.getByRole("button", { name: "Terminer sa vie" }).click();
+  await endLife(page);
 
   await expect(page.locator("#death-screen")).toContainText("Chance");
   await expect(page.locator("#death-screen")).toContainText("5 (2)");

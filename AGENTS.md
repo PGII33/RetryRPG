@@ -16,32 +16,50 @@ Ce document définit l'architecture, les conventions de code et les règles mét
 ---
 
 ## 2. Architecture et graphe de dépendances
-L'architecture est strictement stratifiée pour éviter toute dépendance circulaire :
-1. **Couche Données & Config (aucune dépendance interne)**
-   * `src/game-data.js` : Constantes (`GAME_CONFIG`, `UNLOCK`, `BASE_*`) et catalogues (`STATS`, `ELEMENTS`, `WEAPONS`, `SLOTS`, `CLASSES`, `JOBS`, `ITEMS`, `ATTACKS`, `ZONES`, `STATUS`, `MASTERY_DOMAINS`, `GAMBLER_BETS`).
-   * `src/status-config.js` : Paramètres centralisés des effets de statut joueur et ennemi.
-   * `src/storage.js` : Lecture/écriture `localStorage` (`retry-rpg-save-v2`).
-2. **Couche État & Helpers**
-   * `src/game-helpers.js` : Dépend de `game-data.js` et `state.js` (`qty`, `save`). Utilitaires de formatage (`esc`, `fmtNumber`, `fmtBonuses`, `statName`, `notify`) et résolution d'objets/améliorations (`item`, `itemUpgradeLevel`, `itemName`, `itemBonuses`, `countPlayerRelics`, `countAlchemistIngredients`).
-   * `src/progression.js` : Dépend de `game-data.js` et `game-helpers.js`. Rangs de maîtrise (`level`), calcul des passifs d'héritage (`heritageAcquired`), historique de classe (`classProgressionHistory`), prérequis et puissance effective des attaques (`attackAvailability`, `attackMasteryStats`, `effectiveAttackPower`).
-   * `src/state.js` : Dépend de `game-data.js`, `storage.js` et `progression.js`. État mutable (`save`, `combat`, `activeTab`, `activeActionTab`), mutators (`setSaveRun`, `setCombat`, `addItem`, `grantRunItem`, `removeItem`, `equippedBonuses`) et normalisation (`normalizeRun`, `normalizeHeritage`, `ensureSaveShape`).
-   * `src/formulas.js` : Calcul des statistiques effectives (`totals`), espérance de vie (`lifeExpectancy`), rendement du travail (`estimatedWork`) et enregistrement de l'héritage (`recordLegacyMasteries`).
-   * `src/activities.js` : Disponibilité des études, entraînements (`availableTraining`, `hasEquippableWeapon`), évolutions (`canChangeClass`, `canUseClassItem`) et actions de métier (`availableWorkActivities`).
-3. **Couche Métier & Combat**
-   * `src/economy.js` : Gestion de l'or (`spendGold`), du commerce (`shopItemCount`, `refreshShop`, `buy`, `buyCompanion`, `sell`), de l'équipement/consommables (`equip`, `useItem`) et des ingrédients d'alchimie (`alchemistIngredientIds`, `consumeAlchemistIngredients`).
-   * `src/actions.js` : Exécution des actions (`doAction` via `ACTION_HANDLERS`), passage du temps (`advanceYear`), gestion des emplacements d'attaques (`setAttack`, `equipAttackToSlot`, `removeAttackFromSlot`), choix de classe/métier (`chooseClass`, `chooseJob`) et fin de vie (`die`, `startLife`). Ré-exporte `src/economy.js`.
-   * `src/combat-statuses.js` : Normalisation, application, dégâts sur la durée (`calculateStatusDotDamage`), étourdissement et décrémentation des statuts joueur et ennemi.
-   * `src/combat-units.js` : Instanciation des créatures (`instantiateCreature`, `enemiesForZone`), alliés/mercenaires/invités Coop, getters de compatibilité (`attachCombatGetters`) et synchronisation avec `save.run`.
-   * `src/combat-damage.js` : Résolution des statistiques d'attaque (`allyTotals`, `computeAttackStatsForAlly`) et formules pures de dégâts alliés et ennemis (`calculateAllyDamage`, `calculateEnemyDamage`).
-   * `src/combat-engine.js` : File d'attente par vitesse (`buildTurnQueue`, `advanceTurnQueue`), exécution des tours manuels/IA (`executeAllyAttack`, `executeEnemyTurn`, `resolveRound`, `autoTurn`), ciblage et gestion du mode automatique.
-   * `src/combat-coop.js` : Démarrage des rencontres 2v2 (`startCoopCombat`) et écouteurs réseau WebRTC (`registerCoopHandlers`).
-   * `src/combat.js` : Point d'entrée public du combat (`startCombat`, `finishCombat`) ré-exportant les 5 sous-modules `combat-*.js`.
-4. **Couche Présentation (UI)**
-   * `src/ui-shared.js`, `src/ui-actions.js`, `src/ui-inventory.js`, `src/ui-combat.js`, `src/ui-legacy.js` : Génération de templates HTML par domaine.
-   * `src/ui.js` : Point d'entrée UI (`renderCreate`, `renderGame`), ré-exporte les 5 sous-modules UI.
-   * `app.js` : Délégation d'événements DOM (clics, sélecteurs, glisser-déposer des attaques) et initialisation.
+Le code est stratifié. Un module n'importe que des modules de sa couche ou des couches inférieures, et **aucun cycle d'import n'est toléré**. `tests/suites/architecture.spec.js` vérifie les cycles, l'indépendance vis-à-vis de l'UI, la taille des modules et la présence de chaque fichier dans la documentation.
 
-**Règle d'or** : Ne jamais importer `actions.js`, `economy.js`, `combat*.js` ou `ui*.js` depuis `game-data.js`, `game-helpers.js`, `progression.js`, `state.js` ou `formulas.js`.
+1. **Données et services de base** (aucune dépendance vers l'état)
+   * `src/game-data.js` : Constantes (`GAME_CONFIG`, `UNLOCK`, `BASE_*`) et catalogues (`CLASSES`, `JOBS`, `ITEMS`, `ATTACKS`, `ZONES`, `STATUS`, `MASTERY_DOMAINS`, …).
+   * `src/status-config.js` : Paramètres des altérations d'état.
+   * `src/catalog.js` : Accès par identifiant (`item`, `attackById`, `zoneById`, `companionById`, `elementalById`), `countPlayerRelics`.
+   * `src/format.js` : `esc`, `fmtNumber`, `fmtGold`, `fmtBonuses`, `statName`.
+   * `src/feedback.js` : `notify(texte, type)`, `warn(texte)` et `confirmDialog(options)`.
+   * `src/render.js` : Pont de rendu (`renderGame`, `renderCreate`, `renderDeath`) dont `ui.js` enregistre l'implémentation.
+   * `src/storage.js` : `localStorage` (`retry-rpg-save-v2`), export et lecture d'un fichier de sauvegarde.
+   * `src/stock.js` : Tirage et normalisation des stocks du commerce et des mercenaires.
+2. **État et règles**
+   * `src/progression.js` : Rangs (`level`), héritage (`heritageAcquired`), lignées (`classLineage`, `classProgressionHistory`), techniques liées aux maîtrises (`MASTERY_TECHNIQUES`), disponibilité et puissance des attaques. Fonctions recevant la run en paramètre, sans import de l'état.
+   * `src/state.js` : État mutable (`save`, `combat`, onglets), mutators (`addItem`, `grantRunItem`, `removeItem`, …) et normalisation (`normalizeRun`, `ensureSaveShape`).
+   * `src/game-helpers.js` : Améliorations d'objets (`itemName`, `itemBonuses`, `itemUpgradeLevel`) et décomptes d'inventaire.
+   * `src/formulas.js` : `totals`, `lifeExpectancy`, `estimatedWork`, `recordLegacyMasteries`, `refreshHeritageBonuses`.
+   * `src/activities.js` : Études, entraînements, options de repos et prérequis (`canChangeClass`, `canUseClassItem`, `canEquipItem`, `isZoneLocked`).
+   * `src/jobs.js` : **Source unique** des coûts, récoltes et chances des métiers.
+   * `src/work-activities.js` : Liste des actions de travail proposées (`availableWorkActivities`).
+3. **Actions de jeu** (du plus bas au plus haut)
+   * `src/gains.js` : `log`, `gainStat`, `gainClassXp`, `gainJobXp`, `gainMastery`, `unlockChecks`.
+   * `src/character.js` : Choix de classe et de métier, emplacements d'attaques, sélection des alliés.
+   * `src/economy.js` : `spendGold`, achats, ventes, équipement, consommables et découverte de zone (`discoverZone`).
+   * `src/lifecycle.js` : `startLife`, `advanceYear`, `completeAction`, maladies, `abandonLife`, `die`.
+   * `src/work.js` : Exécution des actions de travail (`performWork`, table `WORK_ACTIONS`).
+   * `src/actions.js` : Point d'entrée (`doAction`, `exploreZone`), ré-exporte `gains`, `character`, `economy` et `lifecycle`.
+   * `src/save-import.js` : Import d'une sauvegarde avec confirmation et retour arrière.
+   * `src/coop.js` : Signalisation WebRTC et messages Coop.
+   * `src/combat-statuses.js`, `src/combat-units.js`, `src/combat-damage.js` : Altérations d'état, unités (`createCombat`) et formules de dégâts.
+   * `src/combat-queue.js`, `src/combat-ai.js`, `src/combat-attacks.js` : Ordre des tours, décisions automatiques et exécution des attaques.
+   * `src/combat-engine.js` : Déroulement des tours (`advanceTurnQueue`, `resolveRound`) et commandes du joueur.
+   * `src/combat-coop.js` : Rencontres 2v2 et écouteurs réseau.
+   * `src/combat.js` : Point d'entrée public (`startCombat`, `finishCombat`), ré-exporte les modules `combat-*.js`.
+4. **Interface**
+   * `src/ui-dom.js` : Conservation du focus et des `<details>` entre deux rendus.
+   * `src/ui-shared.js`, `src/ui-attacks.js` : Composants réutilisables.
+   * `src/ui-summary.js`, `src/ui-actions.js`, `src/ui-inventory.js`, `src/ui-combat.js`, `src/ui-coop.js`, `src/ui-stats.js`, `src/ui-legacy.js` : Templates HTML par domaine.
+   * `src/ui.js` : Écrans, navigation (`TAB_GROUPS`) et rendu.
+   * `app.js` : Écouteurs DOM. Chaque attribut `data-*` d'un bouton est associé à une action dans `GAME_CLICKS` ou `COMBAT_CLICKS`.
+
+**Règles d'or** :
+* La logique (couches 1 à 3) n'importe jamais `ui*.js` : elle appelle `renderGame()` depuis `src/render.js`.
+* En interne, importer depuis le module qui définit la fonction. Les points d'entrée `actions.js` et `combat.js` sont réservés à `app.js` et aux tests.
+* Une dépendance qui créerait un cycle se résout en déplaçant la fonction partagée vers une couche inférieure, ou par un enregistrement de callback (`registerFinishCombat`, `registerRenderers`).
 
 ---
 
@@ -52,6 +70,14 @@ L'architecture est strictement stratifiée pour éviter toute dépendance circul
 * **Langue** :
   * Identifiants de code (variables, fonctions, IDs d'objets/classes/zones) en **anglais** (`camelCase` ou `kebab-case` pour les IDs d'objets/attaques).
   * Textes affichés à l'utilisateur, descriptions et journaux en **français** soigné (encodage UTF-8 sans BOM).
+* **Interface et retours utilisateur** :
+  * Ne jamais utiliser `alert()` ou `confirm()` : passer par `confirmDialog()` pour une action irréversible, `warn()` pour un refus et `notify(texte, "success")` pour une réussite.
+  * Pour ajouter un bouton : poser un attribut `data-*` dans le template et l'associer dans `GAME_CLICKS` (ou `COMBAT_CLICKS`) de `app.js`.
+  * Donner un `data-keep-open="<id>"` à tout `<details>` rendu dynamiquement, sinon il se referme au rendu suivant.
+  * Aucun style en ligne, hormis la largeur calculée des jauges ; utiliser les variables CSS de `:root`.
+  * Aucun onglet ne doit déborder horizontalement à 360 px de large ; envelopper les tableaux dans `.table-wrap`.
+* **Accès aux catalogues** : utiliser `item(id)`, `attackById(id)`, `zoneById(id)`, etc. plutôt que `CATALOGUE.find(...)`.
+* **Règles partagées** : un coût, une chance ou un rendement affiché puis appliqué est calculé par une seule fonction (`src/jobs.js`, `src/activities.js`), jamais recopié dans l'UI.
 * **Sécurité XSS** :
   * Toujours échapper les chaînes saisies par l'utilisateur (nom du personnage) et les textes dynamiques via `esc()` dans les templates HTML.
 * **Économie, inventaire et améliorations d'objets** :
@@ -64,12 +90,11 @@ L'architecture est strictement stratifiée pour éviter toute dépendance circul
 ## 4. Règles de refactoring de code
 Tout refactoring doit améliorer la lisibilité et la maintenabilité sans altérer le comportement observable du jeu ni la structure des sauvegardes :
 * **Seuils de découpage et responsabilité unique** :
-  * Lorsqu'un fichier de `src/` dépasse ~350–400 lignes ou regroupe plusieurs domaines distincts (ex. économie vs cycle de vie dans `src/actions.js`, ou moteur de combat vs statuts/dégâts/Coop dans `src/combat.js`), extraire un module dédié dans `src/` en respectant la hiérarchie des 4 couches.
-  * Lorsqu'un sous-module UI (`src/ui-*.js`) est créé, supprimer immédiatement le code dupliqué dans `src/ui.js` et le remplacer par un import/ré-export explicite.
+  * Un fichier de `src/` ne dépasse pas 400 lignes (sauf le catalogue `game-data.js`). Au-delà, ou s'il regroupe plusieurs domaines, extraire un module dédié dans `src/` en respectant la hiérarchie des 4 couches.
 * **Factorisation (règle des 3 occurrences)** :
-  * Toute logique métier ou mutation d'état répétée 3 fois ou plus (ex. ajout d'un objet avec mise à jour des compteurs `itemsFound`/`materials`/`ingredients`, ou normalisation/tick des statuts en combat) doit être factorisée dans un helper ou un mutator unique de la couche appropriée (`game-helpers.js`, `state.js`, `ui-shared.js`, `combat-statuses.js`).
+  * Toute logique métier ou mutation d'état répétée 3 fois ou plus (ex. ajout d'un objet avec mise à jour des compteurs `itemsFound`/`materials`/`ingredients`, ou normalisation/tick des statuts en combat) doit être factorisée dans un helper ou un mutator unique de la couche appropriée (`catalog.js`, `state.js`, `ui-shared.js`, `combat-statuses.js`, …).
 * **Isolation Logique / Présentation** :
-  * Les couches 1 à 3 (`game-data.js`, `state.js`, `progression.js`, `formulas.js`, `activities.js`, `actions.js`, `combat*.js`) manipulent uniquement des données et de l'état ; elles ne doivent jamais produire de balisage HTML, qui reste strictement confiné dans `src/ui*.js`.
+  * Les couches 1 à 3 manipulent uniquement des données et de l'état ; elles ne doivent jamais produire de balisage HTML, qui reste strictement confiné dans `src/ui*.js`.
 * **Stabilité des contrats publics, du DOM et des sauvegardes** :
   * Préserver les exports publics attendus par `app.js` et les points d'entrée (`src/ui.js`, `src/actions.js`, `src/combat.js`) via des ré-exports si une fonction change de fichier interne.
   * Ne jamais modifier les attributs `data-*`, les sélecteurs DOM (`#tab-content`, `#name-input`, etc.), les libellés vérifiés par Playwright ni le schéma `localStorage` (`retry-rpg-save-v2`) lors d'un refactoring structurel.
@@ -90,7 +115,7 @@ Tout refactoring doit améliorer la lisibilité et la maintenabilité sans alté
   * Utiliser une attaque liée à une arme en combat exige que cette arme soit **équipée** (`hasEquippedWeapon`), pas simplement présente dans l'inventaire.
 * **Gestion du temps (`advanceYear`)** :
   * Une action principale fait avancer l'âge de **1 an**.
-  * Les actions marquées `instant: true` (forge d'équipement `work:blacksmith:upgrade:*`, remède alchimique par ingrédient `work:alchemist:cure:ingredients`, préparation d'élixirs `work:alchemist:potion:*`) appellent `completeAction(..., false)` et ne font pas vieillir le personnage.
+  * Les actions marquées `instant: true` (forge d'équipement `work:blacksmith:upgrade:*`, remède alchimique par ingrédient `work:alchemist:cure:ingredients`, préparation d'élixirs `work:alchemist:potion:*`, lectures d'archives `work:scholar:*`) appellent `completeAction(..., false)` et ne font pas vieillir le personnage.
   * Un combat entier (quel que soit le nombre de tours) ne fait avancer l'âge que d'**1 an** à sa conclusion.
 * **Compatibilité et persistance des sauvegardes** :
   * Toute nouvelle propriété ajoutée à `newRun()` ou `newLegacy()` dans `src/state.js` doit également être initialisée par défaut dans `normalizeRun(r)` ou `ensureSaveShape()` (schéma v3).
@@ -103,13 +128,29 @@ Tout refactoring doit améliorer la lisibilité et la maintenabilité sans alté
 
 ## 6. Tests et checklist avant validation d'une tâche
 * **Organisation des tests** :
-  * `tests/game.spec.js` enregistre les suites définies dans `tests/suites/` (`actions-economy.js`, `classes-jobs.js`, `combat-statuses.js`, `lifecycle-ui.js`, `progression-legacy.js`, `unlocks-all.js`) et utilise les helpers de `tests/helpers/test-utils.js`.
+  * `tests/game.spec.js` enregistre les suites définies dans `tests/suites/` (`actions-economy.js`, `classes-jobs.js`, `combat-statuses.js`, `lifecycle-ui.js`, `progression-legacy.js`, `ui-feedback.js`, `unlocks-all.js`) et utilise les helpers de `tests/helpers/test-utils.js`.
+  * `architecture.spec.js` et `save-import-export.spec.js` sont des fichiers autonomes, exécutés directement par Playwright.
+  * Utiliser `endLife(page)` pour terminer une vie : la confirmation est une fenêtre HTML, pas une boîte de dialogue native.
   * Ajouter tout nouveau test dans la suite thématique correspondante.
 * **Checklist avant validation** :
-  1. Vérifier qu'aucun import circulaire n'a été introduit et que tous les fichiers sont encodés en UTF-8 valide.
+  1. Vérifier l'architecture : `npm run test:architecture` (cycles, couches, taille, encodage, documentation).
   2. Vérifier que les nouvelles propriétés d'état sont gérées dans `normalizeRun()` / `ensureSaveShape()` (`src/state.js`).
   3. Exécuter la suite de tests complète :
      ```bash
      npm test
      ```
   4. Mettre à jour `README.md` et `AGENTS.md` si des mécaniques visibles par le joueur, l'arborescence `src/` ou des conventions d'architecture ont été modifiées.
+
+## Agent skills
+
+### Issue tracker
+
+Les tickets et specs sont suivis dans les GitHub Issues de `PGII33/RetryRPG`, via la CLI `gh`. Voir `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Les cinq labels canoniques par défaut : `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. Voir `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Contexte unique (single-context) : `GLOSSARY.md` et `docs/adr/` à la racine, créés au besoin. Voir `docs/agents/domain.md`.

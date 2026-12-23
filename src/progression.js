@@ -1,8 +1,23 @@
 import { MASTERY_LEVELS, MASTERY_XP, MASTERY_DOMAINS, WEAPONS, ELEMENTS, CLASSES, ATTACKS, CLASS_STARTING_EQUIPMENT, TECHNIQUE_IDS, ARCHIVE_TECHNIQUE_IDS } from "./game-data.js";
-import { fmtNumber, item, countPlayerRelics } from "./game-helpers.js";
+import { fmtNumber } from "./format.js";
+import { item, countPlayerRelics } from "./catalog.js";
 
 export const DEFAULT_RANK_CURVE = [1, 2, 3, 4, 5, 6, 7];
 export const HERITAGE_RANK_VALUES = { class: DEFAULT_RANK_CURVE };
+/** XP de maîtrise à partir de laquelle la technique associée à une arme ou un élément est apprise. */
+export const MASTERY_TECHNIQUE_XP = 8;
+export const MASTERY_TECHNIQUES = {
+  sword: "slash",
+  spear: "pierce",
+  hammer: "smash",
+  bow: "shot",
+  catalyst: "wind",
+  fire: "fire",
+  ice: "ice",
+  wind: "wind",
+  earth: "earth",
+  darkness: "darkness"
+};
 export const CLASS_EVOLUTION_STATS = {
   knight: [{ strength: 0.5 }, { strength: 0.5, constitution: 0.5 }],
   lancer: [{ strength: 0.5 }, { strength: 0.5, agility: 0.5 }],
@@ -74,10 +89,6 @@ export function heritageProgress(id, run) {
     const xp = run.techniqueMastery?.[id]?.xp || 0;
     return { xp, level: level(xp) };
   }
-  if (id === "manaExpansion" || id === "poisonResistance") {
-    const xp = run.techniqueMastery?.[id]?.xp || 0;
-    return { xp, level: level(xp) };
-  }
   const jobXp = run.jobId === id ? run.jobXP || 0 : 0;
   return { xp: jobXp, level: level(jobXp) };
 }
@@ -114,18 +125,22 @@ export function learnAttack(run, id) {
   if (slot >= 0) run.equippedAttacks[slot] = id;
 }
 
+export function classLineage(id) {
+  const lineage = [];
+  let current = id;
+  while (current && current !== "none" && CLASSES[current]) {
+    lineage.unshift(current);
+    current = CLASSES[current].parent;
+  }
+  return lineage;
+}
+
 export function classProgressionHistory(run) {
   if (!run) return [];
   const history = Array.isArray(run.classHistory) ? [...run.classHistory] : [];
   const seedClasses = [...history, ...(run.classId && run.classId !== "none" ? [run.classId] : [])];
   for (const classId of seedClasses) {
-    const lineage = [];
-    let current = classId;
-    while (current && current !== "none" && CLASSES[current]) {
-      lineage.unshift(current);
-      current = CLASSES[current].parent;
-    }
-    lineage.forEach(id => {
+    classLineage(classId).forEach(id => {
       if (!history.includes(id)) history.push(id);
     });
   }
@@ -308,20 +323,15 @@ export function elementalStats(elemental, run = null) {
 export function skillLevelBonuses(run) {
   const out = {};
   if (!run) return out;
-  Object.keys(WEAPONS).forEach(id => {
-    const lvl = level(run.weaponMastery?.[id]?.xp || 0);
+  const addPassives = (ids, masteries) => ids.forEach(id => {
+    const lvl = level(masteries?.[id]?.xp || 0);
     if (lvl <= 0) return;
     Object.entries(MASTERY_DOMAINS[id]?.passive || {}).forEach(([key, value]) => {
       out[key] = +((out[key] || 0) + value * lvl).toFixed(2);
     });
   });
-  Object.keys(ELEMENTS).forEach(id => {
-    const lvl = level(run.elementMastery?.[id]?.xp || 0);
-    if (lvl <= 0) return;
-    Object.entries(MASTERY_DOMAINS[id]?.passive || {}).forEach(([key, value]) => {
-      out[key] = +((out[key] || 0) + value * lvl).toFixed(2);
-    });
-  });
+  addPassives(Object.keys(WEAPONS), run.weaponMastery);
+  addPassives(Object.keys(ELEMENTS), run.elementMastery);
   return out;
 }
 
@@ -332,38 +342,18 @@ export function inheritedStartingLevel(bestRank) {
 export function applyHeritageStartingMasteries(run, legacy) {
   if (!run || !legacy?.heritageDomains) return [];
   const applied = [];
-  const skillUnlocks = {
-    sword: "slash",
-    spear: "pierce",
-    hammer: "smash",
-    bow: "shot",
-    catalyst: "wind",
-    fire: "fire",
-    ice: "ice",
-    wind: "wind",
-    earth: "earth",
-    darkness: "darkness"
+  const inheritMasteries = (labels, masteries) => {
+    Object.entries(labels).forEach(([id, label]) => {
+      const startLevel = inheritedStartingLevel(legacy.heritageDomains[id]?.lastLevel || 0);
+      if (startLevel <= 0) return;
+      const xp = MASTERY_XP[startLevel] || 0;
+      masteries[id] = { xp };
+      if (xp >= MASTERY_TECHNIQUE_XP && MASTERY_TECHNIQUES[id]) learnAttack(run, MASTERY_TECHNIQUES[id]);
+      applied.push({ id, label, level: startLevel, xp });
+    });
   };
-
-  Object.keys(WEAPONS).forEach(id => {
-    const bestRank = legacy.heritageDomains[id]?.lastLevel || 0;
-    const startLevel = inheritedStartingLevel(bestRank);
-    if (startLevel <= 0) return;
-    const xp = MASTERY_XP[startLevel] || 0;
-    run.weaponMastery[id] = { xp };
-    if (xp >= 8 && skillUnlocks[id]) learnAttack(run, skillUnlocks[id]);
-    applied.push({ id, label: WEAPONS[id], level: startLevel, xp });
-  });
-
-  Object.keys(ELEMENTS).forEach(id => {
-    const bestRank = legacy.heritageDomains[id]?.lastLevel || 0;
-    const startLevel = inheritedStartingLevel(bestRank);
-    if (startLevel <= 0) return;
-    const xp = MASTERY_XP[startLevel] || 0;
-    run.elementMastery[id] = { xp };
-    if (xp >= 8 && skillUnlocks[id]) learnAttack(run, skillUnlocks[id]);
-    applied.push({ id, label: ELEMENTS[id], level: startLevel, xp });
-  });
+  inheritMasteries(WEAPONS, run.weaponMastery);
+  inheritMasteries(ELEMENTS, run.elementMastery);
 
   return applied;
 }

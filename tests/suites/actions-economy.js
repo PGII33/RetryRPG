@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
+import { endLife, getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
 
 export function registerActionsEconomyTests() {
     test.describe("Actions, Entraînements, Forgeron & Inventaire", () => {
@@ -155,8 +155,7 @@ export function registerActionsEconomyTests() {
       await expect(page.locator("#tab-content")).toContainText("+1.2 Force, +2.4 Précision");
       await expect(page.locator("#event-log")).toContainText("Équipement : Épée de fer +2.");
 
-      page.once("dialog", dialog => dialog.accept());
-      await page.getByRole("button", { name: "Terminer sa vie" }).click();
+      await endLife(page);
       await page.locator("#death-screen button").click();
       await startNewRun(page, { name: "Heritier", jobId: "blacksmith" });
 
@@ -537,7 +536,8 @@ test("rotates mercenary shop up to 3 unlocked companions every 10 years (#67)", 
         const state = await import("/src/state.js");
         const data = await import("/src/game-data.js");
 
-        const eligibleIds = state.eligibleShopItems().map(i => i.id);
+        const stock = await import("/src/stock.js");
+        const eligibleIds = stock.eligibleShopItems().map(i => i.id);
         const companionIds = data.COMPANIONS.map(c => c.id);
         const initialRun = state.save.run;
 

@@ -1,11 +1,16 @@
-import { GAME_CONFIG, ELEMENTS, CLASSES, ITEMS, COMPANIONS, ELEMENTALS } from "./game-data.js";
-import { notify, statName, fmtGold, item, itemName, countAlchemistIngredients } from "./game-helpers.js";
-import { save, persist, runState, qty, removeItem, grantRunItem, combat, rollCompanionShopStock, eligibleShopItems, rollShopStock } from "./state.js";
+import { GAME_CONFIG, ELEMENTS, CLASSES, ITEMS, COMPANIONS } from "./game-data.js";
+import { companionById, elementalById, item } from "./catalog.js";
+import { fmtGold, statName } from "./format.js";
+import { warn } from "./feedback.js";
+import { countAlchemistIngredients, itemName } from "./game-helpers.js";
+import { save, combat, persist, runState, qty, removeItem, grantRunItem } from "./state.js";
+import { eligibleShopItems, normalizeShopStock, rollCompanionShopStock, rollShopStock } from "./stock.js";
 import { totals } from "./formulas.js";
 import { elementalStats, scaledAllyCost } from "./progression.js";
-import { canUseClassItem } from "./activities.js";
-import { log, gainStat, unlockChecks, chooseClass } from "./actions.js";
-import { renderGame } from "./ui.js";
+import { canEquipItem, canUseClassItem } from "./activities.js";
+import { gainStat, log, unlockChecks } from "./gains.js";
+import { chooseClass } from "./character.js";
+import { renderGame } from "./render.js";
 
 export { eligibleShopItems };
 
@@ -19,12 +24,6 @@ export function shopItemCount() {
   return GAME_CONFIG.BASE_SHOP_SLOTS + (save.run.discoveredZones?.length || 0);
 }
 
-function createRandomShopEntry(candidates = eligibleShopItems()) {
-  if (!candidates.length) return null;
-  const chosen = candidates[Math.floor(Math.random() * candidates.length)];
-  return { id: chosen.id, sold: false };
-}
-
 export function refreshShop(notifyPlayer = true) {
   if (!save.run) return;
   save.run.shopStock = rollShopStock(shopItemCount());
@@ -33,21 +32,21 @@ export function refreshShop(notifyPlayer = true) {
 
 export function addShopItem(count = 1) {
   if (!save.run || count <= 0) return;
-  save.run.shopStock = (save.run.shopStock || []).map(entry =>
-    typeof entry === "string"
-      ? { id: entry, sold: false }
-      : { id: entry.id, sold: Boolean(entry.sold) }
-  );
+  save.run.shopStock = normalizeShopStock(save.run.shopStock, 0);
   save.run.shopStock.push(...rollShopStock(count));
+}
+
+/** Marque une zone comme découverte et enrichit le commerce lors de la première visite. */
+export function discoverZone(zone, run = save.run) {
+  if (run.discoveredZones.includes(zone.id)) return;
+  run.discoveredZones.push(zone.id);
+  save.legacy.discoveries = [...new Set([...(save.legacy.discoveries || []), zone.id])];
+  addShopItem(1);
 }
 
 export function buy(slotOrId) {
   if (combat || !save.run) return;
-  save.run.shopStock = (save.run.shopStock || []).map(entry =>
-    typeof entry === "string"
-      ? { id: entry, sold: false }
-      : { id: entry.id, sold: Boolean(entry.sold) }
-  );
+  save.run.shopStock = normalizeShopStock(save.run.shopStock, 0);
 
   const isIndex =
     typeof slotOrId === "number" ||
@@ -88,19 +87,19 @@ export function refreshCompanionShop(notifyPlayer = true) {
 }
 
 export function buyCompanion(id) {
-  if (combat) return notify("Impossible d'engager un mercenaire pendant un combat.");
+  if (combat) return warn("Impossible d'engager un mercenaire pendant un combat.");
   const r = runState();
-  const comp = COMPANIONS.find(c => c.id === id);
+  const comp = companionById(id);
   if (!r || !comp) return;
   r.unlockedCompanions ||= [];
   if (r.unlockedCompanions.includes(id)) {
-    return notify(`${comp.name} est déjà engagé pour cette vie.`);
+    return warn(`${comp.name} est déjà engagé pour cette vie.`);
   }
   if (Array.isArray(r.companionShopStock) && !r.companionShopStock.includes(id)) {
-    return notify(`${comp.name} n'est pas proposé actuellement.`);
+    return warn(`${comp.name} n'est pas proposé actuellement.`);
   }
   if ((r.gold || 0) < comp.unlockCost) {
-    return notify(`Or insuffisant (${fmtGold(comp.unlockCost)} requis).`);
+    return warn(`Or insuffisant (${fmtGold(comp.unlockCost)} requis).`);
   }
   spendGold(comp.unlockCost);
   r.unlockedCompanions.push(id);
@@ -113,22 +112,22 @@ export function buyCompanion(id) {
 }
 
 export function unlockElemental(id) {
-  if (combat) return notify("Impossible d'invoquer un élémentaire pendant un combat.");
+  if (combat) return warn("Impossible d'invoquer un élémentaire pendant un combat.");
   const r = runState();
-  const elem = ELEMENTALS.find(e => e.id === id);
+  const elem = elementalById(id);
   if (!r || !elem) return;
 
   r.unlockedElementals ||= [];
   if (r.unlockedElementals.includes(id)) {
-    return notify(`${elem.name} est déjà lié pour cette vie.`);
+    return warn(`${elem.name} est déjà lié pour cette vie.`);
   }
 
   const stats = elementalStats(elem, r);
   if (!stats.unlockedReq) {
-    return notify(`Niveau Apprenti requis en affinité ${ELEMENTS[elem.element]}.`);
+    return warn(`Niveau Apprenti requis en affinité ${ELEMENTS[elem.element]}.`);
   }
   if ((r.mana || 0) < stats.unlockManaCost) {
-    return notify(`Mana insuffisant (${stats.unlockManaCost} mana requis).`);
+    return warn(`Mana insuffisant (${stats.unlockManaCost} mana requis).`);
   }
 
   r.mana = Math.max(0, (r.mana || 0) - stats.unlockManaCost);
@@ -159,13 +158,13 @@ export function sell(id, amount = 1) {
 }
 
 export function useItem(id) {
-  if (combat) return notify("Impossible d'utiliser des objets pendant un combat.");
+  if (combat) return warn("Impossible d'utiliser des objets pendant un combat.");
   const i = item(id);
   if (!i || !qty(id)) return;
   const r = save.run;
   if (i.id === "destiny-coin") {
     if (r.classId !== "luckyman") {
-      return notify("Cette pièce ne peut être lancée que par un Fortuneur.");
+      return warn("Cette pièce ne peut être lancée que par un Fortuneur.");
     }
     removeItem(id);
     const isHeads = Math.random() < 0.5;
@@ -183,7 +182,7 @@ export function useItem(id) {
   if (targetClassId) {
     const target = CLASSES[targetClassId];
     if (!canUseClassItem(i)) {
-      return notify(`Cette évolution nécessite la classe ${target?.parent ? CLASSES[target.parent].name : target?.name || "associée"}.`);
+      return warn(`Cette évolution nécessite la classe ${target?.parent ? CLASSES[target.parent].name : target?.name || "associée"}.`);
     }
     removeItem(id);
     if (targetClassId === "primordial") save.legacy.primalHeart = true;
@@ -211,18 +210,13 @@ export function equip(id) {
   if (combat) return;
   const i = item(id);
   if (!i || i.kind !== "equipment") return;
-  const req = Object.entries(i.req || {}).some(([k, v]) => totals()[k] < v);
-  if (req) return notify("Prérequis statistiques non atteint.");
+  if (!canEquipItem(i)) return warn("Prérequis statistiques non atteint.");
   const old = save.run.equipment[i.slot];
   if (old === id) delete save.run.equipment[i.slot];
   else save.run.equipment[i.slot] = id;
   log(`${old === id ? "Retrait" : "Équipement"} : ${itemName(id)}.`);
   persist();
   renderGame();
-}
-
-export function alchemistIngredientIds() {
-  return ITEMS.filter(i => i.kind === "ingredient" && qty(i.id) > 0).map(i => i.id);
 }
 
 export function consumeAlchemistIngredients(count) {
