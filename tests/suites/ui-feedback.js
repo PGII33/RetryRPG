@@ -54,8 +54,15 @@ export function registerUiFeedbackTests() {
       await page.locator('input[name="class"][value="mage"]').check();
       await page.locator('input[name="job"][value="farmer"]').check();
       await page.locator('[data-legacy-filter="type"]').selectOption("weapon");
-      await expect(page.locator('input[name="class"][value="mage"]')).toBeChecked();
-      await expect(page.locator('input[name="job"][value="farmer"]')).toBeChecked();
+      const expectChoicesKept = async () => {
+        await expect(page.locator('input[name="class"][value="mage"]')).toBeChecked();
+        await expect(page.locator('input[name="job"][value="farmer"]')).toBeChecked();
+      };
+      await expectChoicesKept();
+      await page.locator("[data-legacy-toggle-dir]").click();
+      await expectChoicesKept();
+      await page.locator("[data-legacy-reset]").click();
+      await expectChoicesKept();
     });
 
     test("keeps keyboard focus after an action re-renders the screen", async ({ page }) => {
