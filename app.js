@@ -42,7 +42,8 @@ const COMBAT_CLICKS = {
 const GAME_CLICKS = {
   tab: openTab,
   actionTab: openActionTab,
-  action: doAction,
+  action: id => doAction(id),
+  actionMax: id => doAction(id, { max: true }),
   buy,
   buyCompanion,
   unlockElemental,

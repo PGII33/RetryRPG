@@ -1,14 +1,14 @@
 import { JOBS, ITEMS, MASTERY_DOMAINS, BASE_JOB_XP, GAMBLER_BETS } from "./game-data.js";
 import { item } from "./catalog.js";
-import { fmtGold } from "./format.js";
+import { fmtGold, fmtNumber } from "./format.js";
 import { notify, warn } from "./feedback.js";
-import { countBlacksmithMaterials, itemName, itemUpgradeLevel } from "./game-helpers.js";
+import { countAlchemistIngredients, countBlacksmithMaterials, itemName, itemUpgradeLevel } from "./game-helpers.js";
 import { save, addItem, grantRunItem, qty, removeItem } from "./state.js";
 import { isShopRenewalAge } from "./stock.js";
 import { estimatedWork, totals } from "./formulas.js";
 import {
   ALCHEMIST_POTIONS, FORGE_MATERIALS, SCHOLAR_ARCHIVES, alchemistHarvest, blacksmithHarvest,
-  forgeUpgradeCost, gamblerBetAmount, gamblerWinChance
+  forgeUpgradeCost, forgeUpgradePlan, gamblerBetAmount, gamblerWinChance, maxArchiveReads, maxPotions
 } from "./jobs.js";
 import { gainJobXp, gainMastery } from "./gains.js";
 import { consumeAlchemistIngredients, refreshShop, spendGold } from "./economy.js";
@@ -23,12 +23,21 @@ const JOB_PLURALS = {
   alchemist: "alchimistes"
 };
 
-function finishJobWork(text, gains = {}, { xpMultiplier = 1, instant = false } = {}) {
-  save.run.workActions++;
-  const jobXp = gainJobXp(BASE_JOB_XP * xpMultiplier);
-  const xpSuffix = jobXp ? ` · +${jobXp} XP de métier` : "";
-  return completeAction(`${text}${xpSuffix}.`, gains, !instant);
+function finishJobWork(text, gains = {}, { xpMultiplier = 1, instant = false, times = 1 } = {}) {
+  save.run.workActions += times;
+  const jobXp = sumTimes(times, () => gainJobXp(BASE_JOB_XP * xpMultiplier));
+  const xpSuffix = jobXp ? ` · +${fmtNumber(jobXp)} XP de métier` : "";
+  return completeAction(`${text}${xpSuffix}.`, gains, !instant, times);
 }
+
+/** Répète un gain et en renvoie la somme : chaque XP dépend du rang déjà atteint. */
+function sumTimes(times, gain) {
+  let total = 0;
+  for (let i = 0; i < times; i++) total += gain();
+  return total;
+}
+
+const timesTag = times => (times > 1 ? ` ×${times}` : "");
 
 function summarizeNames(names) {
   const counts = new Map();
@@ -124,7 +133,7 @@ function consumeForgeMaterials(count) {
   return consumed;
 }
 
-function upgradeEquipment(r, itemId) {
+function upgradeEquipment(r, itemId, max) {
   const equipment = item(itemId);
   const owned = qty(itemId) > 0 || Object.values(r.equipment || {}).includes(itemId);
   if (equipment?.kind !== "equipment" || !owned) {
@@ -135,30 +144,32 @@ function upgradeEquipment(r, itemId) {
   if (countBlacksmithMaterials() < cost.materials) return warn(`Matériaux insuffisants (${cost.materials} requis).`);
   if ((r.gold || 0) < cost.gold) return warn(`Vous n'avez pas assez d'or (${fmtGold(cost.gold)} nécessaires).`);
 
-  const consumed = consumeForgeMaterials(cost.materials);
-  spendGold(cost.gold);
+  const plan = forgeUpgradePlan(lvl, countBlacksmithMaterials(), r.gold || 0, max ? Infinity : 1);
+  const consumed = consumeForgeMaterials(plan.materials);
+  spendGold(plan.gold);
   save.legacy.itemUpgrades ||= {};
-  save.legacy.itemUpgrades[itemId] = lvl + 1;
+  save.legacy.itemUpgrades[itemId] = lvl + plan.count;
   return finishJobWork(
-    `Forge : ${equipment.name} amélioré en ${itemName(itemId)} (-${fmtGold(cost.gold, "or")}, -${consumed.join(", ")})`,
+    `Forge : ${equipment.name} amélioré en ${itemName(itemId)} (-${fmtGold(plan.gold, "or")}, -${consumed.join(", ")})`,
     { strength: 0.25 },
-    { instant: true }
+    { instant: true, times: plan.count }
   );
 }
 
-function readArchive(r, archiveId) {
+function readArchive(r, archiveId, max) {
   const archive = SCHOLAR_ARCHIVES.find(entry => entry.id === archiveId);
   if (!archive) return warn("Archive inconnue.");
   const { cost, techId, title, restoreHp = 0, restoreMana = 0 } = archive;
   if ((r.gold || 0) < cost) return warn(`Vous n'avez pas assez d'or (${fmtGold(cost)} nécessaires).`);
-  spendGold(cost);
-  if (restoreHp > 0) r.hp = Math.min(r.maxHp, r.hp + restoreHp);
-  if (restoreMana > 0) r.mana = Math.min(totals().maxMana, r.mana + restoreMana);
-  const gained = gainMastery("techniqueMastery", techId, 2);
+  const times = max ? maxArchiveReads(archive, r.gold) : 1;
+  spendGold(cost * times);
+  if (restoreHp > 0) r.hp = Math.min(r.maxHp, r.hp + restoreHp * times);
+  if (restoreMana > 0) r.mana = Math.min(totals().maxMana, r.mana + restoreMana * times);
+  const gained = sumTimes(times, () => gainMastery("techniqueMastery", techId, 2));
   return finishJobWork(
-    `${title} : -${fmtGold(cost, "or")} · +${gained} XP en ${MASTERY_DOMAINS[techId]?.label || techId}`,
+    `${title}${timesTag(times)} : -${fmtGold(cost * times, "or")} · +${fmtNumber(gained)} XP en ${MASTERY_DOMAINS[techId]?.label || techId}`,
     { knowledge: 0.25, magic: 0.2 },
-    { instant: true }
+    { instant: true, times }
   );
 }
 
@@ -178,21 +189,23 @@ function brewCure(r) {
   return finishJobWork(`Remède alchimique (ingrédients) : ${cured.name} guérie instantanément (-1 ${ingredient})`, { knowledge: 0.2 }, { instant: true });
 }
 
-function brewPotion(r, potionId) {
+function brewPotion(r, potionId, max) {
   const potion = ALCHEMIST_POTIONS.find(entry => entry.id === potionId);
   if (!potion) return warn("Élixir inconnu.");
-  if (!consumeAlchemistIngredients(potion.ingredients).length) {
+  const times = max ? Math.max(1, maxPotions(potion, countAlchemistIngredients())) : 1;
+  const ingredients = potion.ingredients * times;
+  if (!consumeAlchemistIngredients(ingredients).length) {
     return warn(`Ingrédients insuffisants (${potion.ingredients} ingrédients requis).`);
   }
-  addItem(potion.itemId);
+  addItem(potion.itemId, times);
   return finishJobWork(
-    `Alchimie : ${potion.label} préparée instantanément (-${potion.ingredients} ingrédients · ${potion.effect})`,
+    `Alchimie : ${potion.label}${timesTag(times)} préparée instantanément (-${ingredients} ingrédients · ${potion.effect})`,
     { knowledge: 0.2 },
-    { instant: true }
+    { instant: true, times }
   );
 }
 
-/** Actions de travail : `[préfixe ou identifiant exact, métier requis, exécution(run, argument)]`. */
+/** Actions de travail : `[préfixe ou identifiant exact, métier requis, exécution(run, argument, max)]`. */
 const WORK_ACTIONS = [
   ["work:bread", "farmer", bakeBread],
   ["work:merchant:items", "merchant", tradeGoods],
@@ -206,12 +219,12 @@ const WORK_ACTIONS = [
   ["work:alchemist:potion:", "alchemist", brewPotion]
 ];
 
-/** Exécute une action `work` ou `work:<métier>:…`. */
-export function performWork(r, actionId) {
+/** Exécute une action `work` ou `work:<métier>:…` ; `max` la répète jusqu'à épuisement des ressources si elle s'y prête. */
+export function performWork(r, actionId, max = false) {
   if (actionId === "work") return basicWork(r);
   const entry = WORK_ACTIONS.find(([key]) => (key.endsWith(":") ? actionId.startsWith(key) : actionId === key));
   if (!entry) return;
   const [key, jobId, execute] = entry;
   if (r.jobId !== jobId) return warn(`Cette activité est réservée aux ${JOB_PLURALS[jobId]}.`);
-  return execute(r, actionId.slice(key.length));
+  return execute(r, actionId.slice(key.length), max);
 }

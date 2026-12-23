@@ -58,6 +58,27 @@ export function forgeUpgradeCost(currentLevel) {
   return { materials: 1 + currentLevel, gold: 10 * (currentLevel + 1) };
 }
 
+/** Enchaîne les améliorations payables, dans la limite de `limit`, et renvoie leur nombre et leur coût total. */
+export function forgeUpgradePlan(currentLevel, materials, gold, limit = Infinity) {
+  const plan = { count: 0, materials: 0, gold: 0 };
+  while (plan.count < limit) {
+    const next = forgeUpgradeCost(currentLevel + plan.count);
+    if (plan.materials + next.materials > materials || plan.gold + next.gold > gold) break;
+    plan.count++;
+    plan.materials += next.materials;
+    plan.gold += next.gold;
+  }
+  return plan;
+}
+
+export function maxArchiveReads(archive, gold) {
+  return Math.floor(gold / archive.cost);
+}
+
+export function maxPotions(potion, ingredients) {
+  return Math.floor(ingredients / potion.ingredients);
+}
+
 export function blacksmithHarvest(stats = totals()) {
   return Math.max(1, 1 + Math.floor(((stats.luck || 0) + (stats.strength || 0)) / 5));
 }

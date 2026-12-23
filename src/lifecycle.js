@@ -1,5 +1,5 @@
 import { GAME_CONFIG, CLASSES, JOBS, STATS, RANDOM_NAMES, MASTERY_DOMAINS, MASTERY_LEVELS } from "./game-data.js";
-import { statName } from "./format.js";
+import { fmtNumber, statName } from "./format.js";
 import { confirmDialog, notify, warn } from "./feedback.js";
 import { save, combat, persist, newRun, setSaveRun, setCombat, setLastDeathSummary, equippedBonuses } from "./state.js";
 import { isShopRenewalAge } from "./stock.js";
@@ -80,18 +80,22 @@ export function advanceYear() {
   persist();
 }
 
-export function completeAction(text, gains = {}, shouldAdvance = true) {
+/** Conclut une action, ou `times` exécutions identiques d'une action instantanée. */
+export function completeAction(text, gains = {}, shouldAdvance = true, times = 1) {
   if (shouldAdvance) advanceYear();
   if (!save.run) return;
   const beforeStats = { ...save.run.stats };
-  Object.entries(gains).forEach(([k, v]) => gainStat(k, v));
-  const classGain = classLineage(save.run.classId)
-    .map(id => (CLASSES[id].stat && gains[CLASSES[id].stat] ? gainClassXp(gains[CLASSES[id].stat], id) : 0))
-    .reduce((total, value) => total + value, 0);
+  let classGain = 0;
+  for (let i = 0; i < times; i++) {
+    Object.entries(gains).forEach(([k, v]) => gainStat(k, v));
+    classGain += classLineage(save.run.classId)
+      .map(id => (CLASSES[id].stat && gains[CLASSES[id].stat] ? gainClassXp(gains[CLASSES[id].stat], id) : 0))
+      .reduce((total, value) => total + value, 0);
+  }
   const details = Object.entries(gains)
     .filter(([key]) => STATS.some(([id]) => id === key) && save.run.stats[key] !== beforeStats[key])
     .map(([key]) => `+${(save.run.stats[key] - beforeStats[key]).toFixed(2)} ${statName(key)}`);
-  if (classGain) details.push(`+${classGain} XP de classe`);
+  if (classGain) details.push(`+${fmtNumber(classGain)} XP de classe`);
   unlockChecks();
   log(`${text}${details.length ? ` · ${details.join(" · ")}` : ""}`);
   persist();

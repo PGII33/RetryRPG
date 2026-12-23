@@ -8,7 +8,7 @@ import { estimatedWork, totals } from "./formulas.js";
 import { masteryText } from "./progression.js";
 import {
   ALCHEMIST_POTIONS, SCHOLAR_ARCHIVES, alchemistHarvest, blacksmithHarvest, forgeUpgradeCost,
-  gamblerBetAmount, gamblerChanceAdjective, gamblerWinChance
+  forgeUpgradePlan, gamblerBetAmount, gamblerChanceAdjective, gamblerWinChance, maxArchiveReads, maxPotions
 } from "./jobs.js";
 
 const BASE_WORK_TEXTS = {
@@ -67,7 +67,8 @@ function gamblerActivities(r) {
 }
 
 function scholarActivities(r) {
-  return SCHOLAR_ARCHIVES.map(({ id, name, description, cost, techId }) => {
+  return SCHOLAR_ARCHIVES.map(archive => {
+    const { id, name, description, cost, techId } = archive;
     const canAfford = (r.gold || 0) >= cost;
     const mastery = masteryText({ xp: r.techniqueMastery?.[techId]?.xp || 0 });
     return {
@@ -75,6 +76,7 @@ function scholarActivities(r) {
       description,
       action: `work:scholar:${id}`,
       instant: true,
+      maxTimes: maxArchiveReads(archive, r.gold || 0),
       extra: canAfford
         ? `Coût : ${fmtGold(cost, "or")} · Savoir +0.25 · Magie +0.2 · ${mastery} · Instantané`
         : `Coût : ${fmtGold(cost, "or")} · Or insuffisant · Instantané`,
@@ -94,6 +96,7 @@ function upgradeActivity(id, gold, materials) {
     description: `Bonus actuels : ${fmtBonuses(itemBonuses(id, lvl))} → Rang +${lvl + 1} : ${fmtBonuses(itemBonuses(id, lvl + 1))}`,
     action: `work:blacksmith:upgrade:${id}`,
     instant: true,
+    maxTimes: forgeUpgradePlan(lvl, materials, gold).count,
     extra: `Coût : ${fmtNumber(cost.materials)} matériau(x), ${fmtGold(cost.gold, "or")} · ${missing.join(", ") || `Rang actuel : +${lvl}`} · Instantané`,
     disabled: missing.length > 0
   };
@@ -154,6 +157,7 @@ function alchemistActivities(r) {
       description: `Préparer instantanément une ${potion.label} (${potion.effect}) à partir de ${potion.ingredients} ingrédients.`,
       action: `work:alchemist:potion:${potion.id}`,
       instant: true,
+      maxTimes: maxPotions(potion, stock),
       extra: `Coût : ${potion.ingredients} ingrédients (Stock : ${fmtNumber(stock)}) · Instantané`,
       disabled: stock < potion.ingredients
     }))

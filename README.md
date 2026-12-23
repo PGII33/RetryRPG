@@ -98,7 +98,7 @@ Toutes les activités sont regroupées dans l'onglet principal **Actions**, divi
   * *Développement physique* : augmente Force, Agilité et Constitution.
   * *Techniques de combat par arme* : Mains nues est toujours disponible sans arme requise (notamment utilisée par *Coup de poing*). Les autres types d'armes sont accessibles à toutes les classes à condition de posséder une arme du type visé et de remplir ses prérequis statistiques pour l'équiper (les évolutions de classe spécialisées restent liées à leur classe d'origine).
   * *Concentration de mana* (Mage et évolutions) : technique magique augmentant durablement la régénération et l'efficacité du mana.
-* **Travailler** : rapporte de l'or selon le métier et sa maîtrise, et donne accès aux actions spécialisées du métier choisi.
+* **Travailler** : rapporte de l'or selon le métier et sa maîtrise, et donne accès aux actions spécialisées du métier choisi. **Max** enchaîne les actions instantanées (élixirs, lectures d'archives, améliorations de forge) jusqu'à épuisement des ressources.
 * **Se reposer** : restaure PV et mana, avec une chance de guérir une maladie active.
 
 ---

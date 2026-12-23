@@ -95,14 +95,14 @@ const ACTION_HANDLERS = {
   study,
   train,
   rest: (r, option) => (option ? restPaid(r, option) : restFree(r)),
-  work: (r, _argument, id) => performWork(r, id)
+  work: (r, _argument, id, max) => performWork(r, id, max)
 };
 
-/** Exécute une action identifiée par `<famille>` ou `<famille>:<argument>`. */
-export function doAction(id) {
+/** Exécute une action identifiée par `<famille>` ou `<famille>:<argument>`, autant que possible avec `max`. */
+export function doAction(id, { max = false } = {}) {
   if (combat) return warn("Impossible d'effectuer une action pendant un combat.");
   const [family] = id.split(":", 1);
-  return ACTION_HANDLERS[family]?.(save.run, id.slice(family.length + 1), id);
+  return ACTION_HANDLERS[family]?.(save.run, id.slice(family.length + 1), id, max);
 }
 
 export function exploreZone(zoneId) {

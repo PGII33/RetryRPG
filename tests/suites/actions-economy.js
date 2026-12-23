@@ -468,6 +468,52 @@ export function registerActionsEconomyTests() {
       expect(after.techniqueMastery.timeMastery.xp).toBe(2);
     });
 
+    test("Max repeats instant crafts and readings until resources run out (#86)", async ({ page }) => {
+      await startNewRun(page);
+      const openWork = async (jobId, resources) => {
+        await patchSave(page, (save, arg) => {
+          Object.assign(save.run, { jobId: arg.jobId, jobXP: 0, workActions: 0, gold: arg.gold, goldSpent: 0, inventory: arg.inventory });
+          save.run.stats.knowledge = 3;
+        }, { jobId, gold: 0, inventory: {}, ...resources });
+        await page.getByRole("button", { name: "Actions" }).click();
+        await page.getByRole("button", { name: "Travailler" }).click();
+      };
+      const max = action => page.locator(`[data-action-max="${action}"]`);
+      const age = (await getSave(page)).run.age;
+
+      // Alchimiste : 7 ingrédients, 2 par élixir
+      await openWork("alchemist", { inventory: { "medicinal-herb": 7 } });
+      await expect(max("work:alchemist:gather")).toHaveCount(0);
+      await expect(max("work:alchemist:potion:hp")).toHaveText("Max (×3)");
+      await max("work:alchemist:potion:hp").click();
+      let { run, legacy } = await getSave(page);
+      expect(run.inventory).toEqual({ "medicinal-herb": 1, "greater-health-potion": 3 });
+      expect(run.jobXP).toBe(1.5);
+      expect(run.workActions).toBe(3);
+      expect(run.stats.knowledge).toBeCloseTo(3.6);
+      await expect(max("work:alchemist:potion:hp")).toHaveCount(0);
+
+      // Érudit : 95 po, 20 po par lecture ; gains 2 + 2 + 2 puis 2,5 dès le rang Apprenti
+      await openWork("scholar", { gold: 95 });
+      await max("work:scholar:mana-heart").click();
+      ({ run } = await getSave(page));
+      expect(run.gold).toBe(15);
+      expect(run.goldSpent).toBe(80);
+      expect(run.techniqueMastery.manaHeart.xp).toBe(8.5);
+      expect(run.stats.knowledge).toBeCloseTo(4);
+
+      // Forgeron : 1 + 2 + 3 matériaux et 10 + 20 + 30 po ; le 4e rang est hors de portée
+      await openWork("blacksmith", { gold: 1000, inventory: { "iron-sword": 1, ore: 5, ember: 4 } });
+      await max("work:blacksmith:upgrade:iron-sword").click();
+      ({ run, legacy } = await getSave(page));
+      expect(legacy.itemUpgrades["iron-sword"]).toBe(3);
+      expect(run.inventory).toEqual({ "iron-sword": 1, ember: 3 });
+      expect(run.gold).toBe(940);
+      expect(run.goldSpent).toBe(60);
+
+      expect(run.age).toBe(age);
+    });
+
     test("allows curing diseases and restoring HP or mana in rest tab regardless of chosen class", async ({ page }) => {
       await startNewRun(page);
 

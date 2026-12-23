@@ -520,7 +520,7 @@ legend {
 .facts dd {
   color: var(--text);
 }
-.zone-card .inline-actions > .primary-button, .zone-card .inline-actions > .secondary-button:not(.mini-button) {
+.action-card .inline-actions > button, .zone-card .inline-actions > .primary-button, .zone-card .inline-actions > .secondary-button:not(.mini-button) {
   flex: 1;
 }
 .attack-slots {
