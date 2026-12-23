@@ -335,6 +335,13 @@ export function skillLevelBonuses(run) {
   return out;
 }
 
+/** Techniques transmises comme les armes et affinités : un niveau de départ, sans bonus passif permanent. */
+const STARTING_TECHNIQUE_IDS = ["poisonResistance"];
+
+export function hasInheritedStartingLevel(id) {
+  return Boolean(WEAPONS[id] || ELEMENTS[id] || STARTING_TECHNIQUE_IDS.includes(id));
+}
+
 export function inheritedStartingLevel(bestRank) {
   return Math.max(0, Math.min(MASTERY_LEVELS.length - 1, (Number(bestRank) || 0) - 3));
 }
@@ -342,18 +349,19 @@ export function inheritedStartingLevel(bestRank) {
 export function applyHeritageStartingMasteries(run, legacy) {
   if (!run || !legacy?.heritageDomains) return [];
   const applied = [];
-  const inheritMasteries = (labels, masteries) => {
-    Object.entries(labels).forEach(([id, label]) => {
+  const inheritMasteries = (ids, masteries) => {
+    ids.forEach(id => {
       const startLevel = inheritedStartingLevel(legacy.heritageDomains[id]?.lastLevel || 0);
       if (startLevel <= 0) return;
       const xp = MASTERY_XP[startLevel] || 0;
       masteries[id] = { xp };
       if (xp >= MASTERY_TECHNIQUE_XP && MASTERY_TECHNIQUES[id]) learnAttack(run, MASTERY_TECHNIQUES[id]);
-      applied.push({ id, label, level: startLevel, xp });
+      applied.push({ id, label: masteryDomain(id).label, level: startLevel, xp });
     });
   };
-  inheritMasteries(WEAPONS, run.weaponMastery);
-  inheritMasteries(ELEMENTS, run.elementMastery);
+  inheritMasteries(Object.keys(WEAPONS), run.weaponMastery);
+  inheritMasteries(Object.keys(ELEMENTS), run.elementMastery);
+  inheritMasteries(STARTING_TECHNIQUE_IDS, run.techniqueMastery);
 
   return applied;
 }

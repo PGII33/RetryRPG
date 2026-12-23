@@ -151,6 +151,31 @@ export function registerProgressionLegacyTests() {
       expect(run.elementMastery.fire.xp).toBe(5);
       expect(run.elementMastery.ice.xp).toBe(0);
     });
+
+    test("poison mastery starts at max(0, bestRank - 3) and only counts through its level (#80)", async ({ page }) => {
+      const startWithBestRank = async rank => {
+        await page.evaluate(async lastLevel => {
+          const state = await import("/src/state.js");
+          state.setSaveRun(null);
+          state.save.legacy.heritageDomains.poisonResistance.lastLevel = lastLevel;
+          state.persist();
+        }, rank);
+        await page.reload();
+        await startNewRun(page, { name: "Venimeux" });
+        return page.evaluate(async () => {
+          const state = await import("/src/state.js");
+          const formulas = await import("/src/formulas.js");
+          return { xp: state.save.run.techniqueMastery.poisonResistance.xp, poisonRes: formulas.totals().poisonRes };
+        });
+      };
+
+      expect(await startWithBestRank(3)).toEqual({ xp: 0, poisonRes: 0 });
+      expect(await startWithBestRank(5)).toEqual({ xp: 20, poisonRes: 2 }); // Initié
+
+      await page.getByRole("button", { name: "Héritage" }).click();
+      const card = page.locator("#tab-content .mastery-card", { hasText: "Maîtrise du poison" });
+      await expect(card).toContainText("Niveau de départ : Initié");
+    });
   });
 
   test("applies inherited bonuses from manaHeart, arcaneResonance and timeMastery", async ({ page }) => {

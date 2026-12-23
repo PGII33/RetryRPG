@@ -1,7 +1,7 @@
-import { GAME_CONFIG, CLASSES, JOBS, PASSIVE_LABELS, WEAPONS, ELEMENTS, MASTERY_DOMAINS } from "./game-data.js";
+import { GAME_CONFIG, CLASSES, JOBS, PASSIVE_LABELS, MASTERY_DOMAINS } from "./game-data.js";
 import { fmtNumber, statName } from "./format.js";
 import { save, equippedBonuses } from "./state.js";
-import { level, heritageProgress, heritageAcquired, skillLevelBonuses, classPassiveBonuses } from "./progression.js";
+import { level, hasInheritedStartingLevel, heritageProgress, heritageAcquired, skillLevelBonuses, classPassiveBonuses } from "./progression.js";
 
 export function historicalLevel(id) {
   return save.legacy.heritageDomains?.[id]?.lastLevel || level(save.legacy.masteryBonuses?.[id]?.bestXp || 0);
@@ -58,7 +58,7 @@ export function refreshHeritageBonuses() {
 export function inheritedBonuses() {
   const out = {};
   Object.entries(save.legacy.heritageDomains || {}).forEach(([id, domain]) => {
-    if (WEAPONS[id] || ELEMENTS[id] || id === "class") return;
+    if (hasInheritedStartingLevel(id) || id === "class") return;
     Object.entries(domain.permanent || {}).forEach(([key, value]) => {
       out[key] = (out[key] || 0) + value;
     });

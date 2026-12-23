@@ -2,7 +2,7 @@ import { CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, MASTERY_LEVEL
 import { esc, fmtNumber } from "./format.js";
 import { save } from "./state.js";
 import { fmtPassiveValues } from "./formulas.js";
-import { inheritedStartingLevel } from "./progression.js";
+import { hasInheritedStartingLevel, inheritedStartingLevel } from "./progression.js";
 
 const DEFAULT_LEGACY_UI_STATE = {
   type: "all",       // all | technique | affinity | weapon | job | class
@@ -69,15 +69,16 @@ export function masteryRows(precomputedEntries = null) {
 
   return entries
     .map(({ id, domain, inherited, rank }) => {
-      const effect = fmtPassiveValues(inherited.permanent || {});
+      const effect = id === "poisonResistance"
+        ? "transmis par le niveau de départ"
+        : fmtPassiveValues(inherited.permanent || {});
       const hasGrowthBonus = Boolean(
         CLASSES[id] || JOBS[id] || WEAPONS[id] || ELEMENTS[id] || TECHNIQUE_IDS.includes(id)
       );
       const growth = hasGrowthBonus
         ? `<br>Bonus de croissance : +${fmtNumber(rank * 0.5)} XP par gain associé.`
         : "";
-      const isWeaponOrAffinity = Boolean(WEAPONS[id] || ELEMENTS[id]);
-      const startRank = isWeaponOrAffinity ? inheritedStartingLevel(rank) : 0;
+      const startRank = hasInheritedStartingLevel(id) ? inheritedStartingLevel(rank) : 0;
       const startInfo = startRank > 0
         ? `<br>Niveau de départ : <b>${MASTERY_LEVELS[startRank]}</b> (${MASTERY_XP[startRank]} XP).`
         : "";
