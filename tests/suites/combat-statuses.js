@@ -1198,6 +1198,9 @@ test("speed-based turn order executes faster enemies sequentially before manual 
 
       await expect(page.locator('[data-attack-card="chrono-bolt"]')).toContainText("1 an");
       await expect(page.locator('[data-attack-card="temporal-collapse"]')).toContainText("2 ans");
+      // Le coût se paie uniquement en années (#82)
+      await expect(page.locator('[data-attack-card="chrono-bolt"]')).not.toContainText("mana");
+      await expect(page.locator('[data-attack-card="temporal-collapse"]')).not.toContainText("mana");
 
       const res = await page.evaluate(async () => {
         Math.random = () => 0.01;
@@ -1219,6 +1222,9 @@ test("speed-based turn order executes faster enemies sequentially before manual 
 
         combatMod.executeAllyAttack(0, bolt, 0);
         const ageAfterBolt = state.save.run.age;
+        const manaAfterBolt = state.save.run.mana;
+        const ctxCollapse = combatMod.computeAttackStatsForAlly(ally, collapse);
+        const collapseGain = ctxCollapse.stats.power - ctxBolt.stats.power;
 
         state.save.run.age = 31;
         const dmgOld = combatMod.calculateAllyDamage(ally, e, bolt, ctxBolt, state.save.run).totalDamage;
@@ -1227,6 +1233,8 @@ test("speed-based turn order executes faster enemies sequentially before manual 
         return {
           ageBefore,
           ageAfterBolt,
+          manaAfterBolt,
+          collapseGain,
           dmgYoung,
           dmgOld,
           runAfterMortality: state.save.run,
@@ -1235,6 +1243,8 @@ test("speed-based turn order executes faster enemies sequentially before manual 
       });
 
       expect(res.ageAfterBolt).toBe(res.ageBefore + 1);
+      expect(res.manaAfterBolt).toBe(80);
+      expect(res.collapseGain).toBe(25);
       expect(res.dmgYoung).toBeGreaterThan(res.dmgOld);
       expect(res.runAfterMortality).toBeNull();
       expect(res.lastCause).toBe("Vieillesse");
