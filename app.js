@@ -74,6 +74,8 @@ const GAME_CLICKS = {
   slot: id => updateUi({ slot: id }),
   goal: focusGoal,
   repeat: value => updateUi({ repeat: Number(value) }),
+  codexShelf: id => updateUi({ codexShelf: id, codexEntry: null }),
+  codexEntry: id => updateUi({ codexEntry: id }),
   journalKind: kind => updateUi({ journalKind: kind }),
   pin: id => {
     togglePinnedAction(id);

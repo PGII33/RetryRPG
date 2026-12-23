@@ -17,6 +17,7 @@ export const MENUS = [
   ["equipment", "Équipement", "I"],
   ["character", "Perso", "O"],
   ["journal", "Journal", "P"],
+  ["codex", "Codex", ";"],
   ["duo", "Duo", "M"],
   ["legacy", "Lignée", "N"],
   ["help", "Aide", "?"],

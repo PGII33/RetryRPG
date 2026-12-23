@@ -77,7 +77,6 @@ Le joueur doit pouvoir dire qui a agi, sur qui et avec quel effet sans lire le j
 
 Validées par l'auteur du jeu le 23 décembre 2026, à appliquer lors de leur développement :
 
-* **Codex** : panneau qui liste ce que la lignée a rencontré (monstres, objets, alliés, zones, attaques, classes et métiers, altérations). Il est **conservé d'une vie à l'autre**, donc dans `save.legacy`. Ce qui reste à découvrir apparaît comme un nombre, sans révéler de nom.
 * **Mort et renaissance** : un seul écran, le bilan à gauche et le choix de la nouvelle vie à droite, avec le dernier choix repris.
 
 ## Vérifier un changement d'interface

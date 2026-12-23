@@ -1,5 +1,6 @@
 import { CLASSES, JOBS, WEAPONS, ELEMENTS, MASTERY_DOMAINS } from "./game-data.js";
 import { attackById } from "./catalog.js";
+import { observeCodex } from "./codex.js";
 import { notify } from "./feedback.js";
 import { save } from "./state.js";
 import { growthXp, historicalLevel } from "./formulas.js";
@@ -11,6 +12,7 @@ export function log(text) {
 
 export function unlockChecks() {
   if (!save.run) return;
+  observeCodex();
   const before = [...save.legacy.unlockedClasses, ...save.legacy.unlockedJobs];
   Object.entries(CLASSES).forEach(([id, c]) => {
     if (!save.legacy.unlockedClasses.includes(id) && c.unlock({ run: save.run, legacy: save.legacy })) {

@@ -111,7 +111,8 @@ export function registerBoardTests() {
             low: box(".low").height,
             foot: box("#foot").bottom <= window.innerHeight,
             pageScroll: document.documentElement.scrollHeight - window.innerHeight,
-            menuOverflow: menus.scrollWidth - menus.clientWidth,
+            // Les menus s'alignent à droite : un débordement les coupe à gauche, hors de scrollWidth.
+            menuOverflow: menus.getBoundingClientRect().left - menus.querySelector(".menu:not(.phone-only)").getBoundingClientRect().left,
             duplicateKeys: keys.filter((key, i) => keys.indexOf(key) !== i)
           };
         });

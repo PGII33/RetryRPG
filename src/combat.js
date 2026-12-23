@@ -8,6 +8,7 @@ import { elementalStats, scaledAllyCost } from "./progression.js";
 import { gainClassXp, log, unlockChecks } from "./gains.js";
 import { discoverZone, spendGold } from "./economy.js";
 import { advanceYear, die } from "./lifecycle.js";
+import { recordKills } from "./codex.js";
 import { recordVictory } from "./quests.js";
 import { sendCoopState, sendCoopFinish } from "./coop.js";
 import { renderGame } from "./render.js";
@@ -123,6 +124,7 @@ export function finishCombat(win) {
     return die("Vos blessures de combat sont mortelles.");
   }
 
+  recordKills(c.enemies);
   recordVictory(c.enemies);
   r.clearedZones ||= [];
   if (!c.isCoop && !r.clearedZones.includes(z.id)) {
