@@ -294,6 +294,7 @@ export const COMPANIONS = [
   { id: "ignis", name: "Ignis le Pyromancien", role: "Mage", hp: 85, maxHp: 85, mana: 65, maxMana: 65, speed: 12, defense: 4, power: 10, magicPower: 18, attacks: ["fire", "fire-sphere", "slash"], auto: true, unlockCost: 360, combatCost: 55, description: "Inflige de lourds dégâts de feu et des brûlures." }
 ];
 
+/** `attacks` : couples `[attaque, rang d'affinité requis]`, du plus bas au plus haut. */
 export const ELEMENTALS = [
   {
     id: "elem-fire",
@@ -307,7 +308,7 @@ export const ELEMENTALS = [
     baseDefense: 5,
     basePower: 9,
     baseMagicPower: 15,
-    attacks: ["fire-punch", "fire", "fire-sphere"],
+    attacks: [["fire-punch", 1], ["fire", 1], ["fire-sphere", 2], ["ember-rain", 3], ["supernova", 6]],
     auto: true,
     baseUnlockMana: 25,
     baseCombatMana: 8,
@@ -325,7 +326,7 @@ export const ELEMENTALS = [
     baseDefense: 7,
     basePower: 8,
     baseMagicPower: 14,
-    attacks: ["ice-punch", "ice", "ice-spear"],
+    attacks: [["ice-punch", 1], ["ice", 1], ["ice-spear", 2], ["frost-coffin", 3], ["absolute-zero", 6]],
     auto: true,
     baseUnlockMana: 25,
     baseCombatMana: 8,
@@ -343,7 +344,7 @@ export const ELEMENTALS = [
     baseDefense: 4,
     basePower: 9,
     baseMagicPower: 13,
-    attacks: ["wind-punch", "wind", "wind-cyclone"],
+    attacks: [["wind-punch", 1], ["wind", 1], ["wind-cyclone", 2], ["twin-gusts", 3], ["cyclone-eye", 6]],
     auto: true,
     baseUnlockMana: 22,
     baseCombatMana: 7,
@@ -361,7 +362,7 @@ export const ELEMENTALS = [
     baseDefense: 11,
     basePower: 11,
     baseMagicPower: 13,
-    attacks: ["earth-punch", "earth", "earth-shard"],
+    attacks: [["earth-punch", 1], ["earth", 1], ["earth-shard", 2], ["stone-carapace", 3], ["fault-line", 6]],
     auto: true,
     baseUnlockMana: 28,
     baseCombatMana: 9,
@@ -379,7 +380,7 @@ export const ELEMENTALS = [
     baseDefense: 5,
     basePower: 10,
     baseMagicPower: 16,
-    attacks: ["darkness-punch", "darkness", "abyssal-nova"],
+    attacks: [["darkness-punch", 1], ["darkness", 1], ["abyssal-nova", 2], ["soul-drain", 3], ["eclipse", 6]],
     auto: true,
     baseUnlockMana: 28,
     baseCombatMana: 9,
@@ -444,7 +445,7 @@ export const ATTACKS = [
   { id: "grand-scheme", name: "Manœuvre magistrale", type: "magic", damage: "magic", power: 19, accuracy: 96, mana: 8, classId: "strategist", knowledgeScaling: 0.8, status: ["slow", "defenseDown"], statusChance: 0.45, desc: "Désorganise l'ennemi en combinant Ralentissement et Défense réduite." },
   { id: "fire-punch", name: "Poing ardent", type: "physical", damage: "fire", element: "fire", power: 7, accuracy: 93, mana: 0, status: ["burn"], statusChance: 0.35, desc: "Une frappe enflammée qui peut brûler la cible." },
   { id: "ice-punch", name: "Poing glacial", type: "physical", damage: "ice", element: "ice", power: 7, accuracy: 95, mana: 0, status: ["slow"], statusChance: 0.4, desc: "Un coup givré qui peut ralentir la cible." },
-  { id: "wind-punch", name: "Poing cyclonique", type: "physical", damage: "wind", element: "wind", power: 6, accuracy: 98, mana: 0, status: ["slow"], statusChance: 0.25, desc: "Une frappe fulgurante portée par le vent, très précise et déstabilisante." },
+  { id: "wind-punch", name: "Poing cyclonique", type: "physical", damage: "wind", element: "wind", power: 6, accuracy: 98, mana: 0, status: ["offBalance"], statusChance: 0.35, desc: "Une frappe fulgurante portée par le vent, très précise, qui peut déséquilibrer la cible." },
   { id: "earth-punch", name: "Poing tellurique", type: "physical", damage: "earth", element: "earth", power: 9, accuracy: 88, mana: 0, status: ["defenseDown"], statusChance: 0.35, desc: "Un impact lourd chargé d'énergie tellurique pouvant fissurer la défense." },
   { id: "darkness-punch", name: "Poing ténébreux", type: "physical", damage: "darkness", element: "darkness", power: 8, accuracy: 93, mana: 0, status: ["blind"], statusChance: 0.35, desc: "Une frappe d'ombre qui peut aveugler la cible." },
   { id: "slash", name: "Frappe tranchante", type: "physical", damage: "slash", power: 9, accuracy: 92, mana: 0, weapon: "sword", desc: "Une attaque fiable à l'épée." },
@@ -453,10 +454,21 @@ export const ATTACKS = [
   { id: "shot", name: "Tir lointain", type: "physical", damage: "pierce", power: 9, accuracy: 91, mana: 0, weapon: "bow", desc: "Frappe à distance." },
   { id: "fire", name: "Braise", type: "magic", damage: "fire", element: "fire", power: 12, accuracy: 90, mana: 8, status: ["burn"], desc: "Brûle la cible." },
   { id: "ice", name: "Éclat de glace", type: "magic", damage: "ice", element: "ice", power: 12, accuracy: 94, mana: 7, status: ["slow"], desc: "Ralentit la cible." },
-  { id: "wind", name: "Lame de vent", type: "magic", damage: "wind", element: "wind", power: 11, accuracy: 97, mana: 6, desc: "Rapide et précise." },
+  { id: "wind", name: "Lame de vent", type: "magic", damage: "wind", element: "wind", power: 11, accuracy: 97, mana: 6, status: ["offBalance"], desc: "Rapide et précise, déséquilibre la cible." },
   { id: "earth", name: "Secousse tellurique", type: "magic", damage: "earth", element: "earth", power: 17, accuracy: 84, mana: 10, desc: "Frappe lourde et lente." },
   { id: "darkness", name: "Voile d'ombre", type: "magic", damage: "darkness", element: "darkness", power: 12, accuracy: 94, mana: 8, status: ["blind"], desc: "Enveloppe l'ennemi d'obscurité et l'aveugle (-25 Précision)." },
   { id: "heal", name: "Soin", type: "heal", power: 0, accuracy: 100, mana: 10, desc: "Restaure des PV." },
+  // Attaques exclusives des élémentaires invoqués : ni classe ni maîtrise ne les enseigne au joueur.
+  { id: "ember-rain", name: "Pluie de braises", type: "magic", damage: "fire", element: "fire", power: 14, accuracy: 90, mana: 12, target: "all", status: ["burn"], statusChance: 0.5, desc: "Une averse incandescente s'abat sur tous les ennemis et peut les brûler." },
+  { id: "supernova", name: "Supernova", type: "magic", damage: "fire", element: "fire", power: 45, accuracy: 90, mana: 20, hpCost: 0.15, hpDamageMult: 1, desc: "L'élémentaire consume 15 % de ses PV max dans une explosion dévastatrice." },
+  { id: "frost-coffin", name: "Cercueil de givre", type: "magic", damage: "ice", element: "ice", power: 16, accuracy: 92, mana: 12, status: ["stun"], statusChance: 0.6, desc: "Enferme la cible dans la glace et peut l'étourdir." },
+  { id: "absolute-zero", name: "Zéro absolu", type: "magic", damage: "ice", element: "ice", power: 20, accuracy: 92, mana: 20, target: "all", status: ["slow"], desc: "Fige l'air du champ de bataille et ralentit tous les ennemis." },
+  { id: "twin-gusts", name: "Double rafale", type: "magic", damage: "wind", element: "wind", power: 20, accuracy: 98, mana: 10, hits: 2, status: ["offBalance"], desc: "Deux frappes successives : la première déséquilibre la cible pour la seconde." },
+  { id: "cyclone-eye", name: "Œil du cyclone", type: "magic", damage: "wind", element: "wind", power: 22, accuracy: 100, mana: 20, target: "all", status: ["offBalance"], desc: "Une tempête presque inévitable qui déséquilibre tous les ennemis." },
+  { id: "stone-carapace", name: "Carapace de pierre", type: "buff", element: "earth", power: 0, accuracy: 100, mana: 12, target: "all", desc: "Enveloppe toute l'équipe de roche : Protection pour chaque allié." },
+  { id: "fault-line", name: "Faille", type: "magic", damage: "earth", element: "earth", power: 30, accuracy: 86, mana: 18, status: ["defenseDown", { id: "stun", chance: 0.4 }], desc: "Ouvre le sol sous la cible : brise sa défense et peut l'étourdir." },
+  { id: "soul-drain", name: "Drain d'âme", type: "magic", damage: "darkness", element: "darkness", power: 16, accuracy: 94, mana: 12, lifesteal: 0.5, desc: "Rend la moitié des dégâts infligés à l'allié le plus blessé." },
+  { id: "eclipse", name: "Éclipse", type: "magic", damage: "darkness", element: "darkness", power: 18, accuracy: 93, mana: 20, target: "all", status: ["blind"], desc: "Plonge tous les ennemis dans le noir et les aveugle." },
   { id: "guard", name: "Garde", type: "buff", power: 0, accuracy: 100, mana: 4, desc: "Protection temporaire réduisant les dégâts subis." },
   { id: "mana-sphere", name: "Sphère de mana", type: "magic", damage: "magic", power: 14, accuracy: 94, mana: 7, classId: "mage", desc: "Une sphère arcanique qui renforce la maîtrise du Mage." },
   { id: "warrior-strike", name: "Frappe du guerrier", type: "physical", damage: "blunt", power: 11, accuracy: 92, mana: 0, classId: "warrior", desc: "Une frappe fondée sur la force du Guerrier." },
@@ -468,7 +480,7 @@ export const ATTACKS = [
   { id: "relic-strike", name: "Frappe de relique", type: "physical", damage: "pierce", power: 14, accuracy: 96, mana: 5, relicScaling: 1.5, classId: "relicHunter", status: ["defenseDown"], statusChance: 0.5, desc: "Exploite l'énergie des reliques transportées (+1.5 puissance par objet rare, mythique ou de valeur)." },
   { id: "fire-sphere", name: "Sphère ardente", type: "magic", damage: "fire", element: "fire", power: 17, accuracy: 90, mana: 9, classId: "fireMage", status: ["burn"], desc: "Une sphère de flammes du Mage de feu." },
   { id: "ice-spear", name: "Lance de glace", type: "magic", damage: "ice", element: "ice", power: 17, accuracy: 93, mana: 9, classId: "iceMage", status: ["slow"], desc: "Un projectile glacé du Mage de glace." },
-  { id: "wind-cyclone", name: "Cyclone tranchant", type: "magic", damage: "wind", element: "wind", power: 17, accuracy: 97, mana: 8, classId: "windMage", desc: "Un courant violent du Mage de vent." },
+  { id: "wind-cyclone", name: "Cyclone tranchant", type: "magic", damage: "wind", element: "wind", power: 17, accuracy: 97, mana: 8, classId: "windMage", status: ["offBalance"], desc: "Un courant violent du Mage de vent qui déséquilibre la cible." },
   { id: "earth-shard", name: "Éclat tellurique", type: "magic", damage: "earth", element: "earth", power: 19, accuracy: 86, mana: 10, classId: "earthMage", status: ["defenseDown"], desc: "Une masse de terre condensée qui fissure la défense." },
   { id: "origin-ray", name: "Rayon des origines", type: "magic", damage: "magic", power: 24, accuracy: 89, mana: 13, classId: "primordial", status: ["burn", "slow", "defenseDown"], desc: "La puissance des quatre éléments réunis. Applique Brûlure, Ralentissement et Défense réduite." },
   { id: "lucky-punch", name: "Lucky Punch", type: "physical", damage: "blunt", power: 6, accuracy: 88, mana: 0, classId: "luckyman", luckScaling: 0.6, luckCritBonus: 10, desc: "Un coup imprévisible dont la puissance et les chances de critique augmentent avec la Chance." },
@@ -589,6 +601,7 @@ export const STATUS = {
   poison: "Poison",
   defenseDown: "Défense réduite",
   blind: "Aveuglement",
+  offBalance: "Déséquilibre",
   guard: "Protection"
 };
 

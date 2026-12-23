@@ -319,6 +319,8 @@ export function elementalStats(elemental, run = null) {
   return {
     affinityLevel,
     affinityLabel: MASTERY_LEVELS[affinityLevel],
+    attacks: elemental.attacks.filter(([, rank]) => rank <= affinityLevel).map(([id]) => id),
+    nextAttack: elemental.attacks.find(([, rank]) => rank > affinityLevel) || null,
     unlockedReq: affinityLevel >= (elemental.reqLevel || 1),
     hp,
     maxHp: hp,

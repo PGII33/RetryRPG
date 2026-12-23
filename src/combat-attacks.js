@@ -15,7 +15,7 @@ import {
   allAlliesDead, allEnemiesDead, ensureValidSelectedTarget, syncPlayerAllyFromRun, syncRunFromPlayerAlly
 } from "./combat-units.js";
 import {
-  allyTotals, calculateAllyDamage, calculateCitadelThorns, calculateEnemyDamage, computeAttackStatsForAlly
+  allyHitChance, allyTotals, calculateAllyDamage, calculateCitadelThorns, calculateEnemyDamage, computeAttackStatsForAlly
 } from "./combat-damage.js";
 import { chooseEnemyAttack } from "./combat-ai.js";
 
@@ -83,11 +83,10 @@ function gainElementalXp(ally) {
   return ` +${gained} XP de ${ELEMENTS[ally.element]}.`;
 }
 
-function healWeakestAlly(c, ally, magicPower) {
+function healWeakestAlly(c, ally, heal) {
   const target = c.allies
     .filter(u => u.hp > 0)
     .sort((x, y) => (x.hp / x.maxHp) - (y.hp / y.maxHp))[0] || ally;
-  const heal = 16 + magicPower * 0.4;
   target.hp = Math.min(target.maxHp, target.hp + heal);
   if (target.isPlayer) save.run.hp = target.hp;
   c.lastTargetId = target.uid;
@@ -124,17 +123,17 @@ function applyAttackStatuses(ally, enemy, a) {
 
 function strikeEnemy(c, ally, enemy, a, attackContext, tot) {
   const r = save.run;
-  const { stats, weaponLegacy } = attackContext;
   c.lastTargetId = enemy.uid;
   normalizeEnemyStatuses(enemy);
 
-  if (Math.random() * 100 > stats.accuracy + ((tot.accuracy || 80) - 80) + (weaponLegacy.accuracy || 0)) {
+  if (Math.random() * 100 > allyHitChance(ally, enemy, attackContext)) {
     return ` ${enemy.name} esquive l'attaque.`;
   }
 
   const hit = calculateAllyDamage(ally, enemy, a, attackContext, r);
   let line = hit.notes.length ? ` ${hit.notes.join(" ")}` : "";
-  enemy.hp = Math.max(0, enemy.hp - hit.totalDamage);
+  const dealt = Math.min(enemy.hp, hit.totalDamage);
+  enemy.hp -= dealt;
   line += ` ${enemy.name} subit ${hit.damage} dégâts${hit.critical ? " critiques" : ""}${hit.doubleHit ? ` + ${hit.bonusHitDamage} (double frappe)` : ""} (${hit.resLabel}).`;
 
   if (ally.isPlayer && a.weapon) {
@@ -148,11 +147,36 @@ function strikeEnemy(c, ally, enemy, a, attackContext, tot) {
     line += ` (+${fmtGold(bonusGold, "or")})`;
   }
   line += applyAttackStatuses(ally, enemy, a);
+  if (a.lifesteal) {
+    line += healWeakestAlly(c, ally, dealt * a.lifesteal);
+    c.lastTargetId = enemy.uid;
+  }
   if (enemy.hp <= 0) {
     line += ` ${enemy.name} est vaincu !`;
     ensureValidSelectedTarget(c);
   }
   return line;
+}
+
+/** Enchaîne les frappes d'une attaque sur sa cible, ou sur tous les ennemis pour une attaque de zone. */
+function strikeTargets(c, ally, enemy, a, attackContext, tot) {
+  const targets = a.target === "all" ? c.enemies.filter(e => e.hp > 0) : [enemy];
+  let line = "";
+  for (const target of targets) {
+    for (let hit = 0; hit < (a.hits || 1) && target.hp > 0; hit++) {
+      line += strikeEnemy(c, ally, target, a, attackContext, tot);
+    }
+  }
+  return line;
+}
+
+/** Place sous Protection le lanceur, ou toute l'équipe pour une protection de groupe. */
+function protectAllies(c, ally, a) {
+  const targets = a.target === "all" ? c.allies.filter(u => u.hp > 0) : [ally];
+  const messages = targets.flatMap(u => applyPlayerStatuses(u, ["guard"]));
+  c.lastTargetId = ally.uid;
+  if (targets.length > 1) return " Protection active sur toute l'équipe.";
+  return ` ${messages.join(", ") || "Protection active"}.`;
 }
 
 /** Exécute l'attaque d'un allié. Renvoie `false` si elle est impossible. */
@@ -186,18 +210,15 @@ export function executeAllyAttack(allyIndex, a, targetIndex) {
   c.actingId = ally.uid;
 
   if (a.type === "heal") {
-    line += healWeakestAlly(c, ally, tot.magicPower || 0);
+    line += healWeakestAlly(c, ally, 16 + (tot.magicPower || 0) * 0.4);
   } else if (a.type === "buff") {
-    const messages = applyPlayerStatuses(ally, ["guard"]);
-    if (ally.isPlayer) syncRunFromPlayerAlly(c);
-    c.lastTargetId = ally.uid;
-    line += ` ${messages.join(", ") || "Protection active"}.`;
+    line += protectAllies(c, ally, a);
   } else {
-    line += strikeEnemy(c, ally, enemy, a, attackContext, tot);
+    line += strikeTargets(c, ally, enemy, a, attackContext, tot);
   }
 
   c.log.unshift(line);
-  if (ally.isPlayer) syncRunFromPlayerAlly(c);
+  syncRunFromPlayerAlly(c); // Un allié peut soigner ou protéger le joueur
   if (a.ageCost && ally.isPlayer && save.run.age > lifeExpectancy() && checkAgingMortality()) return true;
   if (allEnemiesDead(c)) triggerFinishCombat(true);
   return true;

@@ -1415,6 +1415,183 @@ test("speed-based turn order executes faster enemies sequentially before manual 
       await expect(page.locator('[data-drag-attack="darkness"]')).toContainText("Voile d'ombre");
     });
 
+    /** Combat en forêt avec un élémentaire au rang voulu, face à `enemies` ennemis de 1000 PV sans résistance. */
+    async function startElementalCombat(page, element, xp, enemies = 2) {
+      await startNewRun(page);
+      await patchSave(page, (save, arg) => {
+        save.run.elementMastery[arg.element].xp = arg.xp;
+        save.run.unlockedElementals = [`elem-${arg.element}`];
+        save.run.selectedElementals = [`elem-${arg.element}`];
+        save.run.allyAutoModes = { player: false, [`elem-${arg.element}`]: false };
+        save.run.mana = 80;
+      }, { element, xp });
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator('[data-combat-zone="forest"]').click();
+      await page.evaluate(async count => {
+        Math.random = () => 0.5;
+        const { combat } = await import("/src/state.js");
+        const [first] = combat.enemies;
+        combat.enemies = Array.from({ length: count }, (_, i) => ({ ...first, uid: `enemy-${i}`, name: `Cible ${i}`, hp: 1000, maxHp: 1000, res: {}, statuses: [] }));
+      }, enemies);
+    }
+
+    test("elementals learn attacks by affinity rank, two of them out of the player's reach (#62)", async ({ page }) => {
+      await startNewRun(page);
+      const res = await page.evaluate(async () => {
+        const { save } = await import("/src/state.js");
+        const { ELEMENTALS, MASTERY_XP } = await import("/src/game-data.js");
+        const { buildElementalAlly } = await import("/src/combat.js");
+        const { attackById } = await import("/src/catalog.js");
+        const { MASTERY_TECHNIQUES } = await import("/src/progression.js");
+        const learnable = id => Boolean(attackById(id).classId) || Object.values(MASTERY_TECHNIQUES).includes(id);
+        return ELEMENTALS.map(({ id, element }) => {
+          const at = rank => {
+            save.run.elementMastery[element].xp = MASTERY_XP[rank];
+            return buildElementalAlly(id, 1, save.run).attacks;
+          };
+          const all = at(7);
+          return {
+            counts: [1, 2, 3, 4, 5, 6, 7].map(rank => at(rank).length),
+            freePunch: attackById(all[0]).mana === 0 && all[0] === `${element}-punch`,
+            learnable: all.map(learnable)
+          };
+        });
+      });
+      expect(res).toHaveLength(5);
+      for (const elemental of res) {
+        expect(elemental).toEqual({
+          counts: [2, 3, 4, 4, 4, 5, 5],
+          freePunch: true,
+          learnable: [false, true, true, false, false]
+        });
+      }
+
+      await patchSave(page, save => {
+        save.run.elementMastery.fire.xp = 45; // Adepte
+        save.run.unlockedElementals = ["elem-fire"];
+      });
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      const card = page.locator(".zone-card", { hasText: "Élémentaire de feu" }).last();
+      await expect(card).toContainText("Pluie de braises");
+      await expect(card).toContainText("Prochaine attaque : Supernova (Maître)");
+    });
+
+    test("elemental exclusive attacks hit all enemies, strike twice, drain life and shield the team (#62)", async ({ page }) => {
+      const useAttack = id => page.evaluate(async attackId => {
+        const { combat, save } = await import("/src/state.js");
+        const { attackById } = await import("/src/catalog.js");
+        const { executeAllyAttack } = await import("/src/combat.js");
+        const [player, elemental] = combat.allies;
+        save.run.hp = player.hp = 20;
+        const used = executeAllyAttack(1, attackById(attackId), 0);
+        const statusIds = unit => unit.statuses.map(s => s.id);
+        return {
+          used,
+          lost: combat.enemies.map(e => 1000 - e.hp),
+          enemyStatuses: combat.enemies.map(statusIds),
+          healed: save.run.hp - 20,
+          elementalLost: elemental.maxHp - elemental.hp,
+          elementalMaxHp: elemental.maxHp,
+          guards: [save.run, player, elemental].map(u => statusIds(u).includes("guard")),
+          log: combat.log[0]
+        };
+      }, id);
+      const restart = async (element, count) => {
+        await page.evaluate(() => localStorage.clear());
+        await page.reload();
+        await startElementalCombat(page, element, 180, count);
+      };
+
+      await startElementalCombat(page, "ice", 180);
+      const frost = await useAttack("absolute-zero");
+      expect(Math.min(...frost.lost)).toBeGreaterThan(0);
+      expect(frost.enemyStatuses).toEqual([["slow"], ["slow"]]);
+
+      await restart("wind", 2);
+      const gusts = await useAttack("twin-gusts");
+      expect(gusts.lost[1]).toBe(0);
+      expect(gusts.log.match(/Cible 0 subit/g)).toHaveLength(2);
+
+      await restart("darkness", 1);
+      const drain = await useAttack("soul-drain");
+      expect(Math.abs(drain.healed - drain.lost[0] / 2)).toBeLessThanOrEqual(1);
+
+      await restart("earth", 1);
+      expect((await useAttack("stone-carapace")).guards).toEqual([true, true, true]);
+
+      await restart("fire", 1);
+      const nova = await useAttack("supernova");
+      expect(nova.elementalLost).toBe(Math.round(nova.elementalMaxHp * 0.15));
+    });
+
+    test("wind attacks throw the target off balance: easier to hit and to crit, unlike blindness (#57)", async ({ page }) => {
+      await startElementalCombat(page, "wind", 5, 1);
+      const res = await page.evaluate(async () => {
+        const { combat } = await import("/src/state.js");
+        const { attackById } = await import("/src/catalog.js");
+        const { executeAllyAttack } = await import("/src/combat.js");
+        const [target] = combat.enemies;
+        const strike = (roll, statuses) => {
+          target.hp = 1000;
+          target.statuses = statuses;
+          Math.random = () => roll;
+          executeAllyAttack(1, attackById("wind-punch"), 0);
+          return { hit: target.hp < 1000, critical: combat.log[0].includes("critiques") };
+        };
+        const offBalance = () => [{ id: "offBalance", duration: 2 }];
+        Math.random = () => 0.5;
+        executeAllyAttack(1, attackById("wind"), 0);
+        const applied = target.statuses.map(s => s.id);
+        // Critique de base 5 %, porté à 30 % ; précision de base 98 + 5
+        const plain = strike(0.2, []);
+        const exposed = strike(0.2, offBalance());
+        combat.allies[1].statuses = [{ id: "blind", duration: 2 }]; // 98 - 25 + 5 = 78 %
+        const blindMiss = strike(0.9, []);
+        const blindOnExposed = strike(0.9, offBalance());
+        return { applied, plain, exposed, blindMiss: blindMiss.hit, blindOnExposed: blindOnExposed.hit };
+      });
+      expect(res).toEqual({
+        applied: ["offBalance"],
+        plain: { hit: true, critical: false },
+        exposed: { hit: true, critical: true },
+        blindMiss: false,
+        blindOnExposed: true
+      });
+    });
+
+    test("auto mode adapts attacks to the situation (#62)", async ({ page }) => {
+      await startElementalCombat(page, "fire", 180, 3);
+      const pick = setup => page.evaluate(async state => {
+        const { combat, save } = await import("/src/state.js");
+        const { chooseAutoAttackForAlly } = await import("/src/combat.js");
+        combat.enemies.forEach((e, i) => {
+          e.hp = state.enemies[i] ?? 0;
+          e.statuses = [];
+        });
+        save.run.hp = combat.allies[0].hp = state.playerHp ?? 100;
+        combat.allies.forEach(a => (a.statuses = state.guarded ? [{ id: "guard", duration: 1 }] : []));
+        const { attack, targetIndex } = chooseAutoAttackForAlly(1);
+        return [attack.id, targetIndex];
+      }, setup);
+
+      expect((await pick({ enemies: [1000, 1000, 1000] }))[0]).toBe("ember-rain");
+      expect((await pick({ enemies: [1000] }))[0]).toBe("supernova");
+      expect((await pick({ enemies: [5] }))[0]).toBe("fire-punch"); // gratuit et suffisant
+
+      await page.evaluate(() => localStorage.clear());
+      await page.reload();
+      await startElementalCombat(page, "earth", 45, 1);
+      expect((await pick({ enemies: [1000] }))[0]).not.toBe("stone-carapace");
+      expect((await pick({ enemies: [1000], playerHp: 20 }))[0]).toBe("stone-carapace");
+      expect((await pick({ enemies: [1000], playerHp: 20, guarded: true }))[0]).not.toBe("stone-carapace");
+
+      await page.evaluate(() => localStorage.clear());
+      await page.reload();
+      await startElementalCombat(page, "darkness", 45, 1);
+      expect((await pick({ enemies: [1000] }))[0]).toBe("abyssal-nova");
+      expect((await pick({ enemies: [1000], playerHp: 20 }))[0]).toBe("soul-drain");
+    });
+
     test("an elemental's attack grants XP in its element only (#85)", async ({ page }) => {
       await startNewRun(page);
       await patchSave(page, save => {

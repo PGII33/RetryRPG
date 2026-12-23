@@ -37,6 +37,11 @@ export const GUARD_DAMAGE_MULTIPLIER = 0.55;
 export const BLIND_DURATION = 2;
 export const BLIND_ACCURACY_PENALTY = 25;
 
+// OffBalance (Déséquilibre) : aide les attaquants, là où l'aveuglement gêne la cible
+export const OFF_BALANCE_DURATION = 2;
+export const OFF_BALANCE_ACCURACY_BONUS = 20;
+export const OFF_BALANCE_CRIT_BONUS = 25;
+
 export const PLAYER_STATUS_EFFECTS = {
   guard: {
     duration: GUARD_DURATION,
@@ -85,6 +90,13 @@ export const ENEMY_STATUS_EFFECTS = {
   blind: {
     duration: BLIND_DURATION,
     accuracyPenalty: BLIND_ACCURACY_PENALTY,
+    preventsAction: false
+  },
+  offBalance: {
+    duration: OFF_BALANCE_DURATION,
+    accuracyBonus: OFF_BALANCE_ACCURACY_BONUS,
+    critBonus: OFF_BALANCE_CRIT_BONUS,
+    appliedOnPlayerPhase: true,
     preventsAction: false
   }
 };

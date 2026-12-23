@@ -176,7 +176,7 @@ export function buildElementalAlly(elemOrId, index, run) {
     defense: stats.defense,
     power: stats.power,
     magicPower: stats.magicPower,
-    attacks: [...elemental.attacks],
+    attacks: stats.attacks,
     auto,
     statuses: []
   };

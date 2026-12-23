@@ -97,7 +97,14 @@ export function computeAttackStatsForAlly(ally, a, run = save.run) {
   };
 }
 
-export function calculateAllyDamage(ally, target, attack, attackContext, run = save.run) {
+/** Chances de toucher (en %) d'un allié ; une cible déséquilibrée est plus facile à atteindre. */
+export function allyHitChance(ally, target, { stats, weaponLegacy }) {
+  const offBalance = hasEnemyStatus(target, "offBalance") ? ENEMY_STATUS_EFFECTS.offBalance.accuracyBonus : 0;
+  return stats.accuracy + ((allyTotals(ally).accuracy || 80) - 80) + (weaponLegacy.accuracy || 0) + offBalance;
+}
+
+/** Dégâts d'une frappe avant tout tirage aléatoire (chaos, critique, double frappe de vitesse). */
+export function baseAllyDamage(ally, target, attack, attackContext, run = save.run) {
   const { stats, inherited, weaponLegacy, elementLegacy } = attackContext;
   const tot = allyTotals(ally);
   const notes = [];
@@ -141,14 +148,6 @@ export function calculateAllyDamage(ally, target, attack, attackContext, run = s
     damage *= hpMult;
     notes.push(`Sacrifice vital (×${hpMult}).`);
   }
-  if (Array.isArray(attack.chaosVariance) && attack.chaosVariance.length === 2) {
-    const [minMult, maxMult] = attack.chaosVariance;
-    const luckShift = Math.min(0.4, (tot.luck || 0) * 0.01);
-    const effectiveMin = Math.min(maxMult, minMult + luckShift);
-    const mult = +(effectiveMin + Math.random() * (maxMult - effectiveMin)).toFixed(2);
-    damage *= mult;
-    notes.push(`Chaos ×${mult}.`);
-  }
   if (ally.hp < ally.maxHp * 0.3) {
     damage *= 1.15;
     notes.push("Berserker augmente les dégâts.");
@@ -170,8 +169,29 @@ export function calculateAllyDamage(ally, target, attack, attackContext, run = s
     ? Math.round(rawResist * (1 - attack.ignoreDefense))
     : rawResist;
   damage *= Math.max(0.1, 1 - resist / 100);
+  damage /= attack.hits || 1; // La puissance d'une attaque multiple se répartit entre ses frappes
 
-  const critChance = (tot.crit || 0) + (attack.luckCritBonus ? (tot.luck || 0) * 0.5 + attack.luckCritBonus : 0);
+  return { damage, rawResist, resist, notes };
+}
+
+export function calculateAllyDamage(ally, target, attack, attackContext, run = save.run) {
+  const tot = allyTotals(ally);
+  const base = baseAllyDamage(ally, target, attack, attackContext, run);
+  const { rawResist, resist, notes } = base;
+  let { damage } = base;
+
+  if (Array.isArray(attack.chaosVariance) && attack.chaosVariance.length === 2) {
+    const [minMult, maxMult] = attack.chaosVariance;
+    const luckShift = Math.min(0.4, (tot.luck || 0) * 0.01);
+    const effectiveMin = Math.min(maxMult, minMult + luckShift);
+    const mult = +(effectiveMin + Math.random() * (maxMult - effectiveMin)).toFixed(2);
+    damage *= mult;
+    notes.push(`Chaos ×${mult}.`);
+  }
+
+  const critChance = (tot.crit || 0) +
+    (attack.luckCritBonus ? (tot.luck || 0) * 0.5 + attack.luckCritBonus : 0) +
+    (hasEnemyStatus(target, "offBalance") ? ENEMY_STATUS_EFFECTS.offBalance.critBonus : 0);
   const critical = Math.random() * 100 < critChance;
   if (critical) damage *= (tot.critDamage || 150) / 100;
   damage = Math.max(1, Math.round(damage));

@@ -2,7 +2,8 @@ import { CLASSES, WEAPONS, ELEMENTS, STATUS } from "./game-data.js";
 import { esc, fmtGold, fmtNumber } from "./format.js";
 import { save } from "./state.js";
 import { totals, inheritedBonuses, lifeExpectancy } from "./formulas.js";
-import { allyAttackPower, allyCostMultiplier, attackAvailability, attackMasteryStats, effectiveAttackPower, scaledAllyCost } from "./progression.js";
+import { allyCostMultiplier, attackAvailability, attackMasteryStats, effectiveAttackPower } from "./progression.js";
+import { computeAttackStatsForAlly } from "./combat-damage.js";
 
 const ATTACK_TYPE_LABELS = { physical: "Physique", magic: "Magique", heal: "Soin", buff: "Soutien" };
 export const DAMAGE_LABELS = { blunt: "Contondant", slash: "Tranchant", pierce: "Perforant", fire: "Feu", ice: "Glace", wind: "Vent", earth: "Terre", darkness: "Ténèbres", magic: "Magique" };
@@ -39,9 +40,12 @@ export function attackTagsMarkup(a) {
   if (a.classId && CLASSES[a.classId]) tags.push(`Classe : ${CLASSES[a.classId].name}`);
   if (a.weapon) tags.push(`Arme : ${WEAPONS[a.weapon] || a.weapon}`);
   if (a.status?.length) {
-    const names = a.status.map(s => STATUS[typeof s === "string" ? s : s.id] || s).join(", ");
+    const names = a.status.map(s => STATUS[s.id || s] || s).join(", ");
     tags.push(`Effet : ${names}`);
   }
+  if (a.target === "all") tags.push(a.type === "buff" ? "Toute l'équipe" : "Tous les ennemis");
+  if (a.hits > 1) tags.push(`${a.hits} frappes`);
+  if (a.lifesteal) tags.push(`Vol de vie : ${Math.round(a.lifesteal * 100)} %`);
   return tags.length ? `<small class="muted">${esc(tags.join(" · "))}</small>` : "";
 }
 
@@ -97,16 +101,15 @@ export function attackCard(a) {
 
 export function companionAttackCard(a, ally) {
   if (!a) return "";
-  const cost = scaledAllyCost(a.mana || 0, save.run);
+  const { cost, stats, check } = computeAttackStatsForAlly(ally, a);
   const hasDiscount = allyCostMultiplier(save.run) < 1 && (a.mana || 0) > 0;
-  const hasMana = ally.mana >= cost;
-  const power = allyAttackPower(ally, a, save.run);
-  return `<article class="attack-card${hasMana ? "" : " locked"}" data-attack-card="${a.id}">
+  const hpCost = a.hpCost ? ` + ${fmtNumber(Math.max(1, Math.round(ally.maxHp * a.hpCost)))} PV` : "";
+  return `<article class="attack-card${check.available ? "" : " locked"}" data-attack-card="${a.id}">
     <strong>${esc(a.name)}</strong>
-    <small>${attackKindLabel(a)} · puissance ${power} · Précision : ${a.accuracy || 92}% · ${fmtNumber(cost)} mana${hasDiscount ? " (-25 %)" : ""}</small>
+    <small>${attackKindLabel(a)} · puissance ${stats.power} · Précision : ${stats.accuracy}% · ${fmtNumber(cost)} mana${hasDiscount ? " (-25 %)" : ""}${hpCost}</small>
     ${attackTagsMarkup(a)}
     <p>${esc(a.desc)}</p>
-    ${hasMana ? "" : `<small class="danger">Mana insuffisant (${fmtNumber(cost)} requis)</small>`}
-    <button class="mini-button" data-attack="${a.id}" ${hasMana ? "" : "disabled"}>Utiliser</button>
+    ${check.available ? "" : `<small class="danger">${esc(check.reasons.join(" · "))}</small>`}
+    <button class="mini-button" data-attack="${a.id}" ${check.available ? "" : "disabled"}>Utiliser</button>
   </article>`;
 }

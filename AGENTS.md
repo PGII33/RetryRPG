@@ -111,6 +111,7 @@ Tout refactoring doit améliorer la lisibilité et la maintenabilité sans alté
 * **Évolutions de classes et objets de classe** :
   * `save.run.classHistory` conserve la lignée complète des classes incarnées durant la run afin de préserver l'accès aux attaques des classes parentes après une évolution.
   * `classUnlock` sur un objet (ex. `primal-heart`) déclenche une évolution en respectant strictement la classe parente (`canUseClassItem`), tandis que `classWeapon` désigne uniquement une arme spécialisée sans permettre d'évoluer.
+* **Attaques des élémentaires** : chaque élémentaire apprend ses attaques selon le rang d'affinité (`ELEMENTALS[].attacks`, couples `[attaque, rang]`). Ses deux attaques exclusives n'ont ni `classId` ni entrée dans `MASTERY_TECHNIQUES` : le joueur ne doit jamais pouvoir les apprendre.
 * **Prérequis d'attaques et d'entraînement** :
   * S'entraîner au maniement d'une arme est accessible à toutes les classes à condition de posséder une arme de ce type (dans l'inventaire ou équipée) et de remplir ses prérequis statistiques pour l'équiper (`hasEquippableWeapon`, `canEquipItem`), sans débloquer les évolutions de classe réservées à une autre branche.
   * Utiliser une attaque liée à une arme en combat exige que cette arme soit **équipée** (`hasEquippedWeapon`), pas simplement présente dans l'inventaire.

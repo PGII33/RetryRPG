@@ -1,4 +1,4 @@
-import { COMPANIONS, ELEMENTALS, STATUS, ZONES } from "./game-data.js";
+import { COMPANIONS, ELEMENTALS, MASTERY_LEVELS, STATUS, ZONES } from "./game-data.js";
 import { attackById, companionById, elementalById } from "./catalog.js";
 import { esc, fmtGold, fmtNumber } from "./format.js";
 import { save, combat } from "./state.js";
@@ -55,10 +55,13 @@ function companionSelectorMarkup() {
   const elementalCards = boundElementals.map(el => {
     const st = elementalStats(el, r);
     const isSelected = selectedElems.includes(el.id);
+    const next = st.nextAttack;
+    const attackNames = st.attacks.map(id => attackById(id).name).join(", ");
+    const nextTag = next ? ` · Prochaine attaque : ${attackById(next[0]).name} (${MASTERY_LEVELS[next[1]]})` : "";
     const isAuto = typeof r.allyAutoModes?.[el.id] === "boolean" ? r.allyAutoModes[el.id] : el.auto;
     return `<article class="zone-card${isSelected ? " selected-card" : ""}">
       <header><strong>${esc(el.name)}</strong><span class="tag">${esc(st.affinityLabel)} (niv. ${st.affinityLevel}) · Vit. ${st.speed}</span></header>
-      <p>${esc(el.description)}<br><small class="muted">PV ${fmtNumber(st.maxHp)} · Mana ${fmtNumber(st.maxMana)} · Puiss. mag. ${fmtNumber(st.magicPower)} · Déf. ${fmtNumber(st.defense)} · Coût : <b>${fmtNumber(st.combatManaCost)} mana/combat</b>${hasStrategistDiscount ? " (-25 %)" : ""}</small></p>
+      <p>${esc(el.description)}<br><small class="muted">PV ${fmtNumber(st.maxHp)} · Mana ${fmtNumber(st.maxMana)} · Puiss. mag. ${fmtNumber(st.magicPower)} · Déf. ${fmtNumber(st.defense)} · Coût : <b>${fmtNumber(st.combatManaCost)} mana/combat</b>${hasStrategistDiscount ? " (-25 %)" : ""}<br>${esc(attackNames + nextTag)}</small></p>
       <div class="inline-actions">
         <button class="mini-button" data-toggle-elemental="${el.id}">${isSelected ? "Retirer" : "Invoquer au combat"}</button>
         <button class="secondary-button mini-button" data-toggle-ally-auto="${el.id}">Auto : ${isAuto ? "ON" : "OFF"}</button>
