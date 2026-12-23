@@ -48,7 +48,7 @@ Une classe de base choisie peut évoluer pendant la run vers une classe cachée 
 | **Sorcier des Ténèbres** | Mage | Mage + **20 XP d'affinité des ténèbres** |
 | **Chronomancien** | Mage | Mage + utiliser un **Sablier d'éternité** (*Tour des arcanes*) |
 | **Évocateur** | Mage | Mage + **20 XP de catalyseurs** |
-| **Arcaniste primordial** | Mage | Mage + utiliser un **Cœur primordial** |
+| **Arcaniste primordial** | Mage | Mage + utiliser un **Cœur primordial** (*Donjon des origines*) |
 | **Archiviste** | Savant | Savant + rang **Initié** (20 XP) sur une lecture d'archive (*Expansion de mana*, *Cœur de mana*, *Résonance arcanique* ou *Maîtrise du temps*) |
 | **Stratège** | Savant | Savant + remporter un combat avec au moins **2 alliés actifs** (mercenaires ou élémentaires, hors joueur) |
 | **Archer** | Rôdeur | Rôdeur + **20 XP d'arcs et arbalètes** |

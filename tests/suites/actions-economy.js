@@ -307,6 +307,14 @@ export function registerActionsEconomyTests() {
       expect(saved.run.shopStock[4].sold).toBe(false);
     });
 
+    test("the primordial heart is only offered by the Donjon des origines (#76)", async ({ page }) => {
+      const sources = await page.evaluate(async () => {
+        const { ZONES, COOP_ENCOUNTERS } = await import("/src/game-data.js");
+        return [...ZONES, ...COOP_ENCOUNTERS].filter(place => place.reward.includes("primal-heart")).map(place => place.name);
+      });
+      expect(sources).toEqual(["Donjon des origines"]);
+    });
+
     test("charges gold for all studies (10 po general, 15 po elemental, 20 po mana) and disables unaffordable ones", async ({ page }) => {
       await startNewRun(page);
       await patchSave(page, save => {
