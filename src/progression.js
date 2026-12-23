@@ -300,6 +300,13 @@ export function summonPowerMultiplier(run) {
   return hasClassInHistory(run, "evoker") ? 1.3 : 1;
 }
 
+/** Puissance d'une technique lancée par un mercenaire ou un élémentaire. */
+export function allyAttackPower(ally, attack, run) {
+  const base = attack.power || 0;
+  if (!ally.isElemental) return base;
+  return Math.round(base * (1 + (ally.affinityLevel || 0) * 0.15) * summonPowerMultiplier(run));
+}
+
 export function elementalStats(elemental, run = null) {
   if (!elemental) return null;
   const xp = run?.elementMastery?.[elemental.element]?.xp || 0;
@@ -342,7 +349,7 @@ export function skillLevelBonuses(run) {
 }
 
 /** Techniques transmises comme les armes et affinités : un niveau de départ, sans bonus passif permanent. */
-const STARTING_TECHNIQUE_IDS = ["poisonResistance"];
+export const STARTING_TECHNIQUE_IDS = ["poisonResistance"];
 
 export function hasInheritedStartingLevel(id) {
   return Boolean(WEAPONS[id] || ELEMENTS[id] || STARTING_TECHNIQUE_IDS.includes(id));

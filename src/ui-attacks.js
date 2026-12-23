@@ -2,7 +2,7 @@ import { CLASSES, WEAPONS, ELEMENTS, STATUS } from "./game-data.js";
 import { esc, fmtGold, fmtNumber } from "./format.js";
 import { save } from "./state.js";
 import { totals, inheritedBonuses, lifeExpectancy } from "./formulas.js";
-import { allyCostMultiplier, attackAvailability, attackMasteryStats, effectiveAttackPower, scaledAllyCost } from "./progression.js";
+import { allyAttackPower, allyCostMultiplier, attackAvailability, attackMasteryStats, effectiveAttackPower, scaledAllyCost } from "./progression.js";
 
 const ATTACK_TYPE_LABELS = { physical: "Physique", magic: "Magique", heal: "Soin", buff: "Soutien" };
 export const DAMAGE_LABELS = { blunt: "Contondant", slash: "Tranchant", pierce: "Perforant", fire: "Feu", ice: "Glace", wind: "Vent", earth: "Terre", darkness: "Ténèbres", magic: "Magique" };
@@ -100,9 +100,7 @@ export function companionAttackCard(a, ally) {
   const cost = scaledAllyCost(a.mana || 0, save.run);
   const hasDiscount = allyCostMultiplier(save.run) < 1 && (a.mana || 0) > 0;
   const hasMana = ally.mana >= cost;
-  const power = ally.isElemental
-    ? Math.round((a.power || 0) * (1 + (ally.affinityLevel || 0) * 0.15))
-    : (a.power || 0);
+  const power = allyAttackPower(ally, a, save.run);
   return `<article class="attack-card${hasMana ? "" : " locked"}" data-attack-card="${a.id}">
     <strong>${esc(a.name)}</strong>
     <small>${attackKindLabel(a)} · puissance ${power} · Précision : ${a.accuracy || 92}% · ${fmtNumber(cost)} mana${hasDiscount ? " (-25 %)" : ""}</small>

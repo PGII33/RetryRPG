@@ -1,7 +1,13 @@
 import { ATTACKS, ENEMY_ATTACKS } from "./game-data.js";
 import { attackById } from "./catalog.js";
-import { combat } from "./state.js";
+import { save, combat } from "./state.js";
+import { deadlyAge } from "./formulas.js";
 import { computeAttackStatsForAlly } from "./combat-damage.js";
+
+/** L'automatisation ne dépense plus d'années dès qu'elles feraient entrer le personnage dans l'âge mortel. */
+function isAgeCostSafe(ally, attack) {
+  return !attack.ageCost || !ally.isPlayer || save.run.age + attack.ageCost < deadlyAge();
+}
 
 /** Choisit l'attaque et la cible d'un allié automatisé : soin d'urgence, puis meilleure attaque offensive. */
 export function chooseAutoAttackForAlly(allyIndex) {
@@ -16,7 +22,7 @@ export function chooseAutoAttackForAlly(allyIndex) {
   const pool = rawIds.length ? rawIds : ["punch"];
   const usable = pool
     .map(id => attackById(id))
-    .filter(a => a && computeAttackStatsForAlly(ally, a).check.available);
+    .filter(a => a && isAgeCostSafe(ally, a) && computeAttackStatsForAlly(ally, a).check.available);
 
   const someoneHurt = c.allies.some(u => u.hp > 0 && u.hp < u.maxHp * 0.45);
   const healAtk = someoneHurt ? usable.find(x => x.type === "heal") : null;

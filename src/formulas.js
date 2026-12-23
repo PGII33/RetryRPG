@@ -22,6 +22,11 @@ export function lifeExpectancy() {
   return +(GAME_CONFIG.BASE_LIFE_EXPECTANCY + historicalClassJobLevels() * 0.5 + timeBonus).toFixed(2);
 }
 
+/** Âge à partir duquel chaque année écoulée risque d'être la dernière. */
+export function deadlyAge() {
+  return lifeExpectancy() - 3;
+}
+
 export function growthXp(base, domainId) {
   return +(base + historicalLevel(domainId) * 0.5).toFixed(2);
 }

@@ -523,6 +523,9 @@ legend {
 .action-card .inline-actions > button, .zone-card .inline-actions > .primary-button, .zone-card .inline-actions > .secondary-button:not(.mini-button) {
   flex: 1;
 }
+.action-card .inline-actions > button {
+  white-space: nowrap;
+}
 .attack-slots {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

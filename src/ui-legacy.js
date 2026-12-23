@@ -2,7 +2,7 @@ import { CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, MASTERY_LEVEL
 import { esc, fmtNumber } from "./format.js";
 import { save } from "./state.js";
 import { fmtPassiveValues } from "./formulas.js";
-import { hasInheritedStartingLevel, inheritedStartingLevel } from "./progression.js";
+import { STARTING_TECHNIQUE_IDS, hasInheritedStartingLevel, inheritedStartingLevel } from "./progression.js";
 
 const DEFAULT_LEGACY_UI_STATE = {
   type: "all",       // all | technique | affinity | weapon | job | class
@@ -69,7 +69,7 @@ export function masteryRows(precomputedEntries = null) {
 
   return entries
     .map(({ id, domain, inherited, rank }) => {
-      const effect = id === "poisonResistance"
+      const effect = STARTING_TECHNIQUE_IDS.includes(id)
         ? "transmis par le niveau de départ"
         : fmtPassiveValues(inherited.permanent || {});
       const hasGrowthBonus = Boolean(

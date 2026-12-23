@@ -3,7 +3,7 @@ import { fmtNumber, statName } from "./format.js";
 import { confirmDialog, notify, warn } from "./feedback.js";
 import { save, combat, persist, newRun, setSaveRun, setCombat, setLastDeathSummary, equippedBonuses } from "./state.js";
 import { isShopRenewalAge } from "./stock.js";
-import { totals, lifeExpectancy, historicalLevel, recordLegacyMasteries } from "./formulas.js";
+import { totals, deadlyAge, historicalLevel, recordLegacyMasteries } from "./formulas.js";
 import { applyHeritageStartingMasteries, classLineage, ensureClassAttack, grantStartingEquipment, masteryText } from "./progression.js";
 import { gainClassXp, gainStat, log, unlockChecks } from "./gains.js";
 import { refreshCompanionShop, refreshShop } from "./economy.js";
@@ -51,8 +51,8 @@ export function progressDisease() {
 export function checkAgingMortality() {
   const r = save.run;
   if (!r) return false;
-  const maxAge = lifeExpectancy();
-  if (r.age >= maxAge - 3 && Math.random() < 0.08 + (r.age - (maxAge - 3)) * 0.1) {
+  const riskAge = deadlyAge();
+  if (r.age >= riskAge && Math.random() < 0.08 + (r.age - riskAge) * 0.1) {
     die("Le vieillissement vous emporte.");
     return true;
   }

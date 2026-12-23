@@ -3,7 +3,7 @@ import { ENEMY_STATUS_EFFECTS, PLAYER_STATUS_EFFECTS } from "./status-config.js"
 import { countPlayerRelics } from "./catalog.js";
 import { save } from "./state.js";
 import { totals, inheritedBonuses, inheritedDomainBonuses, lifeExpectancy } from "./formulas.js";
-import { archiveMasteryTotalLevel, attackAvailability, attackMasteryStats, computeLifeExpectancyBonus, hasClassInHistory, scaledAllyCost } from "./progression.js";
+import { allyAttackPower, archiveMasteryTotalLevel, attackAvailability, attackMasteryStats, computeLifeExpectancyBonus, hasClassInHistory, scaledAllyCost } from "./progression.js";
 import { hasPlayerStatus, hasEnemyStatus } from "./combat-statuses.js";
 
 export function allyTotals(ally) {
@@ -87,11 +87,8 @@ export function computeAttackStatsForAlly(ally, a, run = save.run) {
   const reasons = [];
   if (!manaOk) reasons.push(`Mana insuffisant (${cost} requis)`);
   if (!hpOk) reasons.push(`PV insuffisants (${hpCostAmount + 1} PV requis)`);
-  const scaledPower = ally.isElemental
-    ? Math.round((a.power || 0) * (1 + (ally.affinityLevel || 0) * 0.15))
-    : (a.power || 0);
   return {
-    stats: applyBlind({ power: scaledPower, accuracy: a.accuracy || 92, mana: cost, levelLabel: "" }),
+    stats: applyBlind({ power: allyAttackPower(ally, a, run), accuracy: a.accuracy || 92, mana: cost, levelLabel: "" }),
     cost,
     inherited: { damage: 0, manaEfficiency: 0 },
     weaponLegacy: {},

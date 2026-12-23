@@ -1250,6 +1250,28 @@ test("speed-based turn order executes faster enemies sequentially before manual 
       expect(res.lastCause).toBe("Vieillesse");
     });
 
+    test("auto mode never spends years once aging becomes deadly (#82)", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.classId = "chronomancer";
+        save.run.classHistory = ["mage", "chronomancer"];
+        save.run.equippedAttacks = ["temporal-collapse", "chrono-bolt", "punch", null];
+      });
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator('[data-combat-zone="forest"]').click();
+
+      const picks = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        const { chooseAutoAttackForAlly } = await import("/src/combat.js");
+        const pickAt = age => {
+          state.save.run.age = age;
+          return chooseAutoAttackForAlly(0).attack.id;
+        };
+        return [16, 25, 26].map(pickAt); // Espérance de vie : 30 ans, mortalité dès 27 ans
+      });
+      expect(picks).toEqual(["temporal-collapse", "chrono-bolt", "mana-sphere"]);
+    });
+
     test("poison levels 1-7 scale DoT damage, grant poisonResistance mastery XP on player ticks, and venomancer self-poisons", async ({ page }) => {
       await startNewRun(page);
       await patchSave(page, save => {
@@ -1321,17 +1343,20 @@ test("speed-based turn order executes faster enemies sequentially before manual 
       });
       const summonStats = () => page.evaluate(async () => {
         const state = await import("/src/state.js");
-        const { buildElementalAlly } = await import("/src/combat.js");
-        const { hp, power, magicPower, defense, speed } = buildElementalAlly("elem-fire", 1, state.save.run);
-        return { hp, power, magicPower, defense, speed };
+        const { attackById } = await import("/src/catalog.js");
+        const { buildElementalAlly, computeAttackStatsForAlly } = await import("/src/combat.js");
+        const ally = buildElementalAlly("elem-fire", 1, state.save.run);
+        const { hp, power, magicPower, defense, speed } = ally;
+        const techniquePower = computeAttackStatsForAlly(ally, attackById("fire-sphere")).stats.power;
+        return { hp, power, magicPower, defense, speed, techniquePower };
       });
-      expect(await summonStats()).toEqual({ hp: 131, power: 16, magicPower: 26, defense: 8, speed: 15 });
+      expect(await summonStats()).toEqual({ hp: 131, power: 16, magicPower: 26, defense: 8, speed: 15, techniquePower: 25 });
 
       await patchSave(page, save => {
         save.run.classId = "evoker";
         save.run.classHistory = ["mage", "evoker"];
       });
-      expect(await summonStats()).toEqual({ hp: 171, power: 20, magicPower: 34, defense: 10, speed: 15 });
+      expect(await summonStats()).toEqual({ hp: 171, power: 20, magicPower: 34, defense: 10, speed: 15, techniquePower: 32 });
 
       await page.getByRole("button", { name: "Combat", exact: true }).click();
       await expect(page.locator("#tab-content")).toContainText("Évocateur +30 %");
