@@ -259,6 +259,12 @@ export function normalizeHeritage() {
   });
 }
 
+/** D'anciennes versions ne comptaient pas les morts volontaires : l'historique permet de les retrouver. */
+function normalizeAbandonedLives(legacy) {
+  const voluntaryDeaths = (legacy.characters || []).filter(c => c.causeCategory === "Suicide").length;
+  legacy.abandoned = Math.max(legacy.abandoned || 0, voluntaryDeaths);
+}
+
 export function ensureSaveShape() {
   save.legacy ||= newLegacy();
   save.legacy.masteryBonuses ||= {};
@@ -267,6 +273,7 @@ export function ensureSaveShape() {
   save.legacy.unlockedClasses ||= ["none"];
   save.legacy.unlockedJobs ||= ["none"];
   save.legacy.itemUpgrades ||= {};
+  normalizeAbandonedLives(save.legacy);
   normalizeHeritage();
   save.legacy.lastDeathSummary ??= null;
   if (save.run) normalizeRun(save.run);

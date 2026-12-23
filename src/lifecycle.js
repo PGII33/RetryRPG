@@ -167,6 +167,7 @@ export async function abandonLife() {
     danger: true
   });
   if (!confirmed || !save.run || combat) return;
+  save.legacy.abandoned++;
   die("Personnage tué volontairement pour commencer une nouvelle vie.");
 }
 

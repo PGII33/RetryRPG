@@ -46,6 +46,22 @@ test("turns Terminer sa vie into a voluntary death and shows life summary screen
       });
     });
 
+    test("counts voluntary deaths as abandoned lives, including those of older saves (#64)", async ({ page }) => {
+      const history = page.locator("#legacy-preview");
+      await startNewRun(page, { name: "Mira" });
+      await endLife(page);
+      await page.getByRole("button", { name: "Passer à la vie suivante" }).click();
+      await expect(history).toContainText("1 mort(s), 1 vie(s) abandonnée(s)");
+
+      await patchSave(page, save => {
+        const [mira] = save.legacy.characters;
+        save.legacy.characters = [mira, { ...mira }, { ...mira, causeCategory: "Combat" }];
+        save.legacy.deaths = 3;
+        save.legacy.abandoned = 0;
+      });
+      await expect(history).toContainText("3 mort(s), 2 vie(s) abandonnée(s)");
+    });
+
     test("rounds displayed floating-point values to two decimals", async ({ page }) => {
       await startNewRun(page);
       await patchSave(page, save => {
