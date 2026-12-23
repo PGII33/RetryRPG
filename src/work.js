@@ -4,6 +4,7 @@ import { fmtGold } from "./format.js";
 import { notify, warn } from "./feedback.js";
 import { countBlacksmithMaterials, itemName, itemUpgradeLevel } from "./game-helpers.js";
 import { save, addItem, grantRunItem, qty, removeItem } from "./state.js";
+import { isShopRenewalAge } from "./stock.js";
 import { estimatedWork, totals } from "./formulas.js";
 import {
   ALCHEMIST_POTIONS, FORGE_MATERIALS, SCHOLAR_ARCHIVES, alchemistHarvest, blacksmithHarvest,
@@ -76,7 +77,8 @@ function tradeGoods() {
   return finishJobWork(`Commerce de Marchand : ${summary} obtenu(s) (valeur d'achat : ${fmtGold(value)})`, { luck: 0.2 });
 }
 
-function restockShop() {
+function restockShop(r) {
+  if (isShopRenewalAge(r.age + 1)) return warn("Le commerce se renouvellera gratuitement dès l'an prochain.");
   refreshShop(false);
   return finishJobWork("Réassort de Marchand : tous les articles du commerce ont été renouvelés", { luck: 0.2 });
 }

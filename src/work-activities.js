@@ -3,6 +3,7 @@ import { item } from "./catalog.js";
 import { fmtBonuses, fmtGold, fmtNumber } from "./format.js";
 import { countAlchemistIngredients, countBlacksmithMaterials, itemBonuses, itemName, itemUpgradeLevel } from "./game-helpers.js";
 import { save, qty } from "./state.js";
+import { isShopRenewalAge } from "./stock.js";
 import { estimatedWork, totals } from "./formulas.js";
 import { masteryText } from "./progression.js";
 import {
@@ -31,7 +32,8 @@ function farmerActivities() {
   }];
 }
 
-function merchantActivities() {
+function merchantActivities(r) {
+  const renewsNextYear = isShopRenewalAge(r.age + 1);
   const maxValue = fmtGold(Math.floor(estimatedWork() + (totals().luck || 0)));
   return [{
     name: "Négocier des marchandises",
@@ -42,7 +44,8 @@ function merchantActivities() {
     name: "Réapprovisionner le commerce",
     description: "Consacrer un an à remplacer tous les articles du commerce par un nouveau stock, sans attendre le prochain renouvellement. Les contrats de mercenaires ne changent pas.",
     action: "work:merchant:restock",
-    extra: "Stock du commerce renouvelé · 1 an"
+    extra: renewsNextYear ? "Renouvellement gratuit dès l'an prochain" : "Stock du commerce renouvelé · 1 an",
+    disabled: renewsNextYear
   }];
 }
 

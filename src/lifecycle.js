@@ -2,6 +2,7 @@ import { GAME_CONFIG, CLASSES, JOBS, STATS, RANDOM_NAMES, MASTERY_DOMAINS, MASTE
 import { statName } from "./format.js";
 import { confirmDialog, notify, warn } from "./feedback.js";
 import { save, combat, persist, newRun, setSaveRun, setCombat, setLastDeathSummary, equippedBonuses } from "./state.js";
+import { isShopRenewalAge } from "./stock.js";
 import { totals, lifeExpectancy, historicalLevel, recordLegacyMasteries } from "./formulas.js";
 import { applyHeritageStartingMasteries, classLineage, ensureClassAttack, grantStartingEquipment, masteryText } from "./progression.js";
 import { gainClassXp, gainStat, log, unlockChecks } from "./gains.js";
@@ -66,7 +67,7 @@ export function advanceYear() {
   const s = totals();
   r.hp = Math.min(r.maxHp, r.hp + s.lifeRegen);
   r.mana = Math.min(s.maxMana, r.mana + s.manaRegen);
-  if (r.age % GAME_CONFIG.SHOP_REFRESH_YEARS === 0) refreshShop();
+  if (isShopRenewalAge(r.age)) refreshShop();
   if (r.age % GAME_CONFIG.COMPANION_SHOP_REFRESH_YEARS === 0) refreshCompanionShop();
   progressDisease();
   if (!save.run) return;

@@ -24,6 +24,11 @@ export function normalizeCompanionShopStock(stock, unlockedIds = []) {
   )].slice(0, GAME_CONFIG.COMPANION_SHOP_SLOTS);
 }
 
+/** Indique si le commerce se renouvelle de lui-même lorsque le personnage atteint cet âge. */
+export function isShopRenewalAge(age) {
+  return age % GAME_CONFIG.SHOP_REFRESH_YEARS === 0;
+}
+
 export function eligibleShopItems() {
   return ITEMS.filter(i => i.price && (i.kind !== "special" || i.shopEligible) && !i.craft_only);
 }

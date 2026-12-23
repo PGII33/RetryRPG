@@ -352,6 +352,31 @@ export function registerActionsEconomyTests() {
       expect(run.log[0]).toContain("Réassort de Marchand");
     });
 
+    test("a merchant cannot restock when the shop renews by itself that year (#74)", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.jobId = "merchant";
+        save.run.age = 24;
+      });
+      const before = (await getSave(page)).run;
+
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Travailler" }).click();
+      const restock = page.locator('[data-action="work:merchant:restock"]');
+      await expect(restock).toBeDisabled();
+      await expect(page.locator("#tab-content")).toContainText("Renouvellement gratuit dès l'an prochain");
+
+      await page.evaluate(async () => (await import("/src/actions.js")).doAction("work:merchant:restock"));
+      const { run } = await getSave(page);
+      expect(run.age).toBe(24);
+      expect(run.shopStock).toEqual(before.shopStock);
+
+      await patchSave(page, save => { save.run.age = 25; });
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Travailler" }).click();
+      await expect(restock).toBeEnabled();
+    });
+
     test("only a merchant can renew the shop stock (#74)", async ({ page }) => {
       await startNewRun(page);
       const before = (await getSave(page)).run;
