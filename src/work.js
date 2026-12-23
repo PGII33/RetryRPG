@@ -10,7 +10,7 @@ import {
   forgeUpgradeCost, gamblerBetAmount, gamblerWinChance
 } from "./jobs.js";
 import { gainJobXp, gainMastery } from "./gains.js";
-import { consumeAlchemistIngredients, spendGold } from "./economy.js";
+import { consumeAlchemistIngredients, refreshShop, spendGold } from "./economy.js";
 import { completeAction } from "./lifecycle.js";
 
 const JOB_PLURALS = {
@@ -74,6 +74,11 @@ function tradeGoods() {
   const summary = summarizeNames(items.map(entry => itemName(entry.id)));
   const value = items.reduce((sum, entry) => sum + entry.price, 0);
   return finishJobWork(`Commerce de Marchand : ${summary} obtenu(s) (valeur d'achat : ${fmtGold(value)})`, { luck: 0.2 });
+}
+
+function restockShop() {
+  refreshShop(false);
+  return finishJobWork("Réassort de Marchand : tous les articles du commerce ont été renouvelés", { luck: 0.2 });
 }
 
 function placeBet(r, betId) {
@@ -189,6 +194,7 @@ function brewPotion(r, potionId) {
 const WORK_ACTIONS = [
   ["work:bread", "farmer", bakeBread],
   ["work:merchant:items", "merchant", tradeGoods],
+  ["work:merchant:restock", "merchant", restockShop],
   ["work:gambler:", "gambler", placeBet],
   ["work:blacksmith:gather", "blacksmith", gatherMaterials],
   ["work:blacksmith:upgrade:", "blacksmith", upgradeEquipment],

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { endLife, getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
+import { disableRandomEvents, endLife, getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
 
 export function registerActionsEconomyTests() {
     test.describe("Actions, Entraînements, Forgeron & Inventaire", () => {
@@ -323,6 +323,44 @@ export function registerActionsEconomyTests() {
           .flatMap(place => place.reward.filter(id => !known.has(id)).map(id => `${place.id}: ${id}`));
       });
       expect(unknown).toEqual([]);
+    });
+
+    test("a merchant can spend one year to renew the whole shop stock (#74)", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.jobId = "merchant";
+        save.run.age = 21;
+        save.run.gold = 50;
+        save.run.discoveredZones = ["forest"];
+        save.run.shopStock = Array.from({ length: 5 }, () => ({ id: "bread", sold: true }));
+        save.run.companionShopStock = ["lyra"];
+      });
+      await disableRandomEvents(page);
+
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Travailler" }).click();
+      await page.locator('[data-action="work:merchant:restock"]').click();
+
+      const { run } = await getSave(page);
+      expect(run.age).toBe(22);
+      expect(run.gold).toBe(50);
+      expect(run.workActions).toBe(1);
+      expect(run.jobXP).toBeGreaterThan(0);
+      expect(run.shopStock).toHaveLength(5);
+      expect(run.shopStock.every(entry => !entry.sold)).toBe(true);
+      expect(run.companionShopStock).toEqual(["lyra"]);
+      expect(run.log[0]).toContain("Réassort de Marchand");
+    });
+
+    test("only a merchant can renew the shop stock (#74)", async ({ page }) => {
+      await startNewRun(page);
+      const before = (await getSave(page)).run;
+      await page.evaluate(async () => (await import("/src/actions.js")).doAction("work:merchant:restock"));
+
+      const { run } = await getSave(page);
+      expect(run.age).toBe(before.age);
+      expect(run.shopStock).toEqual(before.shopStock);
+      await expect(page.locator("body")).toContainText("Cette activité est réservée aux marchands.");
     });
 
     test("charges gold for all studies (10 po general, 15 po elemental, 20 po mana) and disables unaffordable ones", async ({ page }) => {

@@ -38,6 +38,11 @@ function merchantActivities() {
     description: `Obtenir un ou plusieurs objets aléatoires d'une valeur d'achat maximale de ${maxValue} (travail + chance), en privilégiant les objets de valeur.`,
     action: "work:merchant:items",
     extra: `Valeur d'achat max : ${maxValue}`
+  }, {
+    name: "Réapprovisionner le commerce",
+    description: "Consacrer un an à remplacer tous les articles du commerce par un nouveau stock, sans attendre le prochain renouvellement. Les contrats de mercenaires ne changent pas.",
+    action: "work:merchant:restock",
+    extra: "Stock du commerce renouvelé · 1 an"
   }];
 }
 
