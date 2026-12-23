@@ -401,19 +401,21 @@ export function registerActionsEconomyTests() {
       await page.getByRole("button", { name: "Actions" }).click();
       await page.getByRole("button", { name: "Études" }).click();
 
-      // 1. Étude élémentaire : Feu (15 po, +0.3 Savoir, +1 XP Feu)
+      // 1. Étude élémentaire : Feu (15 po, +0.3 Magie et aucun Savoir (#79), +1 XP Feu)
+      await expect(page.locator(".action-card", { has: page.locator('[data-action="study:element-fire"]') })).toContainText("+0.3 Magie");
       await page.locator('[data-action="study:element-fire"]').click();
       let saved = await getSave(page);
       expect(saved.run.elementMastery.fire.xp).toBe(1);
-      expect(saved.run.stats.knowledge).toBeCloseTo(3.3);
+      expect(saved.run.stats.magic).toBeCloseTo(3.3);
+      expect(saved.run.stats.knowledge).toBe(3);
       expect(saved.run.gold).toBe(20);
       expect(saved.run.goldSpent).toBe(15);
 
       // 2. Étude sur le mana (20 po, +0.5 Magie, +0.15 Savoir)
       await page.locator('[data-action="study:mana"]').click();
       saved = await getSave(page);
-      expect(saved.run.stats.magic).toBeCloseTo(3.5);
-      expect(saved.run.stats.knowledge).toBeCloseTo(3.45);
+      expect(saved.run.stats.magic).toBeCloseTo(3.8);
+      expect(saved.run.stats.knowledge).toBeCloseTo(3.15);
       expect(saved.run.gold).toBe(0);
       expect(saved.run.goldSpent).toBe(35);
 
@@ -438,8 +440,8 @@ export function registerActionsEconomyTests() {
       saved = await getSave(page);
       expect(saved.run.gold).toBe(0);
       expect(saved.run.goldSpent).toBe(45);
-      expect(saved.run.stats.knowledge).toBeCloseTo(3.7);
-      expect(saved.run.stats.magic).toBeCloseTo(3.75);
+      expect(saved.run.stats.knowledge).toBeCloseTo(3.4);
+      expect(saved.run.stats.magic).toBeCloseTo(4.05);
       expect(saved.run.studyActions).toBe(3);
     });
 

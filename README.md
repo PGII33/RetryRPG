@@ -93,7 +93,7 @@ Toutes les activités sont regroupées dans l'onglet principal **Actions**, divi
 * **Études** :
   * *Études générales* (tous) : augmente Savoir et Magie.
   * *Étude sur le mana* (Mage, Savant et évolutions) : augmente Magie et Savoir.
-  * *Études élémentaires* (Mage et évolutions) : développe l'affinité choisie (Feu, Glace, Vent, Terre, Ténèbres) avec un gain accru pour l'élément de spécialisation.
+  * *Études élémentaires* (Mage et évolutions) : augmente Magie et développe l'affinité choisie (Feu, Glace, Vent, Terre, Ténèbres) avec un gain accru pour l'élément de spécialisation.
 * **Entraînement** :
   * *Développement physique* : augmente Force, Agilité et Constitution.
   * *Techniques de combat par arme* : Mains nues est toujours disponible sans arme requise (notamment utilisée par *Coup de poing*). Les autres types d'armes sont accessibles à toutes les classes à condition de posséder une arme du type visé et de remplir ses prérequis statistiques pour l'équiper (les évolutions de classe spécialisées restent liées à leur classe d'origine).

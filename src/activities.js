@@ -30,7 +30,7 @@ export const STUDIES = [
     description: `Développer uniquement l'affinité ${name} et ses évolutions.`,
     element: id,
     cost: 15,
-    gains: { knowledge: 0.3 },
+    gains: { magic: 0.3 },
     available: r => isClassOrSubclassOf(r.classId, "mage")
   }))
 ];

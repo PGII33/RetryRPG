@@ -34,7 +34,7 @@ export function studyMarkup() {
           const cost = study.cost || 0;
           const canAfford = gold >= cost;
           const baseInfo = study.element
-            ? `${masteryText(save.run.elementMastery[study.element])} · +${study.gains.knowledge} Savoir`
+            ? `${masteryText(save.run.elementMastery[study.element])} · ${fmtBonuses(study.gains)}`
             : fmtBonuses(study.gains);
           const subtitle = cost > 0
             ? (canAfford ? baseInfo : `${baseInfo} · Or insuffisant`)
