@@ -147,7 +147,7 @@ export const CLASSES = {
   earthMage: { name: "Mage de terre", description: "Spécialiste des sorts lourds et de la résistance.", stat: "magic", element: "earth", parent: "mage", hidden: true, unlock: UNLOCK.elementEvo("mage", "earth") },
   darkMage: { name: "Sorcier des Ténèbres", description: "Spécialiste des sorts d'ombre, d'aveuglement et de magie abyssale.", stat: "magic", element: "darkness", parent: "mage", hidden: true, unlock: UNLOCK.elementEvo("mage", "darkness") },
   chronomancer: { name: "Chronomancien", description: "Évolution du Mage qui manipule le temps et sacrifie son âge pour frapper.", stat: "magic", parent: "mage", hidden: true, unlock: () => false },
-  evoker: { name: "Évocateur", description: "Spécialiste des catalyseurs, de la canalisation du mana et de l'amplification des sorts.", stat: "magic", parent: "mage", hidden: true, unlock: UNLOCK.weaponEvo("mage", "catalyst") },
+  evoker: { name: "Évocateur", description: "Spécialiste des catalyseurs dont les élémentaires invoqués sont plus résistants et plus puissants (+30 %).", stat: "magic", parent: "mage", hidden: true, unlock: UNLOCK.weaponEvo("mage", "catalyst") },
   primordial: { name: "Arcaniste primordial", description: "Affinité rare avec les quatre éléments.", stat: "magic", parent: "mage", hidden: true, unlock: s => s.run.classId === "mage" && s.legacy.primalHeart === true },
   ranger: { name: "Rôdeur", description: "Exploration et survie.", stat: "agility", unlock: UNLOCK.stat("agility") },
   archer: { name: "Archer", description: "Évolution du Rôdeur spécialisée dans les arcs.", stat: "agility", parent: "ranger", hidden: true, weapon: "bow", unlock: UNLOCK.weaponEvo("ranger", "bow") },

@@ -1308,5 +1308,34 @@ test("speed-based turn order executes faster enemies sequentially before manual 
       await expect(techniques).toContainText("Maîtrise du poison");
       await expect(techniques).not.toContainText("Résistance au poison");
     });
+
+    test("evoker strengthens summoned elementals without raising their mana cost (#83)", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.classId = "mage";
+        save.run.classHistory = ["mage"];
+        save.run.elementMastery.fire.xp = 45; // Rang 3 (Adepte)
+        save.run.unlockedElementals = ["elem-fire"];
+        save.run.selectedElementals = ["elem-fire"];
+        save.run.mana = 50;
+      });
+      const summonStats = () => page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        const { buildElementalAlly } = await import("/src/combat.js");
+        const { hp, power, magicPower, defense, speed } = buildElementalAlly("elem-fire", 1, state.save.run);
+        return { hp, power, magicPower, defense, speed };
+      });
+      expect(await summonStats()).toEqual({ hp: 131, power: 16, magicPower: 26, defense: 8, speed: 15 });
+
+      await patchSave(page, save => {
+        save.run.classId = "evoker";
+        save.run.classHistory = ["mage", "evoker"];
+      });
+      expect(await summonStats()).toEqual({ hp: 171, power: 20, magicPower: 34, defense: 10, speed: 15 });
+
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await expect(page.locator("#tab-content")).toContainText("Évocateur +30 %");
+      await expect(page.locator("#tab-content")).toContainText("16 mana/combat");
+    });
   });
 }

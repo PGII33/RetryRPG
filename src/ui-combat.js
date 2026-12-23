@@ -2,7 +2,7 @@ import { COMPANIONS, ELEMENTALS, STATUS, ZONES } from "./game-data.js";
 import { attackById, companionById, elementalById } from "./catalog.js";
 import { esc, fmtGold, fmtNumber } from "./format.js";
 import { save, combat } from "./state.js";
-import { elementalStats, allyCostMultiplier, scaledAllyCost } from "./progression.js";
+import { elementalStats, allyCostMultiplier, scaledAllyCost, summonPowerMultiplier } from "./progression.js";
 import { isZoneLocked } from "./activities.js";
 import { coopState } from "./coop.js";
 import { attackCard, companionAttackCard, DAMAGE_LABELS } from "./ui-attacks.js";
@@ -20,6 +20,8 @@ function companionSelectorMarkup() {
   const totalSelected = selected.length + selectedElems.length;
   const hasStrategistDiscount = allyCostMultiplier(r) < 1;
   const discountTag = hasStrategistDiscount ? ' <span class="tag">Stratège -25 %</span>' : "";
+  const summonBoost = summonPowerMultiplier(r);
+  const summonTag = summonBoost > 1 ? ` <span class="tag">Évocateur +${Math.round((summonBoost - 1) * 100)} %</span>` : "";
   const totalUpkeep = selected.reduce((sum, id) => {
     const comp = companionById(id);
     return sum + scaledAllyCost(comp?.combatCost || 0, r);
@@ -65,7 +67,7 @@ function companionSelectorMarkup() {
   }).join("");
 
   return `<div class="panel">
-    <h2>Alliés et invocations (${totalSelected})${discountTag}</h2>
+    <h2>Alliés et invocations (${totalSelected})${discountTag}${summonTag}</h2>
     <p class="muted">Sélectionnez les alliés (mercenaires ou élémentaires) qui combattront à vos côtés. Coût par combat : <b>${fmtGold(totalUpkeep)}</b> (Or : <b>${fmtGold(r.gold || 0)}</b>) · <b>${fmtNumber(totalManaUpkeep)} mana</b> (Mana : <b>${fmtNumber(Math.floor(r.mana || 0))}</b>).</p>
     <div class="zone-grid">${mercenaryCards}${elementalCards}</div>
   </div>`;

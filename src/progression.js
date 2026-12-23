@@ -295,11 +295,17 @@ export function effectiveAttackPower(run, attack, statsTotals = null, lifeExp = 
   return +(base + luckBonus + relicBonus + goldBonus + defenseBonus + knowledgeBonus + archiveBonus + lifeExpBonus).toFixed(2);
 }
 
+/** Multiplicateur des PV, de la Défense et des puissances des élémentaires invoqués par un Évocateur. */
+export function summonPowerMultiplier(run) {
+  return hasClassInHistory(run, "evoker") ? 1.3 : 1;
+}
+
 export function elementalStats(elemental, run = null) {
   if (!elemental) return null;
   const xp = run?.elementMastery?.[elemental.element]?.xp || 0;
   const affinityLevel = level(xp);
-  const scale = 1 + affinityLevel * 0.25;
+  const summonBoost = summonPowerMultiplier(run);
+  const scale = (1 + affinityLevel * 0.25) * summonBoost;
   const hp = Math.round(elemental.baseHp * scale);
   const mana = Math.round(elemental.baseMana * (1 + affinityLevel * 0.15));
   const rawCombatManaCost = Math.round(elemental.baseCombatMana * (1 + affinityLevel * 0.35));
@@ -312,7 +318,7 @@ export function elementalStats(elemental, run = null) {
     mana,
     maxMana: mana,
     speed: elemental.baseSpeed + affinityLevel,
-    defense: Math.round(elemental.baseDefense * (1 + affinityLevel * 0.2)),
+    defense: Math.round(elemental.baseDefense * (1 + affinityLevel * 0.2) * summonBoost),
     power: Math.round(elemental.basePower * scale),
     magicPower: Math.round(elemental.baseMagicPower * scale),
     unlockManaCost: Math.round(elemental.baseUnlockMana * (1 + Math.max(0, affinityLevel - 1) * 0.25)),
