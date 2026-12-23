@@ -141,6 +141,14 @@ python3 -m http.server 8080
 
 Ouvrir ensuite [http://localhost:8080](http://localhost:8080).
 
+Avec Nix (flakes activés), sans rien installer :
+
+```bash
+nix run                 # sert le jeu sur le port 8080 (PORT=... pour en changer)
+nix run .#test          # lance les tests Playwright
+nix develop             # shell avec Node, Python et les navigateurs Playwright
+```
+
 ---
 
 ## Tests et déploiement
