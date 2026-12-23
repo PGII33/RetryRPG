@@ -15,6 +15,7 @@ Trois propriétés, à vérifier pour chaque changement :
 | Action jouée souvent | Tuile dans une famille existante | `ui-actions.js` (ou `work-activities.js` pour un métier) |
 | Lieu où explorer ou combattre | Entrée de `ZONES` ; la colonne Zones l'affiche seule | `game-data.js` |
 | Objet à utiliser, vendre ou acheter | Ligne du Sac ou du Marché | `ui-inventory.js` |
+| Service rendu contre récompense | Ligne des Quêtes, tirée par `quests.js` | `ui-quests.js` |
 | Allié | Ligne du Groupe | `ui-group.js` |
 | Consultation, réglage, comparaison | Panneau de la colonne de droite | un module `ui-<nom>.js` et `PANELS` dans `ui.js` |
 | État permanent du personnage | Barre du haut, s'il change une décision à chaque tour | `ui-status.js` |
@@ -44,9 +45,9 @@ Un contenu déjà visible sur le plateau d'ordinateur, mais absent sur télépho
 
 ## Débordement
 
-`fitColumn()` (`ui-board.js`) applique la règle : tuiles normales, puis fines, puis « Tout voir » pour le surplus. Restent visibles les favoris, puis les actions possibles. Une nouvelle colonne passe par elle avec sa propre capacité. Le Groupe suit la même logique avec `CREW_ROWS`. Sac, Marché et panneaux défilent dans leur cadre.
+`fitColumn()` (`ui-board.js`) applique la règle : tuiles normales, puis fines, puis « Tout voir » pour le surplus. Restent visibles les favoris, puis les actions possibles. Une nouvelle colonne passe par elle avec sa propre capacité. Le Groupe suit la même logique avec `CREW_ROWS`. Sac, Marché, Quêtes et panneaux défilent dans leur cadre.
 
-Les capacités ne sont pas arbitraires : 7 tuiles normales et 10 fines occupent la même hauteur, celle qui laisse le Sac et le Marché utilisables à 1366 × 768. Les changer impose de recalculer les deux.
+Les capacités ne sont pas arbitraires : 7 tuiles normales et 10 fines occupent la même hauteur, celle qui laisse le Sac, le Marché et les Quêtes utilisables à 1366 × 768. Les changer impose de recalculer les deux.
 
 ## Clavier
 
@@ -77,7 +78,6 @@ Le joueur doit pouvoir dire qui a agi, sur qui et avec quel effet sans lire le j
 Validées par l'auteur du jeu le 23 décembre 2026, à appliquer lors de leur développement :
 
 * **Codex** : panneau qui liste ce que la lignée a rencontré (monstres, objets, alliés, zones, attaques, classes et métiers, altérations). Il est **conservé d'une vie à l'autre**, donc dans `save.legacy`. Ce qui reste à découvrir apparaît comme un nombre, sans révéler de nom.
-* **Quêtes** : chasse, livraison, exploration ou paiement, contre de l'or, un objet ou les deux. Troisième volet du bas, à côté du Sac et du Marché : objectif, avancement, récompense et un seul bouton par ligne. Les quêtes en cours sont **perdues à la mort**, donc dans `save.run`.
 * **Mort et renaissance** : un seul écran, le bilan à gauche et le choix de la nouvelle vie à droite, avec le dernier choix repris.
 
 ## Vérifier un changement d'interface

@@ -7,6 +7,7 @@ import { registerAllUnlocksTests } from "./suites/unlocks-all.js";
 import { registerActionsEconomyTests } from "./suites/actions-economy.js";
 import { registerCombatStatusesTests } from "./suites/combat-statuses.js";
 import { registerBoardTests } from "./suites/board.js";
+import { registerQuestTests } from "./suites/quests.js";
 import { registerUiFeedbackTests } from "./suites/ui-feedback.js";
 
 test.beforeEach(async ({ page }) => {
@@ -20,4 +21,5 @@ registerAllUnlocksTests();
 registerActionsEconomyTests();
 registerCombatStatusesTests();
 registerBoardTests();
+registerQuestTests();
 registerUiFeedbackTests();

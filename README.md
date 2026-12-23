@@ -84,7 +84,7 @@ Toute la partie tient sur un écran : les actions les plus fréquentes se jouent
 
 * **Barre du haut** : âge, PV, mana, or, classe et métier, maladie en cours (un clic la soigne) et menus.
 * **Statistiques et répétition** : cliquer sur une statistique surligne les actions qui la font monter. **×1**, **×5**, **×10** et **Max** répètent les actions et explorations ; la répétition s'arrête avant l'âge mortel et dès qu'une maladie apparaît ou s'aggrave.
-* **Plateau** : *Études*, *Entraînement*, *Travail*, *Repos* et *Zones* côte à côte, puis le *Sac* et le *Marché*. Une colonne trop pleine affine ses tuiles puis range le surplus dans **Tout voir**, où une étoile garde un favori sur le plateau.
+* **Plateau** : *Études*, *Entraînement*, *Travail*, *Repos* et *Zones* côte à côte, puis le *Sac*, le *Marché* et les *Quêtes*. Une colonne trop pleine affine ses tuiles puis range le surplus dans **Tout voir**, où une étoile garde un favori sur le plateau.
 * **Colonne de droite** : le *Groupe* (alliés, rôle, coût du prochain combat) et les dernières lignes du *Journal*. Les menus s'y ouvrent sans masquer le plateau : *Équipement* (comparaison par emplacement), *Perso*, *Journal*, *Duo*, *Lignée*, *Aide* et *Partie*.
 * **Journal** : relit la vie en cours et les vies passées, par catégorie ou par mot.
 * **Clavier** : la lettre d'une tuile la joue, un chiffre combat dans la zone, Maj + chiffre l'explore, Espace refait la dernière action et Échap ferme un panneau.
@@ -118,6 +118,17 @@ Toutes les activités sont visibles en même temps sur le plateau, par famille :
 * **Techniques, passifs et altérations d'état** : les attaques liées à une arme exigent que celle-ci soit équipée, à l'exception des attaques à *Mains nues* (dont *Coup de poing*), toujours utilisables et qui font progresser leur maîtrise dédiée. Les techniques gagnent en puissance (+25 % par rang) et précision (+1 % par rang) avec la maîtrise associée, et affichent leurs bonus de scaling (*Défense*, *Savoir*, rangs cumulés d'*Archives* et amplification sous *Protection*). Certaines évolutions apportent des passifs propres : **+10 résistance contondante** (*Colosse*), **riposte d'épines** amplifiée sous *Protection* (*Citadelle*), **-25 %** sur les coûts en or des mercenaires, en mana des invocations élémentaires et en mana des techniques alliées (*Stratège*), et **+30 %** de PV, Défense et puissance pour les élémentaires invoqués (*Évocateur*). Les combats gèrent huit altérations d'état (*Brûlure*, *Poison* de niveau 1 à 7, *Ralentissement*, *Étourdissement*, *Défense réduite*, *Aveuglement*, *Déséquilibre* et *Protection*). Le *Déséquilibre*, propre au Vent, rend la cible plus facile à toucher (+20 précision) et à frapper en critique (+25 %).
 * **Alliés, invocations et Coop 2v2** : jusqu'à **3 mercenaires** non engagés sont proposés dans le *Groupe* avec un renouvellement tous les **10 ans** (contrat initial puis solde par combat). Les **élémentaires** se lient contre du mana dès le rang *Apprenti* dans l'affinité correspondante et consomment du mana à chaque invocation en combat ; chacune de leurs attaques fait progresser cette affinité. Leur poing élémentaire ne coûte pas de mana ; ils apprennent le sort du mage de leur élément à *Initié*, puis deux attaques que le joueur ne peut pas obtenir, à *Adepte* et à *Maître*. Un mode **Coop 2v2** optionnel permet également de combattre à deux via WebRTC par échange de codes d'offre et de réponse.
 * **Commerce et équipement** : le stock marchand se renouvelle tous les **5 ans** (4 objets de base + 1 par zone découverte), ou à la demande d'un *Marchand* contre un an (sauf l'année précédant un renouvellement gratuit). L'équipement couvre **9 emplacements** soumis à des prérequis statistiques, et les améliorations de forge (`+1`, `+2`, …) s'appliquent durablement à l'objet à travers toutes les générations.
+
+---
+
+## Quêtes
+
+Trois quêtes sont proposées à la naissance puis tous les **3 ans**, et jusqu'à **4** peuvent être suivies à la fois. Elles ne visent que des zones accessibles et rapportent de l'or, un objet ou les deux, selon la difficulté.
+
+* **Chasse** : vaincre un monstre donné, en solo ou en duo. **Exploration** : explorer plusieurs fois une zone. Toutes deux ont une limite d'âge.
+* **Livraison** : remettre des objets du sac, sans limite de temps. **Affaire** : payer aussitôt un objet moins cher qu'au marché.
+
+Une quête abandonnée redevient disponible jusqu'au prochain renouvellement. Les quêtes sont perdues à la mort.
 
 ---
 
@@ -187,6 +198,7 @@ Le code est découpé en couches ; une couche n'importe jamais celle du dessus (
 │   ├── feedback.js             # Notifications empilées et fenêtre de confirmation
 │   ├── render.js               # Pont permettant à la logique de demander un rendu
 │   ├── storage.js              # Persistance localStorage, export et lecture des fichiers importés
+│   ├── quest-rules.js          # Fiches de quêtes : validation et libellés
 │   ├── stock.js                # Tirage et normalisation des stocks du commerce et des mercenaires
 │   │  # 2. État et règles
 │   ├── progression.js          # Rangs, maîtrises, héritage, lignées de classes et scalings d'attaques
@@ -200,6 +212,7 @@ Le code est découpé en couches ; une couche n'importe jamais celle du dessus (
 │   ├── gains.js                # Journal, gains de statistiques et d'XP, déblocages
 │   ├── character.js            # Classe, métier, attaques équipées et alliés sélectionnés
 │   ├── economy.js              # Commerce, mercenaires, élémentaires, équipement et consommables
+│   ├── quests.js               # Propositions, avancement, expiration et récompenses des quêtes
 │   ├── lifecycle.js            # Naissance, passage des années, maladies et mort
 │   ├── work.js                 # Exécution des actions de travail
 │   ├── actions.js              # Point d'entrée des actions (études, entraînement, repos, exploration)
@@ -226,6 +239,7 @@ Le code est découpé en couches ; une couche n'importe jamais celle du dessus (
 │   ├── ui-actions.js           # Actions par famille, choix de classe et de métier
 │   ├── ui-group.js             # Groupe : mercenaires et invocations
 │   ├── ui-inventory.js         # Sac, marché et panneau Équipement
+│   ├── ui-quests.js            # Volet Quêtes
 │   ├── ui-attacks.js           # Cartes, détails et dégâts attendus des attaques
 │   ├── ui-combat.js            # Combat en cours et déroulé du tour
 │   ├── ui-journal.js           # Journal condensé et journal complet
@@ -243,6 +257,7 @@ Le code est découpé en couches ; une couche n'importe jamais celle du dessus (
         ├── save-import-export.spec.js  # Export, import et validation des sauvegardes
         ├── actions-economy.js          # Actions, entraînements, forgeron, commerce et inventaire
         ├── board.js                    # Plateau, répétition, équipement, journal et lisibilité du combat
+        ├── quests.js                   # Propositions, avancement, récompenses et expiration des quêtes
         ├── classes-jobs.js             # Classes, évolutions, équipements de départ et métiers
         ├── combat-statuses.js          # Combat, emplacements d'attaques et altérations d'état
         ├── lifecycle-ui.js             # Cycle de vie, sauvegarde et rendu

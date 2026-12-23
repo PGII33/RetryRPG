@@ -5,12 +5,14 @@ import { deadlyAge, lifeExpectancy, totals } from "./formulas.js";
 import { canChangeClass } from "./activities.js";
 import { level, masteryText } from "./progression.js";
 import { gaugeMarkup, masteryPercent } from "./ui-shared.js";
+import { readyQuestCount } from "./ui-quests.js";
 import { uiState } from "./ui-state.js";
 
 /** Menus de la barre du haut : `[panneau, libellé, touche]`. Les entrées `phone` sont déjà à l'écran sur ordinateur. */
 export const MENUS = [
   ["bag", "Sac", "", "phone"],
   ["market", "Marché", "", "phone"],
+  ["quests", "Quêtes", "", "phone"],
   ["group", "Groupe", "", "phone"],
   ["equipment", "Équipement", "I"],
   ["character", "Perso", "O"],
@@ -39,6 +41,13 @@ function evolutionBadge(r) {
   return choices ? ` <span class="dot" title="${choices} classe(s) disponible(s)">${choices}</span>` : "";
 }
 
+function readyQuestBadge() {
+  const ready = readyQuestCount();
+  return ready ? ` <span class="dot" title="${ready} récompense(s) à toucher">${ready}</span>` : "";
+}
+
+const BADGES = { character: evolutionBadge, quests: readyQuestBadge };
+
 export function statusBarMarkup(inCombat) {
   const r = save.run;
   const disease = r.diseases[0];
@@ -47,7 +56,7 @@ export function statusBarMarkup(inCombat) {
     : "";
   const menus = MENUS.map(([id, label, key, phone]) => {
     const open = uiState.panel === id;
-    return `<button type="button" class="menu${phone ? " phone-only" : ""}${open ? " active" : ""}" data-panel="${id}"${key ? ` data-key="${key.toLowerCase()}" title="Touche ${key}"` : ""} aria-expanded="${open}"${inCombat ? " disabled" : ""}>${label}${id === "character" ? evolutionBadge(r) : ""}</button>`;
+    return `<button type="button" class="menu${phone ? " phone-only" : ""}${open ? " active" : ""}" data-panel="${id}"${key ? ` data-key="${key.toLowerCase()}" title="Touche ${key}"` : ""} aria-expanded="${open}"${inCombat ? " disabled" : ""}>${label}${BADGES[id]?.(r) || ""}</button>`;
   }).join("");
   return `${lifeGauge(r)}
     ${gaugeMarkup("PV", r.hp, r.maxHp, "hp")}
