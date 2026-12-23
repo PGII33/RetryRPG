@@ -4,6 +4,7 @@ import { uiState } from "./ui-state.js";
 
 /** Une entrée appartient à la première catégorie dont le motif correspond. */
 const JOURNAL_KINDS = [
+  ["quest", "Quêtes", /^quête/i],
   ["trade", "Commerce", /^achat|^vente|^le commerce|^contrat|^les contrats|^aucun nouveau mercenaire|^invocation liée/i],
   ["combat", "Combats", /combat|^défaite|^attaque de|^attaque avec|^solde des|^invocation des|coop/i],
   ["progress", "Progrès", /niveau|débloqué|connaissance acquise|choisie? pendant|évolution|hérit|naissance/i],

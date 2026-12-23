@@ -9,6 +9,7 @@ import { EXPLORE_GAINS, FREE_REST, REST_OPTIONS, STUDIES, availableTraining, ele
 import { gainMastery, log } from "./gains.js";
 import { discoverZone, spendGold } from "./economy.js";
 import { advanceYear, completeAction } from "./lifecycle.js";
+import { recordExploration } from "./quests.js";
 import { performWork } from "./work.js";
 import { renderGame } from "./render.js";
 
@@ -16,6 +17,7 @@ export * from "./gains.js";
 export * from "./economy.js";
 export * from "./character.js";
 export * from "./lifecycle.js";
+export * from "./quests.js";
 
 function study(r, type) {
   const activity = STUDIES.find(entry => entry.id === type);
@@ -118,6 +120,7 @@ export function exploreZone(zoneId) {
   }
   discoverZone(zone, r);
   r.explorations++;
+  recordExploration(zone.id);
   const reward = Math.random() < 0.7 ? zone.reward[Math.floor(Math.random() * zone.reward.length)] : null;
   if (reward) grantRunItem(reward);
   completeAction(

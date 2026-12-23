@@ -7,6 +7,7 @@ import { totals, deadlyAge, historicalLevel, recordLegacyMasteries } from "./for
 import { applyHeritageStartingMasteries, classLineage, ensureClassAttack, grantStartingEquipment, masteryText } from "./progression.js";
 import { gainClassXp, gainStat, log, unlockChecks } from "./gains.js";
 import { refreshCompanionShop, refreshShop } from "./economy.js";
+import { ageQuests, refreshQuestOffers } from "./quests.js";
 import { renderCreate, renderDeath, renderGame } from "./render.js";
 
 export function contractDisease() {
@@ -61,6 +62,7 @@ export function advanceYear({ diseaseRisk = true } = {}) {
   r.mana = Math.min(s.maxMana, r.mana + s.manaRegen);
   if (isShopRenewalAge(r.age)) refreshShop();
   if (r.age % GAME_CONFIG.COMPANION_SHOP_REFRESH_YEARS === 0) refreshCompanionShop();
+  ageQuests();
   if (diseaseRisk) progressDisease();
   if (!save.run) return;
   if (diseaseRisk && Math.random() < Math.max(0.03, 0.14 - s.constitution * 0.006)) contractDisease();
@@ -135,6 +137,7 @@ export function die(reason) {
     gold: r.gold || 0,
     goldSpent: r.goldSpent || 0,
     actions: r.actions || 0,
+    questsCompleted: r.quests.completed,
     causeCategory,
     reason,
     log: [...r.log]
@@ -197,6 +200,7 @@ export function startLife({ name = "", classId = "none", jobId = "none" } = {}) 
   r.hp = r.maxHp;
   setSaveRun(r);
   r.mana = totals().maxMana;
+  refreshQuestOffers();
   log("Naissance. Les héritages accélèrent l'apprentissage de cette génération.");
   if (startedMasteries.length) {
     const summary = startedMasteries

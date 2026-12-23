@@ -6,6 +6,7 @@ import { familyEntries } from "./ui-actions.js";
 import { crewCostText } from "./ui-group.js";
 import { bagPaneMarkup, marketPaneMarkup } from "./ui-inventory.js";
 import { masteryPercent, renderActionCard, zoneCard, zoneRequirement, zoneRewards, zoneStatus } from "./ui-shared.js";
+import { questPaneMarkup, zoneQuestText } from "./ui-quests.js";
 import { uiState } from "./ui-state.js";
 
 /** Familles d'actions : `[identifiant, titre, touches]`. Les touches suivent les rangées d'un clavier AZERTY. */
@@ -65,10 +66,11 @@ function familyMarkup([id, , keys]) {
 
 function zoneTile(zone, key) {
   const tip = `${zone.name} — ${zone.description} Ennemis : ${zone.enemy.join(", ")}. Ressources : ${zoneRewards(zone)}.`;
+  const quest = zoneQuestText(zone.id);
   const shortcut = shift => (key ? ` data-key="${shift}${key}"` : "");
   return `<article class="zone-tile${goalClass(EXPLORE_GAINS)}" data-tip="${esc(tip)}">
     <kbd>${key}</kbd>
-    <div><b>${zone.name}</b><small>Diff. ${zone.difficulty} · ${zoneStatus(zone)}</small></div>
+    <div><b>${zone.name}</b><small>Diff. ${zone.difficulty} · ${quest ? `<b class="price">${quest}</b>` : zoneStatus(zone)}</small></div>
     <button type="button" data-explore-zone="${zone.id}"${shortcut("shift+")} aria-label="Explorer : ${zone.name}">Explorer</button>
     <button type="button" data-combat-zone="${zone.id}"${shortcut("")} aria-label="Combattre : ${zone.name}">Combattre</button>
   </article>`;
@@ -83,7 +85,7 @@ function zonesMarkup() {
   const open = ZONES.filter(zone => !isZoneLocked(zone));
   const closeness = zone => zoneProgress(zone).current / zoneProgress(zone).required;
   const next = ZONES.filter(zone => isZoneLocked(zone)).sort((a, b) => closeness(b) - closeness(a));
-  const { visible, tight, hidden } = fitColumn(open, ZONE_CAPACITY, { id: zone => zone.id, rank: zone => 100 - zone.difficulty });
+  const { visible, tight, hidden } = fitColumn(open, ZONE_CAPACITY, { id: zone => zone.id, rank: zone => (zoneQuestText(zone.id) ? 0 : 100) - zone.difficulty });
   const teased = tight ? [] : next.slice(0, NEXT_ZONES);
   return `<section class="column zones${tight ? " tight" : ""}">${columnTitle("zones", `${open.length} / ${ZONES.length} · combat : ${crewCostText()}`)}
     ${visible.map((zone, i) => zoneTile(zone, i < 9 ? String(i + 1) : "")).join("")}${teased.map(nextZoneMarkup).join("")}${moreButton("zones", hidden)}</section>`;
@@ -91,7 +93,7 @@ function zonesMarkup() {
 
 export function boardMarkup() {
   return `<div class="families">${FAMILIES.map(familyMarkup).join("")}${zonesMarkup()}</div>
-    <div class="low">${bagPaneMarkup()}${marketPaneMarkup()}</div>`;
+    <div class="low">${bagPaneMarkup()}${marketPaneMarkup()}${questPaneMarkup()}</div>`;
 }
 
 /** Panneau « Tout voir » : la famille entière avec ses descriptions et ses favoris. */

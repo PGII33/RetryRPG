@@ -43,7 +43,7 @@ export function deathSummaryMarkup(summary) {
     <div class="summary-list">
       <div>Classe finale : <b>${CLASSES[summary.classId]?.name || "Sans classe"}</b> (${esc(summary.classLevel)})</div>
       <div>Métier final : <b>${JOBS[summary.jobId]?.name || "Sans métier"}</b> (${esc(summary.jobLevel)})</div>
-      <div>Bilan : <b>${fmtNumber(summary.actions)}</b> action(s) · <b>${fmtNumber(summary.discoveredZonesCount || 0)}</b> zone(s) découverte(s) · <b>${fmtNumber(summary.discoveries || 0)}</b> objet(s) trouvé(s)</div>
+      <div>Bilan : <b>${fmtNumber(summary.actions)}</b> action(s) · <b>${fmtNumber(summary.discoveredZonesCount || 0)}</b> zone(s) découverte(s) · <b>${fmtNumber(summary.discoveries || 0)}</b> objet(s) trouvé(s) · <b>${fmtNumber(summary.questsCompleted || 0)}</b> quête(s) rendue(s)</div>
       <div>Fortune : <b>${fmtGold(summary.gold || 0)}</b> en poche · <b>${fmtGold(summary.goldSpent || 0)}</b> dépensées ou perdues</div>
     </div>
     <div class="stat-grid">${stats}</div>

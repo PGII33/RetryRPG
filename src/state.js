@@ -3,6 +3,7 @@ import { normalizeCompanionShopStock, normalizeShopStock, rollCompanionShopStock
 import { item } from "./catalog.js";
 import { deathCauseCategory } from "./format.js";
 import { loadSave, saveGame } from "./storage.js";
+import { emptyQuests, normalizeQuests } from "./quest-rules.js";
 import { heritageProgress, ensureClassAttack, classLineage } from "./progression.js";
 
 export function newLegacy() {
@@ -72,6 +73,7 @@ export function newRun() {
     unlockedElementals: [],
     selectedElementals: [],
     allyAutoModes: { player: false },
+    quests: emptyQuests(),
     log: []
   };
 }
@@ -161,6 +163,8 @@ export function normalizeRun(r) {
   if (typeof r.allyAutoModes.player !== "boolean") r.allyAutoModes.player = false;
   const discoveredCount = Array.isArray(r.discoveredZones) ? r.discoveredZones.length : 0;
   r.shopStock = normalizeShopStock(r.shopStock, GAME_CONFIG.BASE_SHOP_SLOTS + discoveredCount);
+
+  r.quests = normalizeQuests(r.quests);
 
   r.masteryLevels ||= {};
   Object.keys(MASTERY_DOMAINS).forEach(id => {

@@ -94,7 +94,7 @@ export function marketPaneMarkup() {
   const stock = stockEntries();
   const years = GAME_CONFIG.SHOP_REFRESH_YEARS;
   const wait = save.run.age % years ? `dans ${years - (save.run.age % years)} an(s)` : "à présent";
-  return `<section class="pane pane-market"><h2>Marché<span>${stock.length} article(s) · renouvellement ${wait}</span></h2><div class="scroll" data-keep-scroll="market">${stock.map(marketRow).join("") || '<p class="empty">Tous les articles disponibles ont été achetés.</p>'}</div></section>`;
+  return `<section class="pane pane-market"><h2>Marché<span>${stock.length} article(s) · nouveaux ${wait}</span></h2><div class="scroll" data-keep-scroll="market">${stock.map(marketRow).join("") || '<p class="empty">Tous les articles disponibles ont été achetés.</p>'}</div></section>`;
 }
 
 /** Écart de bonus entre l'objet proposé et celui qui est porté. */

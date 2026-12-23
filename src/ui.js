@@ -12,6 +12,7 @@ import { FAMILY_NAMES, boardMarkup, listPanelMarkup } from "./ui-board.js";
 import { crewMarkup, groupPanelMarkup } from "./ui-group.js";
 import { bagPaneMarkup, equipmentPanelMarkup, marketPaneMarkup } from "./ui-inventory.js";
 import { battleLogMarkup, combatMarkup } from "./ui-combat.js";
+import { questPaneMarkup } from "./ui-quests.js";
 import { coopPanelMarkup } from "./ui-coop.js";
 import { journalPanelMarkup, miniJournalMarkup } from "./ui-journal.js";
 import { helpPanelMarkup } from "./ui-help.js";
@@ -32,6 +33,7 @@ const gamePanelMarkup = () => `<div class="section">
 const PANELS = {
   bag: bagPaneMarkup,
   market: marketPaneMarkup,
+  quests: questPaneMarkup,
   group: groupPanelMarkup,
   equipment: equipmentPanelMarkup,
   character: characterPanelMarkup,

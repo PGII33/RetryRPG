@@ -1,7 +1,7 @@
 import { save, combat, ensureSaveShape, persist, setLastDeathSummary, togglePinnedAction } from "./src/state.js";
 import { renderCreate, renderGame, legacyUiState, resetLegacyUiState, uiState } from "./src/ui.js";
 import {
-  abandonLife, buy, buyAndEquip, buyCompanion, chooseClass, chooseJob, doAction, equip, equipAttackToSlot, exploreZone,
+  abandonLife, acceptQuest, buy, buyAndEquip, buyCompanion, chooseClass, chooseJob, claimQuest, doAction, dropQuest, equip, equipAttackToSlot, exploreZone,
   removeAttackFromSlot, sell, setAttack, startLife, toggleCompanion, toggleElemental, unlockElemental, useItem
 } from "./src/actions.js";
 import { autoTurn, chooseAttack, selectTarget, setFullAuto, startCombat, startCoopCombat, toggleAllyAuto } from "./src/combat.js";
@@ -93,6 +93,9 @@ const GAME_CLICKS = {
   equip,
   exploreZone: explore,
   combatZone: fight,
+  questAccept: acceptQuest,
+  questClaim: claimQuest,
+  questDrop: dropQuest,
   toggleCompanion,
   toggleElemental,
   toggleAllyAuto,
