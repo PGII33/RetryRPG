@@ -95,6 +95,27 @@ export function registerUiFeedbackTests() {
       await expect(page.locator("#death-screen")).toContainText("Peste grise");
     });
 
+    for (const action of ["rest:cure", "rest"]) {
+      test(`a successful cure (${action}) takes effect before the disease can kill (#81)`, async ({ page }) => {
+        await startNewRun(page, { name: "Soigné" });
+        await patchSave(page, save => {
+          save.run.gold = 100;
+          save.run.diseases = [{ name: "Peste grise", severity: "Critique", progression: 0 }];
+        });
+        await page.getByRole("button", { name: "Actions" }).click();
+        await page.getByRole("button", { name: "Se reposer" }).click();
+        await page.evaluate(() => {
+          Math.random = () => 0; // La maladie tuerait et une nouvelle serait contractée dans l'année
+        });
+        await page.locator(`[data-action="${action}"]`).click();
+
+        await expect(page.locator("#game-screen")).toBeVisible();
+        const { run } = await getSave(page);
+        expect(run.age).toBe(17);
+        expect(run.diseases).toEqual([]);
+      });
+    }
+
     test("the first click on an elemental's auto mode turns it off", async ({ page }) => {
       await startNewRun(page);
       await patchSave(page, save => {

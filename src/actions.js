@@ -46,11 +46,12 @@ function train(r, type) {
 }
 
 function restFree(r) {
-  advanceYear();
+  const heals = Math.random() < 0.45;
+  advanceYear({ diseaseRisk: !heals });
   if (!save.run) return;
   r.hp = Math.min(r.maxHp, r.hp + 18);
   r.mana = Math.min(totals().maxMana, r.mana + 12);
-  if (r.diseases.length && Math.random() < 0.45) {
+  if (heals && r.diseases.length) {
     const healed = r.diseases.shift();
     log(`Repos efficace : ${healed.name} est guérie.`);
     notify(`Vous êtes guéri de : ${healed.name} !`, "success");
@@ -68,7 +69,7 @@ function restPaid(r, optionId) {
   if ((r.gold || 0) < option.cost) return warn(`Vous n'avez pas assez d'or (${fmtGold(option.cost)} nécessaires).`);
 
   spendGold(option.cost);
-  advanceYear();
+  advanceYear({ diseaseRisk: !option.cureDisease });
   if (!save.run) return;
 
   const price = `(-${fmtGold(option.cost, "or")})`;

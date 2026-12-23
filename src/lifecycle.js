@@ -59,7 +59,8 @@ export function checkAgingMortality() {
   return false;
 }
 
-export function advanceYear() {
+/** Fait passer un an ; `diseaseRisk: false` pour une année de soins réussis, sans aggravation ni contagion. */
+export function advanceYear({ diseaseRisk = true } = {}) {
   const r = save.run;
   r.age++;
   r.actions++;
@@ -69,9 +70,9 @@ export function advanceYear() {
   r.mana = Math.min(s.maxMana, r.mana + s.manaRegen);
   if (isShopRenewalAge(r.age)) refreshShop();
   if (r.age % GAME_CONFIG.COMPANION_SHOP_REFRESH_YEARS === 0) refreshCompanionShop();
-  progressDisease();
+  if (diseaseRisk) progressDisease();
   if (!save.run) return;
-  if (Math.random() < Math.max(0.03, 0.14 - s.constitution * 0.006)) contractDisease();
+  if (diseaseRisk && Math.random() < Math.max(0.03, 0.14 - s.constitution * 0.006)) contractDisease();
   checkAgingMortality();
   if (!save.run) return;
   r.maxStats = { ...r.maxStats };
