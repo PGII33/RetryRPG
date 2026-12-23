@@ -74,6 +74,15 @@ export function newRun() {
   };
 }
 
+/** Remplace une attaque retirée du catalogue par son équivalent, sans doublon dans les emplacements. */
+function replaceAttack(r, oldId, newId) {
+  const replace = id => (id === oldId ? newId : id);
+  if (Array.isArray(r.learned)) r.learned = r.learned.map(replace);
+  if (Array.isArray(r.equippedAttacks)) {
+    r.equippedAttacks = r.equippedAttacks.map(replace).map((id, slot, ids) => (ids.indexOf(id) === slot ? id : null));
+  }
+}
+
 export function normalizeRun(r) {
   if (!r) return null;
   r.stats ||= Object.fromEntries(STATS.map(([id]) => [id, 3]));
@@ -127,11 +136,9 @@ export function normalizeRun(r) {
 
   r.learned ||= ["punch"];
   if (!r.learned.includes("punch") && r.learned.includes("slash")) {
-    r.learned = r.learned.map(id => (id === "slash" ? "punch" : id));
-    if (Array.isArray(r.equippedAttacks)) {
-      r.equippedAttacks = r.equippedAttacks.map(id => (id === "slash" ? "punch" : id));
-    }
+    replaceAttack(r, "slash", "punch");
   }
+  if (r.learned.includes("shadow-veil")) replaceAttack(r, "shadow-veil", "darkness");
   r.learned = [...new Set(r.learned)];
   if (!r.learned.includes("punch")) r.learned.unshift("punch");
   r.equippedAttacks ||= ["punch", null, null, null];

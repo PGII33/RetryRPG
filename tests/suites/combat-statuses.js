@@ -1139,8 +1139,8 @@ test("speed-based turn order executes faster enemies sequentially before manual 
         save.legacy.unlockedClasses.push("mage", "darkMage");
         save.run.classId = "darkMage";
         save.run.classHistory = ["mage", "darkMage"];
-        save.run.learned = ["punch", "darkness", "shadow-veil", "abyssal-nova"];
-        save.run.equippedAttacks = ["shadow-veil", "abyssal-nova", "darkness", "punch"];
+        save.run.learned = ["punch", "darkness", "abyssal-nova"];
+        save.run.equippedAttacks = ["darkness", "abyssal-nova", "punch", null];
         save.run.mana = 80;
         save.run.hp = 200;
         save.run.maxHp = 200;
@@ -1169,7 +1169,7 @@ test("speed-based turn order executes faster enemies sequentially before manual 
         const enemyAtk = data.ENEMY_ATTACKS["bite"];
         const baseEnemyAcc = combatMod.calculateEnemyDamage(e, ally, enemyAtk, 1).accuracy;
 
-        combatMod.executeAllyAttack(0, data.ATTACKS.find(a => a.id === "shadow-veil"), 0);
+        combatMod.executeAllyAttack(0, data.ATTACKS.find(a => a.id === "darkness"), 0);
         const enemyHasBlind = combatMod.hasEnemyStatus(e, "blind");
         const blindedEnemyAcc = combatMod.calculateEnemyDamage(e, ally, enemyAtk, 1).accuracy;
 
@@ -1336,6 +1336,29 @@ test("speed-based turn order executes faster enemies sequentially before manual 
       await page.getByRole("button", { name: "Combat", exact: true }).click();
       await expect(page.locator("#tab-content")).toContainText("Évocateur +30 %");
       await expect(page.locator("#tab-content")).toContainText("16 mana/combat");
+    });
+
+    test("darkMage keeps one class attack and Voile d'ombre becomes the darkness technique (#84)", async ({ page }) => {
+      await startNewRun(page);
+      // Ancienne sauvegarde : Voile d'ombre était une seconde attaque de classe
+      await patchSave(page, save => {
+        save.run.classId = "darkMage";
+        save.run.classHistory = ["mage", "darkMage"];
+        save.run.learned = ["punch", "mana-sphere", "shadow-veil", "abyssal-nova", "darkness"];
+        save.run.equippedAttacks = ["shadow-veil", "abyssal-nova", "darkness", "punch"];
+      });
+
+      const run = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        return state.save.run;
+      });
+      expect(run.learned).toEqual(["punch", "mana-sphere", "darkness", "abyssal-nova"]);
+      expect(run.equippedAttacks).toEqual(["darkness", "abyssal-nova", null, "punch"]);
+
+      await page.getByRole("button", { name: "Stats combat" }).click();
+      const learned = page.locator("[data-drag-attack]");
+      await expect(learned.filter({ hasText: "Classe : Sorcier des Ténèbres" })).toHaveCount(1);
+      await expect(page.locator('[data-drag-attack="darkness"]')).toContainText("Voile d'ombre");
     });
   });
 }
