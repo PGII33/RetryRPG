@@ -1,4 +1,4 @@
-import { JOBS, ITEMS, MASTERY_DOMAINS, BASE_JOB_XP, GAMBLER_BETS } from "./game-data.js";
+import { JOBS, ITEMS, MASTERY_DOMAINS, MASTERY_LEVELS, BASE_JOB_XP, GAMBLER_BETS } from "./game-data.js";
 import { item } from "./catalog.js";
 import { fmtGold, fmtNumber } from "./format.js";
 import { notify, warn } from "./feedback.js";
@@ -7,9 +7,10 @@ import { save, addItem, grantRunItem, qty, removeItem } from "./state.js";
 import { isShopRenewalAge } from "./stock.js";
 import { estimatedWork, totals } from "./formulas.js";
 import {
-  ALCHEMIST_POTIONS, FORGE_MATERIALS, SCHOLAR_ARCHIVES, alchemistHarvest, blacksmithHarvest,
-  forgeUpgradeCost, forgeUpgradePlan, gamblerBetAmount, gamblerWinChance, maxArchiveReads, maxPotions
+  ALCHEMIST_POTIONS, FARM_HARVESTS, FARM_RECIPES, FORGE_MATERIALS, SCHOLAR_ARCHIVES, alchemistHarvest, blacksmithHarvest,
+  farmHarvest, forgeUpgradeCost, forgeUpgradePlan, gamblerBetAmount, gamblerWinChance, maxArchiveReads, maxDishes, maxPotions
 } from "./jobs.js";
+import { level } from "./progression.js";
 import { gainJobXp, gainMastery } from "./gains.js";
 import { consumeAlchemistIngredients, refreshShop, spendGold } from "./economy.js";
 import { completeAction } from "./lifecycle.js";
@@ -53,9 +54,27 @@ function basicWork(r) {
   return finishJobWork(`Travail de ${job.name} : +${fmtGold(earnings, "or")}`, job.stat ? { [job.stat]: 0.2 } : {});
 }
 
-function bakeBread() {
-  addItem("bread");
-  return finishJobWork("Travail de Fermier : Pain produit et ajouté à l'inventaire", { constitution: 0.2 }, { xpMultiplier: 2 });
+function harvestFarm(_r, harvestId) {
+  const harvest = FARM_HARVESTS.find(entry => entry.id === harvestId);
+  if (!harvest) return warn("Récolte inconnue.");
+  const found = Array.from({ length: farmHarvest() }, () => harvest.produce[Math.floor(Math.random() * harvest.produce.length)]);
+  found.forEach(id => grantRunItem(id));
+  return finishJobWork(`${harvest.name} : ${summarizeNames(found.map(id => item(id).name))} obtenu(s)`, { constitution: 0.2 });
+}
+
+function cookDish(r, recipeId, max) {
+  const recipe = FARM_RECIPES.find(entry => entry.id === recipeId);
+  if (!recipe) return warn("Recette inconnue.");
+  if (level(r.jobXP) < recipe.rank) return warn(`Rang ${MASTERY_LEVELS[recipe.rank]} de Fermier requis pour cette recette.`);
+  const available = maxDishes(recipe);
+  if (available < 1) return warn("Ingrédients insuffisants pour cette recette.");
+  const times = max ? available : 1;
+  const used = Object.entries(recipe.ingredients).map(([id, count]) => {
+    removeItem(id, count * times);
+    return `-${count * times} ${item(id).name}`;
+  });
+  addItem(recipe.id, times);
+  return finishJobWork(`Cuisine : ${item(recipe.id).name}${timesTag(times)} (${used.join(", ")})`, { constitution: 0.2 }, { instant: true, times });
 }
 
 /** Tire des marchandises jusqu'à épuisement du budget, en privilégiant les objets de valeur. */
@@ -207,7 +226,8 @@ function brewPotion(r, potionId, max) {
 
 /** Actions de travail : `[préfixe ou identifiant exact, métier requis, exécution(run, argument, max)]`. */
 const WORK_ACTIONS = [
-  ["work:bread", "farmer", bakeBread],
+  ["work:farmer:gather:", "farmer", harvestFarm],
+  ["work:farmer:cook:", "farmer", cookDish],
   ["work:merchant:items", "merchant", tradeGoods],
   ["work:merchant:restock", "merchant", restockShop],
   ["work:gambler:", "gambler", placeBet],

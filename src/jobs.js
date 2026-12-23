@@ -1,5 +1,6 @@
 import { ITEMS } from "./game-data.js";
 import { totals } from "./formulas.js";
+import { qty } from "./state.js";
 
 /** Règles de métier partagées par l'affichage (`work-activities.js`) et l'exécution (`work.js`). */
 
@@ -48,6 +49,21 @@ export const ALCHEMIST_POTIONS = [
   { id: "mana", itemId: "greater-mana-potion", name: "Préparer un élixir de mana avancé", label: "Potion de mana avancée", effect: "+40 mana", ingredients: 3 }
 ];
 
+/** Récoltes annuelles du Fermier : chaque produit est tiré au hasard dans `produce`. */
+export const FARM_HARVESTS = [
+  { id: "fields", name: "Cultiver les champs", description: "Semer et moissonner pour obtenir de la farine et du sucre.", produce: ["flour", "sugar"] },
+  { id: "animals", name: "S'occuper des bêtes", description: "Soigner le poulailler et l'étable pour obtenir des œufs et du lait.", produce: ["egg", "milk"] }
+];
+
+/** Recettes du Fermier ; `rank` est le rang de métier requis. L'identifiant est celui du plat obtenu. */
+export const FARM_RECIPES = [
+  { id: "bread", name: "Cuire du pain", rank: 0, ingredients: { flour: 2 } },
+  { id: "omelette", name: "Préparer une omelette", rank: 0, ingredients: { egg: 2 } },
+  { id: "pancakes", name: "Préparer des crêpes", rank: 1, ingredients: { flour: 1, egg: 1, milk: 1 } },
+  { id: "cake", name: "Cuire un gâteau", rank: 2, ingredients: { flour: 1, egg: 1, milk: 1, sugar: 1 } },
+  { id: "feast", name: "Organiser un festin", rank: 3, ingredients: { flour: 2, egg: 2, milk: 2, sugar: 2 } }
+];
+
 /** Matériaux de forge, du plus courant au plus rare, dans leur ordre de consommation. */
 export const FORGE_MATERIALS = [
   ...["ore", "ember"].map(id => ITEMS.find(entry => entry.id === id)).filter(Boolean),
@@ -77,6 +93,15 @@ export function maxArchiveReads(archive, gold) {
 
 export function maxPotions(potion, ingredients) {
   return Math.floor(ingredients / potion.ingredients);
+}
+
+/** Nombre de plats réalisables avec les ingrédients en stock. */
+export function maxDishes(recipe) {
+  return Math.min(...Object.entries(recipe.ingredients).map(([id, count]) => Math.floor(qty(id) / count)));
+}
+
+export function farmHarvest(stats = totals()) {
+  return Math.max(1, 1 + Math.floor(((stats.luck || 0) + (stats.constitution || 0)) / 4));
 }
 
 export function blacksmithHarvest(stats = totals()) {

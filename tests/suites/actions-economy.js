@@ -514,6 +514,92 @@ export function registerActionsEconomyTests() {
       expect(run.age).toBe(age);
     });
 
+    test("the farmer chooses between two harvests that never supply the alchemist (#75)", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.legacy.unlockedJobs = ["none", "farmer"];
+        save.run.jobId = "farmer";
+        save.run.stats.constitution = 7;
+        save.run.stats.luck = 5;
+      });
+      await disableRandomEvents(page);
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Travailler" }).click();
+      await expect(page.locator('[data-action="work:bread"]')).toHaveCount(0);
+
+      // Constitution 7 + Chance 5 : 4 ingrédients par an ; le tirage 0,99 donne toujours le second produit
+      await page.locator('[data-action="work:farmer:gather:fields"]').click();
+      await page.locator('[data-action="work:farmer:gather:animals"]').click();
+      const { run, legacy } = await getSave(page);
+      expect(run.inventory).toEqual({ "health-potion": 1, sugar: 4, milk: 4 });
+      expect(run.age).toBe(18);
+      expect(run.stats.constitution).toBeCloseTo(7.4);
+      expect(run.ingredients).toBe(0);
+      expect(legacy.unlockedJobs).not.toContain("alchemist");
+
+      await page.getByRole("button", { name: "Inventaire" }).click();
+      await expect(page.locator("#tab-content")).toContainText("Sucre");
+    });
+
+    test("the farmer cooks instantly from exact ingredients, with recipes tied to job rank (#75)", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.jobId = "farmer";
+        save.run.jobXP = 0;
+        save.run.inventory = { flour: 5, egg: 1, milk: 9, sugar: 9, "medicinal-herb": 9 };
+      });
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Travailler" }).click();
+      const cook = id => page.locator(`[data-action="work:farmer:cook:${id}"]`);
+      const card = id => page.locator(".action-card", { has: cook(id) });
+
+      await expect(cook("omelette")).toBeDisabled(); // 1 œuf sur 2
+      for (const [id, rank] of [["pancakes", "Apprenti"], ["cake", "Initié"], ["feast", "Adepte"]]) {
+        await expect(cook(id)).toBeDisabled();
+        await expect(card(id)).toContainText(`Rang ${rank} requis`);
+      }
+      await page.evaluate(async () => (await import("/src/actions.js")).doAction("work:farmer:cook:cake"));
+      expect((await getSave(page)).run.inventory.cake).toBeUndefined();
+
+      const { age } = (await getSave(page)).run;
+      await page.locator('[data-action-max="work:farmer:cook:bread"]').click();
+      let { run } = await getSave(page);
+      expect(run.inventory).toEqual({ flour: 1, egg: 1, milk: 9, sugar: 9, "medicinal-herb": 9, bread: 2 });
+      expect(run.age).toBe(age);
+      expect(run.jobXP).toBeGreaterThan(0);
+
+      await patchSave(page, save => {
+        save.run.jobXP = 45; // Adepte
+        save.run.inventory = { flour: 4, egg: 4, milk: 4, sugar: 3 };
+      });
+      await page.getByRole("button", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Travailler" }).click();
+      await cook("feast").click();
+      await cook("cake").click();
+      await cook("pancakes").click();
+      ({ run } = await getSave(page));
+      expect(run.inventory).toEqual({ feast: 1, cake: 1, pancakes: 1 });
+    });
+
+    test("farm dishes heal, restore mana and the feast raises constitution (#75)", async ({ page }) => {
+      await startNewRun(page);
+      const results = {};
+      for (const id of ["omelette", "pancakes", "cake", "feast"]) {
+        await patchSave(page, (save, dish) => {
+          save.run.hp = 10;
+          save.run.mana = 0;
+          save.run.stats.constitution = 4;
+          save.run.inventory = { [dish]: 1 };
+        }, id);
+        await page.getByRole("button", { name: "Inventaire" }).click();
+        await page.locator(`[data-use="${id}"]`).click();
+        const { run } = await getSave(page);
+        results[id] = [run.hp - 10, run.mana, run.stats.constitution - 4];
+        expect(run.inventory).toEqual({});
+      }
+      expect(results).toEqual({ omelette: [30, 0, 0], pancakes: [35, 10, 0], cake: [60, 25, 0], feast: [0, 0, 0.5] });
+    });
+
     test("allows curing diseases and restoring HP or mana in rest tab regardless of chosen class", async ({ page }) => {
       await startNewRun(page);
 

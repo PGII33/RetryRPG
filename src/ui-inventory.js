@@ -132,7 +132,7 @@ const INVENTORY_GROUPS = [
   ["Équipements", ["equipment"]],
   ["Consommables", ["consumable"]],
   ["Objets spéciaux et de valeur", ["special", "valuable"]],
-  ["Matériaux et ingrédients", ["material", "ingredient"]]
+  ["Matériaux et ingrédients", ["material", "ingredient", "produce"]]
 ];
 
 export function inventoryMarkup() {
@@ -165,6 +165,7 @@ export function inventoryCard(i, count) {
     consumable: "Consommable",
     material: "Matériau",
     ingredient: "Ingrédient",
+    produce: "Produit de la ferme",
     valuable: "Objet de valeur",
     special: "Spécial"
   };

@@ -1,14 +1,15 @@
-import { JOBS, GAMBLER_BETS } from "./game-data.js";
+import { JOBS, GAMBLER_BETS, MASTERY_LEVELS } from "./game-data.js";
 import { item } from "./catalog.js";
 import { fmtBonuses, fmtGold, fmtNumber } from "./format.js";
 import { countAlchemistIngredients, countBlacksmithMaterials, itemBonuses, itemName, itemUpgradeLevel } from "./game-helpers.js";
 import { save, qty } from "./state.js";
 import { isShopRenewalAge } from "./stock.js";
 import { estimatedWork, totals } from "./formulas.js";
-import { masteryText } from "./progression.js";
+import { level, masteryText } from "./progression.js";
 import {
-  ALCHEMIST_POTIONS, SCHOLAR_ARCHIVES, alchemistHarvest, blacksmithHarvest, forgeUpgradeCost,
-  forgeUpgradePlan, gamblerBetAmount, gamblerChanceAdjective, gamblerWinChance, maxArchiveReads, maxPotions
+  ALCHEMIST_POTIONS, FARM_HARVESTS, FARM_RECIPES, SCHOLAR_ARCHIVES, alchemistHarvest, blacksmithHarvest,
+  farmHarvest, forgeUpgradeCost, forgeUpgradePlan, gamblerBetAmount, gamblerChanceAdjective, gamblerWinChance,
+  maxArchiveReads, maxDishes, maxPotions
 } from "./jobs.js";
 
 const BASE_WORK_TEXTS = {
@@ -23,13 +24,35 @@ function baseWorkActivity(r) {
   return { name, description, action: "work", extra: `${earnings} · maîtrise ${masteryText({ xp: r.jobXP })}` };
 }
 
-function farmerActivities() {
-  return [{
-    name: "Produire du pain",
-    description: "Cuire du pain. Régénère la vie et peut se vendre.",
-    action: "work:bread",
-    extra: `Pain x1 · se vend ${fmtGold(10)} · régénère 20 PV`
-  }];
+function recipeActivity(recipe, rank) {
+  const dish = item(recipe.id);
+  const maxTimes = maxDishes(recipe);
+  const locked = rank < recipe.rank;
+  const stock = Object.entries(recipe.ingredients)
+    .map(([id, count]) => `${item(id).name} ×${count} (stock : ${fmtNumber(qty(id))})`)
+    .join(", ");
+  return {
+    name: recipe.name,
+    description: `${dish.description} Se vend ${fmtGold(dish.sell, "or")}.`,
+    action: `work:farmer:cook:${recipe.id}`,
+    instant: true,
+    maxTimes: locked ? 0 : maxTimes,
+    extra: `${locked ? `Rang ${MASTERY_LEVELS[recipe.rank]} requis · ` : ""}${stock} · Instantané`,
+    disabled: locked || maxTimes < 1
+  };
+}
+
+function farmerActivities(r) {
+  const rank = level(r.jobXP);
+  return [
+    ...FARM_HARVESTS.map(harvest => ({
+      name: harvest.name,
+      description: harvest.description,
+      action: `work:farmer:gather:${harvest.id}`,
+      extra: `Récolte estimée : +${fmtNumber(farmHarvest())} ingrédient(s) · ${harvest.produce.map(id => `${item(id).name} : ${fmtNumber(qty(id))}`).join(" · ")}`
+    })),
+    ...FARM_RECIPES.map(recipe => recipeActivity(recipe, rank))
+  ];
 }
 
 function merchantActivities(r) {

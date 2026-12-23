@@ -106,6 +106,7 @@ Tout refactoring doit améliorer la lisibilité et la maintenabilité sans alté
 ## 5. Règles métier critiques (à ne pas casser)
 * **Distinction Classes vs Métiers** :
   * **Alchimiste (`alchemist`)** et **Parieur (`gambler`)** (débloqué après 20 explorations) sont exclusivement des **métiers** (`JOBS`), jamais des classes (`CLASSES`).
+  * Les produits de la ferme (`kind: "produce"`) sont réservés au Fermier : ils ne servent pas à l'Alchimiste, dont les composants sont de type `ingredient`, et ne comptent pas pour débloquer ce métier.
   * Le **Fortuneur (`luckyman`)** (débloqué à 6 de Chance active) est une **classe** (`CLASSES`) qui évolue vers **Plein aux as (`richman`)** ou **Prodige du destin (`fateProdigy`)**.
 * **Évolutions de classes et objets de classe** :
   * `save.run.classHistory` conserve la lignée complète des classes incarnées durant la run afin de préserver l'accès aux attaques des classes parentes après une évolution.
@@ -115,7 +116,7 @@ Tout refactoring doit améliorer la lisibilité et la maintenabilité sans alté
   * Utiliser une attaque liée à une arme en combat exige que cette arme soit **équipée** (`hasEquippedWeapon`), pas simplement présente dans l'inventaire.
 * **Gestion du temps (`advanceYear`)** :
   * Une action principale fait avancer l'âge de **1 an**.
-  * Les actions marquées `instant: true` (forge d'équipement `work:blacksmith:upgrade:*`, remède alchimique par ingrédient `work:alchemist:cure:ingredients`, préparation d'élixirs `work:alchemist:potion:*`, lectures d'archives `work:scholar:*`) appellent `completeAction(..., false)` et ne font pas vieillir le personnage. Celles qui définissent `maxTimes` (élixirs, archives, forge) proposent un bouton **Max** (`data-action-max`) qui les répète jusqu'à épuisement des ressources, avec les mêmes gains d'XP et de statistiques qu'autant d'exécutions séparées.
+  * Les actions marquées `instant: true` (forge d'équipement `work:blacksmith:upgrade:*`, remède alchimique par ingrédient `work:alchemist:cure:ingredients`, préparation d'élixirs `work:alchemist:potion:*`, cuisine `work:farmer:cook:*`, lectures d'archives `work:scholar:*`) appellent `completeAction(..., false)` et ne font pas vieillir le personnage. Celles qui définissent `maxTimes` (cuisine, élixirs, archives, forge) proposent un bouton **Max** (`data-action-max`) qui les répète jusqu'à épuisement des ressources, avec les mêmes gains d'XP et de statistiques qu'autant d'exécutions séparées.
   * Un combat entier (quel que soit le nombre de tours) ne fait avancer l'âge que d'**1 an** à sa conclusion.
 * **Compatibilité et persistance des sauvegardes** :
   * Toute nouvelle propriété ajoutée à `newRun()` ou `newLegacy()` dans `src/state.js` doit également être initialisée par défaut dans `normalizeRun(r)` ou `ensureSaveShape()` (schéma v3).
