@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { disableRandomEvents, endLife, getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
+import { disableRandomEvents, endLife, getSave, openPanel, patchSave, startNewRun } from "../helpers/test-utils.js";
 
 export function registerActionsEconomyTests() {
     test.describe("Actions, Entraînements, Forgeron & Inventaire", () => {
@@ -14,17 +14,12 @@ export function registerActionsEconomyTests() {
           save.run.materials = 10;
         });
 
-        await page.getByRole("button", { name: "Actions" }).click();
-        await page.getByRole("button", { name: "Travailler" }).click();
-        await expect(page.locator("#tab-content")).toContainText("Stock : 1");
+        await expect(page.locator("#game-screen")).toContainText("Stock : 1");
         await expect(page.locator('[data-action="work:blacksmith:upgrade:iron-sword"]')).toBeEnabled();
 
-        await page.getByRole("button", { name: "Équipement & Inventaire" }).click();
         await page.locator('[data-sell="ore"]').click();
 
-        await page.getByRole("button", { name: "Actions" }).click();
-        await page.getByRole("button", { name: "Travailler" }).click();
-        await expect(page.locator("#tab-content")).toContainText("Stock : 0");
+        await expect(page.locator("#game-screen")).toContainText("Stock : 0");
         await expect(page.locator('[data-action="work:blacksmith:upgrade:iron-sword"]')).toBeDisabled();
       });
     test("allows any class to train with an owned weapon once equip requirements are met without unlocking warrior evolutions", async ({ page }) => {
@@ -35,22 +30,16 @@ export function registerActionsEconomyTests() {
         save.run.inventory["iron-sword"] = 1; // req: strength 4
       });
 
-      await page.getByRole("button", { name: "Actions" }).click();
-      await page.getByRole("button", { name: "Entraînement" }).click();
-      await expect(page.locator("#tab-content")).not.toContainText("S'entraîner : Épées");
+      await expect(page.locator('[data-action="train:weapon-sword"]')).toHaveCount(0);
 
       await patchSave(page, save => {
         save.run.stats.strength = 4;
       });
-      await page.getByRole("button", { name: "Actions" }).click();
-      await page.getByRole("button", { name: "Entraînement" }).click();
-      await expect(page.locator("#tab-content")).toContainText("S'entraîner : Épées");
+      await expect(page.locator('[data-action="train:weapon-sword"]')).toBeEnabled();
 
       await patchSave(page, save => {
         save.run.weaponMastery.sword.xp = 19.5;
       });
-      await page.getByRole("button", { name: "Actions" }).click();
-      await page.getByRole("button", { name: "Entraînement" }).click();
       await page.locator('[data-action="train:weapon-sword"]').click();
 
       const saved = await getSave(page);
@@ -63,21 +52,17 @@ export function registerActionsEconomyTests() {
       await patchSave(page, save => {
         save.run.classId = "warrior";
       });
-      await page.getByRole("button", { name: "Actions" }).click();
-      await page.getByRole("button", { name: "Études" }).click();
-      await expect(page.locator("#tab-content")).not.toContainText("Étude élémentaire : Feu");
+      await expect(page.locator('[data-action="study:element-fire"]')).toHaveCount(0);
 
       await patchSave(page, save => {
         save.run.classId = "mage";
       });
-      await page.getByRole("button", { name: "Actions" }).click();
-      await page.getByRole("button", { name: "Études" }).click();
-      await expect(page.locator("#tab-content")).toContainText("Étude élémentaire : Feu");
-      await page.getByRole("button", { name: "Stats combat" }).click();
-      await expect(page.locator("#tab-content")).toContainText("Coup de poing");
-      await expect(page.locator("#tab-content")).toContainText("Attaques apprises");
-      await expect(page.locator("#tab-content")).toContainText("Statistiques détaillées");
-      await expect(page.locator("#tab-content")).not.toContainText("Talents conditionnels");
+      await expect(page.locator('[data-action="study:element-fire"]')).toBeVisible();
+      await openPanel(page, "character");
+      await expect(page.locator("#game-screen")).toContainText("Coup de poing");
+      await expect(page.locator("#game-screen")).toContainText("Attaques apprises");
+      await expect(page.locator("#game-screen")).toContainText("Statistiques détaillées");
+      await expect(page.locator("#game-screen")).not.toContainText("Talents conditionnels");
     });
 
     test("lets specialized mages study every element with a linked affinity bonus", async ({ page }) => {
@@ -85,10 +70,7 @@ export function registerActionsEconomyTests() {
       await patchSave(page, save => {
         save.run.classId = "fireMage";
       });
-      await page.getByRole("button", { name: "Actions" }).click();
-      await page.getByRole("button", { name: "Études" }).click();
-      await expect(page.locator("#tab-content")).toContainText("Étude élémentaire : Feu");
-      await expect(page.locator("#tab-content")).toContainText("Étude élémentaire : Terre");
+      await expect(page.locator('[data-action="study:element-earth"]')).toBeVisible();
 
       await page.getByRole("button", { name: /Étude élémentaire : Feu/ }).click();
       const saved = await getSave(page);
@@ -102,9 +84,9 @@ export function registerActionsEconomyTests() {
         save.legacy.unlockedJobs.push("blacksmith");
         save.run.jobId = "blacksmith";
       });
-      await page.getByRole("button", { name: "Actions" }).click();
-      await page.getByRole("button", { name: "Travailler" }).click();
-      await expect(page.locator("#tab-content")).toContainText("Aucun équipement équipé ou dans l'inventaire à améliorer.");
+      await page.locator('[data-list="work"]').click();
+      await expect(page.locator("#side-panel")).toContainText("Aucun équipement équipé ou dans l'inventaire à améliorer.");
+      await page.locator("[data-close-panel]").click();
       await expect(page.locator('[data-action="work:blacksmith:upgrade:none"]')).toBeDisabled();
 
       await patchSave(page, save => {
@@ -117,8 +99,6 @@ export function registerActionsEconomyTests() {
         save.run.materials = 2;
       });
 
-      await page.getByRole("button", { name: "Actions" }).click();
-      await page.getByRole("button", { name: "Travailler" }).click();
       await expect(page.locator('[data-action="work:blacksmith:upgrade:iron-sword"]')).toBeEnabled();
       await page.locator('[data-action="work:blacksmith:upgrade:iron-sword"]').click();
 
@@ -131,7 +111,7 @@ export function registerActionsEconomyTests() {
       expect(saved.run.gold).toBe(90);
       expect(saved.run.goldSpent).toBe(10);
       await expect(page.locator("#event-log")).toContainText("Épée de fer +1");
-      await expect(page.locator("#tab-content")).toContainText("Améliorer : Épée de fer +1");
+      await expect(page.getByRole("button", { name: "Améliorer : Épée de fer +1" }).first()).toBeVisible();
 
       await page.locator('[data-action="work:blacksmith:upgrade:iron-sword"]').click();
       saved = await getSave(page);
@@ -145,14 +125,12 @@ export function registerActionsEconomyTests() {
       await patchSave(page, save => { 
         save.run.shopStock = [{ id: "iron-sword", sold: false }];
       });
-      await page.getByRole("button", { name: "Commerce" }).click();
-      await expect(page.locator("#tab-content")).toContainText("Épée de fer +2");
-      await expect(page.locator("#tab-content")).toContainText("+1.2 Force, +2.4 Précision");
+      await expect(page.locator("#game-screen")).toContainText("Épée de fer +2");
+      await expect(page.locator("#game-screen")).toContainText("+1.2 Force, +2.4 Précision");
 
-      await page.getByRole("button", { name: "Équipement & Inventaire" }).click();
       await page.locator('[data-equip="iron-sword"]').click();
-      await expect(page.locator("#tab-content")).toContainText("Épée de fer +2");
-      await expect(page.locator("#tab-content")).toContainText("+1.2 Force, +2.4 Précision");
+      await expect(page.locator("#game-screen")).toContainText("Épée de fer +2");
+      await expect(page.locator("#game-screen")).toContainText("+1.2 Force, +2.4 Précision");
       await expect(page.locator("#event-log")).toContainText("Équipement : Épée de fer +2.");
 
       await endLife(page);
@@ -172,17 +150,14 @@ export function registerActionsEconomyTests() {
       expect(inheritedBonuses.strength).toBe(1.2);
       expect(inheritedBonuses.accuracy).toBe(2.4);
 
-      await page.getByRole("button", { name: "Équipement & Inventaire" }).click();
-      await expect(page.locator("#tab-content")).toContainText("Épée de fer +2");
-      await expect(page.locator("#tab-content")).toContainText("+1.2 Force, +2.4 Précision");
+      await expect(page.locator("#game-screen")).toContainText("Épée de fer +2");
+      await expect(page.locator("#game-screen")).toContainText("+1.2 Force, +2.4 Précision");
 
       await patchSave(page, save => {
         save.legacy.itemUpgrades["iron-sword"] = 11;
         save.run.inventory.ore = 12;
         save.run.gold = 120;
       });
-      await page.getByRole("button", { name: "Actions" }).click();
-      await page.getByRole("button", { name: "Travailler" }).click();
       await page.locator('[data-action="work:blacksmith:upgrade:iron-sword"]').click();
 
       const afterUncapped = await page.evaluate(async () => {
@@ -207,7 +182,6 @@ export function registerActionsEconomyTests() {
         save.run.equipment.main = "iron-sword";
       });
 
-      await page.getByRole("button", { name: "Équipement & Inventaire" }).click();
 
       const sellOneBtn = page.locator('[data-sell="iron-sword"]:not([data-sell-qty="all"])');
 
@@ -234,17 +208,13 @@ export function registerActionsEconomyTests() {
     save.run.inventory["wooden-spear"] = 1;
   });
 
-  await page.getByRole("button", { name: "Équipement & Inventaire" }).click();
-  const swordCard = page.locator(".item-card", { hasText: "Épée de fer" });
-  await expect(swordCard).toContainText("Prérequis : Force 4");
-  await expect(swordCard).not.toContainText("Prérequis : aucun");
+  const card = id => page.locator(`[data-item="${id}"]`);
+  const swordCard = card("iron-sword");
+  await expect(swordCard).toHaveAttribute("data-tip", /Prérequis : Force 4/);
   await expect(swordCard.locator('[data-equip="iron-sword"]')).toBeEnabled();
 
-  const mailCard = page.locator(".item-card", { hasText: "Cotte du gardien" });
-  await expect(mailCard).toContainText("Prérequis : Force 5, Constitution 6");
-
-  const spearCard = page.locator(".item-card", { hasText: "Lance en frêne" });
-  await expect(spearCard).toContainText("Prérequis : aucun");
+  await expect(card("guardian-mail")).toHaveAttribute("data-tip", /Prérequis : Force 5, Constitution 6/);
+  await expect(card("wooden-spear")).toHaveAttribute("data-tip", /Prérequis : aucun/);
 });
 
     test("limits each market slot to 1 purchase while allowing repeated items", async ({ page }) => {
@@ -257,7 +227,6 @@ export function registerActionsEconomyTests() {
         ];
       });
 
-      await page.getByRole("button", { name: "Commerce" }).click();
       const firstBtn = page.locator('[data-buy="0"]');
       const secondBtn = page.locator('[data-buy="1"]');
 
@@ -266,7 +235,7 @@ export function registerActionsEconomyTests() {
 
       await firstBtn.click();
       await expect(firstBtn).toHaveCount(0);
-      await expect(page.locator("#tab-content")).not.toContainText("Acheté");
+      await expect(page.locator("#game-screen")).not.toContainText("Acheté");
       await expect(secondBtn).toBeEnabled();
 
       await secondBtn.click();
@@ -292,7 +261,6 @@ export function registerActionsEconomyTests() {
         ];
       });
 
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator('[data-explore-zone="forest"]').click();
 
       const saved = await getSave(page);
@@ -337,8 +305,6 @@ export function registerActionsEconomyTests() {
       });
       await disableRandomEvents(page);
 
-      await page.getByRole("button", { name: "Actions" }).click();
-      await page.getByRole("button", { name: "Travailler" }).click();
       await page.locator('[data-action="work:merchant:restock"]').click();
 
       const { run } = await getSave(page);
@@ -360,11 +326,9 @@ export function registerActionsEconomyTests() {
       });
       const before = (await getSave(page)).run;
 
-      await page.getByRole("button", { name: "Actions" }).click();
-      await page.getByRole("button", { name: "Travailler" }).click();
       const restock = page.locator('[data-action="work:merchant:restock"]');
       await expect(restock).toBeDisabled();
-      await expect(page.locator("#tab-content")).toContainText("Renouvellement gratuit dès l'an prochain");
+      await expect(page.locator("#game-screen")).toContainText("Renouvellement gratuit dès l'an prochain");
 
       await page.evaluate(async () => (await import("/src/actions.js")).doAction("work:merchant:restock"));
       const { run } = await getSave(page);
@@ -372,8 +336,6 @@ export function registerActionsEconomyTests() {
       expect(run.shopStock).toEqual(before.shopStock);
 
       await patchSave(page, save => { save.run.age = 25; });
-      await page.getByRole("button", { name: "Actions" }).click();
-      await page.getByRole("button", { name: "Travailler" }).click();
       await expect(restock).toBeEnabled();
     });
 
@@ -398,11 +360,9 @@ export function registerActionsEconomyTests() {
         save.run.stats.magic = 3;
       });
 
-      await page.getByRole("button", { name: "Actions" }).click();
-      await page.getByRole("button", { name: "Études" }).click();
 
       // 1. Étude élémentaire : Feu (15 po, +0.3 Magie et aucun Savoir (#79), +1 XP Feu)
-      await expect(page.locator(".action-card", { has: page.locator('[data-action="study:element-fire"]') })).toContainText("+0.3 Magie");
+      await expect(page.locator('[data-action="study:element-fire"]')).toContainText("+0.3 Magie");
       await page.locator('[data-action="study:element-fire"]').click();
       let saved = await getSave(page);
       expect(saved.run.elementMastery.fire.xp).toBe(1);
@@ -423,14 +383,12 @@ export function registerActionsEconomyTests() {
       await expect(page.locator('[data-action="study:general"]')).toBeDisabled();
       await expect(page.locator('[data-action="study:element-fire"]')).toBeDisabled();
       await expect(page.locator('[data-action="study:mana"]')).toBeDisabled();
-      await expect(page.locator("#tab-content")).toContainText("Or insuffisant");
+      await expect(page.locator(".study .tile").first()).toHaveAttribute("data-tip", /Or insuffisant/);
 
       // 4. Avec 10 po, seules les Études générales (10 po) sont accessibles
       await patchSave(page, save => {
         save.run.gold = 10;
       });
-      await page.getByRole("button", { name: "Actions" }).click();
-      await page.getByRole("button", { name: "Études" }).click();
 
       await expect(page.locator('[data-action="study:general"]')).toBeEnabled();
       await expect(page.locator('[data-action="study:element-fire"]')).toBeDisabled();
@@ -453,8 +411,6 @@ export function registerActionsEconomyTests() {
       });
 
       const beforeAge = (await getSave(page)).run.age;
-      await page.getByRole("button", { name: "Actions" }).click();
-      await page.getByRole("button", { name: "Travailler" }).click();
 
       await page.locator('[data-action="work:scholar:mana-heart"]').click();
       await page.locator('[data-action="work:scholar:arcane-resonance"]').click();
@@ -475,8 +431,6 @@ export function registerActionsEconomyTests() {
           Object.assign(save.run, { jobId: arg.jobId, jobXP: 0, workActions: 0, gold: arg.gold, goldSpent: 0, inventory: arg.inventory });
           save.run.stats.knowledge = 3;
         }, { jobId, gold: 0, inventory: {}, ...resources });
-        await page.getByRole("button", { name: "Actions" }).click();
-        await page.getByRole("button", { name: "Travailler" }).click();
       };
       const max = action => page.locator(`[data-action-max="${action}"]`);
       const age = (await getSave(page)).run.age;
@@ -484,7 +438,7 @@ export function registerActionsEconomyTests() {
       // Alchimiste : 7 ingrédients, 2 par élixir
       await openWork("alchemist", { inventory: { "medicinal-herb": 7 } });
       await expect(max("work:alchemist:gather")).toHaveCount(0);
-      await expect(max("work:alchemist:potion:hp")).toHaveText("Max (×3)");
+      await expect(max("work:alchemist:potion:hp")).toHaveAttribute("title", /Répéter 3 fois/);
       await max("work:alchemist:potion:hp").click();
       let { run, legacy } = await getSave(page);
       expect(run.inventory).toEqual({ "medicinal-herb": 1, "greater-health-potion": 3 });
@@ -523,8 +477,6 @@ export function registerActionsEconomyTests() {
         save.run.stats.luck = 5;
       });
       await disableRandomEvents(page);
-      await page.getByRole("button", { name: "Actions" }).click();
-      await page.getByRole("button", { name: "Travailler" }).click();
       await expect(page.locator('[data-action="work:bread"]')).toHaveCount(0);
 
       // Constitution 7 + Chance 5 : 4 ingrédients par an ; le tirage 0,99 donne toujours le second produit
@@ -537,8 +489,7 @@ export function registerActionsEconomyTests() {
       expect(run.ingredients).toBe(0);
       expect(legacy.unlockedJobs).not.toContain("alchemist");
 
-      await page.getByRole("button", { name: "Inventaire" }).click();
-      await expect(page.locator("#tab-content")).toContainText("Sucre");
+      await expect(page.locator("#game-screen")).toContainText("Sucre");
     });
 
     test("the farmer cooks instantly from exact ingredients, with recipes tied to job rank (#75)", async ({ page }) => {
@@ -548,15 +499,13 @@ export function registerActionsEconomyTests() {
         save.run.jobXP = 0;
         save.run.inventory = { flour: 5, egg: 1, milk: 9, sugar: 9, "medicinal-herb": 9 };
       });
-      await page.getByRole("button", { name: "Actions" }).click();
-      await page.getByRole("button", { name: "Travailler" }).click();
       const cook = id => page.locator(`[data-action="work:farmer:cook:${id}"]`);
-      const card = id => page.locator(".action-card", { has: cook(id) });
+      const card = id => page.locator(".tile", { has: cook(id) });
 
       await expect(cook("omelette")).toBeDisabled(); // 1 œuf sur 2
       for (const [id, rank] of [["pancakes", "Apprenti"], ["cake", "Initié"], ["feast", "Adepte"]]) {
         await expect(cook(id)).toBeDisabled();
-        await expect(card(id)).toContainText(`Rang ${rank} requis`);
+        await expect(card(id)).toHaveAttribute("data-tip", new RegExp(`Rang ${rank} requis`));
       }
       await page.evaluate(async () => (await import("/src/actions.js")).doAction("work:farmer:cook:cake"));
       expect((await getSave(page)).run.inventory.cake).toBeUndefined();
@@ -572,8 +521,6 @@ export function registerActionsEconomyTests() {
         save.run.jobXP = 45; // Adepte
         save.run.inventory = { flour: 4, egg: 4, milk: 4, sugar: 3 };
       });
-      await page.getByRole("button", { name: "Actions" }).click();
-      await page.getByRole("button", { name: "Travailler" }).click();
       await cook("feast").click();
       await cook("cake").click();
       await cook("pancakes").click();
@@ -591,7 +538,6 @@ export function registerActionsEconomyTests() {
           save.run.stats.constitution = 4;
           save.run.inventory = { [dish]: 1 };
         }, id);
-        await page.getByRole("button", { name: "Inventaire" }).click();
         await page.locator(`[data-use="${id}"]`).click();
         const { run } = await getSave(page);
         results[id] = [run.hp - 10, run.mana, run.stats.constitution - 4];
@@ -621,8 +567,6 @@ export function registerActionsEconomyTests() {
           Math.random = () => 0.99;
         });
 
-        await page.getByRole("button", { name: "Actions" }).click();
-        await page.getByRole("button", { name: "Se reposer" }).click();
 
         // 1. Soin des maladies (25 or)
         await page.locator('[data-action="rest:cure"]').click();
@@ -666,7 +610,6 @@ test("rotates mercenary shop up to 3 unlocked companions every 10 years (#67)", 
       await startNewRun(page);
 
       // Début : au plus 3 mercenaires distincts proposés
-      await page.getByRole("button", { name: "Commerce" }).click();
       await expect(page.locator("[data-buy-companion]")).toHaveCount(3);
       let saved = await getSave(page);
       expect(saved.run.companionShopStock).toHaveLength(3);
@@ -679,7 +622,6 @@ test("rotates mercenary shop up to 3 unlocked companions every 10 years (#67)", 
         save.run.companionShopStock = [];
       });
 
-      await page.getByRole("button", { name: "Actions" }).click();
       await page.locator('[data-action="study:general"]').click();
 
       saved = await getSave(page);
@@ -687,7 +629,6 @@ test("rotates mercenary shop up to 3 unlocked companions every 10 years (#67)", 
       expect(saved.run.companionShopStock).toHaveLength(2);
       expect(saved.run.companionShopStock).toEqual(expect.arrayContaining(["sylva", "ignis"]));
 
-      await page.getByRole("button", { name: "Commerce" }).click();
       await expect(page.locator("[data-buy-companion]")).toHaveCount(2);
 
       // Si tous les mercenaires sont débloqués -> 0 affiché
@@ -706,12 +647,10 @@ test("rotates mercenary shop up to 3 unlocked companions every 10 years (#67)", 
         save.run.unlockedCompanions = ["lyra", "kael", "sylva", "ignis"];
       });
 
-      await page.getByRole("button", { name: "Actions" }).click();
       await page.locator('[data-action="study:general"]').click();
 
       saved = await getSave(page);
       expect(saved.run.companionShopStock).toEqual([]);
-      await page.getByRole("button", { name: "Commerce" }).click();
       await expect(page.locator("[data-buy-companion]")).toHaveCount(0);
     });
 
@@ -724,19 +663,18 @@ test("rotates mercenary shop up to 3 unlocked companions every 10 years (#67)", 
         save.run.companionShopStock = ["lyra", "kael", "sylva"];
       });
 
-      await page.getByRole("button", { name: "Commerce" }).click();
 
       const lyraBtn = page.locator('[data-buy-companion="lyra"]');
       await expect(lyraBtn).toBeEnabled();
       await lyraBtn.click();
       await expect(lyraBtn).toHaveCount(0);
-      await expect(page.locator("#tab-content")).not.toContainText("Engagé pour la vie");
+      await expect(page.locator("#game-screen")).not.toContainText("Engagé pour la vie");
 
       const fireElemBtn = page.locator('[data-unlock-elemental="elem-fire"]');
       await expect(fireElemBtn).toBeEnabled();
       await fireElemBtn.click();
       await expect(fireElemBtn).toHaveCount(0);
-      await expect(page.locator("#tab-content")).not.toContainText("Invoqué pour la vie");
+      await expect(page.locator("#game-screen")).not.toContainText("Invoqué pour la vie");
 
       const saved = await getSave(page);
       expect(saved.run.unlockedCompanions).toContain("lyra");

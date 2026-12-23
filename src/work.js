@@ -7,7 +7,7 @@ import { save, addItem, grantRunItem, qty, removeItem } from "./state.js";
 import { isShopRenewalAge } from "./stock.js";
 import { estimatedWork, totals } from "./formulas.js";
 import {
-  ALCHEMIST_POTIONS, FARM_HARVESTS, FARM_RECIPES, FORGE_MATERIALS, SCHOLAR_ARCHIVES, alchemistHarvest, blacksmithHarvest,
+  ALCHEMIST_POTIONS, ARCHIVE_GAINS, FARM_HARVESTS, FARM_RECIPES, FORGE_MATERIALS, JOB_STAT_GAIN, SCHOLAR_ARCHIVES, alchemistHarvest, blacksmithHarvest,
   farmHarvest, forgeUpgradeCost, forgeUpgradePlan, gamblerBetAmount, gamblerWinChance, maxArchiveReads, maxDishes, maxPotions
 } from "./jobs.js";
 import { level } from "./progression.js";
@@ -51,7 +51,7 @@ function basicWork(r) {
   const earnings = estimatedWork();
   r.gold += earnings;
   save.legacy.goldEarned += earnings;
-  return finishJobWork(`Travail de ${job.name} : +${fmtGold(earnings, "or")}`, job.stat ? { [job.stat]: 0.2 } : {});
+  return finishJobWork(`Travail de ${job.name} : +${fmtGold(earnings, "or")}`, job.stat ? { [job.stat]: JOB_STAT_GAIN } : {});
 }
 
 function harvestFarm(_r, harvestId) {
@@ -187,7 +187,7 @@ function readArchive(r, archiveId, max) {
   const gained = sumTimes(times, () => gainMastery("techniqueMastery", techId, 2));
   return finishJobWork(
     `${title}${timesTag(times)} : -${fmtGold(cost * times, "or")} · +${fmtNumber(gained)} XP en ${MASTERY_DOMAINS[techId]?.label || techId}`,
-    { knowledge: 0.25, magic: 0.2 },
+    ARCHIVE_GAINS,
     { instant: true, times }
   );
 }

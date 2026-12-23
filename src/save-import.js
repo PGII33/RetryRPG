@@ -1,6 +1,6 @@
 import { confirmDialog, notify, warn } from "./feedback.js";
 import { parseImportedSave } from "./storage.js";
-import { save, combat, defaultSave, ensureSaveShape, normalizeLoadedSave, persist, setActiveTab, setLastDeathSummary, setSave } from "./state.js";
+import { save, combat, defaultSave, ensureSaveShape, normalizeLoadedSave, persist, setLastDeathSummary, setSave } from "./state.js";
 import { renderCreate } from "./render.js";
 
 export const IMPORT_BLOCKED_MESSAGE = "Impossible d'importer une sauvegarde pendant un combat.";
@@ -33,7 +33,6 @@ function replaceSave(imported) {
     });
     ensureSaveShape();
     setLastDeathSummary(save.run ? null : (save.legacy.lastDeathSummary ?? null));
-    if (save.run) setActiveTab("summary");
     persist();
     renderCreate();
   } catch (error) {

@@ -10,7 +10,7 @@ Ce document définit l'architecture, les conventions de code et les règles mét
 * **Hébergement** : GitHub Pages (`.github/workflows/pages.yml`).
 * **Contraintes strictes** :
   * Tous les imports internes doivent être **relatifs** (`./src/...` ou `./...`) avec l'extension `.js` explicite.
-  * Aucun service externe ou appel réseau requis au runtime.
+  * Aucun service externe ou appel réseau requis au runtime. La police est embarquée dans `src/fonts/` (licence OFL).
   * Le workflow GitHub Pages copie uniquement `index.html`, `app.js`, `styles.css` et le dossier `src/` vers `_site/`. Tout nouveau fichier JS applicatif doit être placé dans `src/`.
 
 ---
@@ -42,18 +42,22 @@ Le code est stratifié. Un module n'importe que des modules de sa couche ou des 
    * `src/lifecycle.js` : `startLife`, `advanceYear`, `completeAction`, maladies, `abandonLife`, `die`.
    * `src/work.js` : Exécution des actions de travail (`performWork`, table `WORK_ACTIONS`).
    * `src/actions.js` : Point d'entrée (`doAction`, `exploreZone`), ré-exporte `gains`, `character`, `economy` et `lifecycle`.
+   * `src/repeat.js` : `repeatAction`, répétition d'une action et raisons d'arrêt (âge mortel, maladie, action impossible).
    * `src/save-import.js` : Import d'une sauvegarde avec confirmation et retour arrière.
    * `src/coop.js` : Signalisation WebRTC et messages Coop.
    * `src/combat-statuses.js`, `src/combat-units.js`, `src/combat-damage.js` : Altérations d'état, unités (`createCombat`) et formules de dégâts.
+   * `src/combat-recap.js` : Mémorise ce que chaque unité a fait et subi (`lastAct`, `lastHit`) pour l'affichage du tour.
    * `src/combat-queue.js`, `src/combat-ai.js`, `src/combat-attacks.js` : Ordre des tours, décisions automatiques et exécution des attaques.
    * `src/combat-engine.js` : Déroulement des tours (`advanceTurnQueue`, `resolveRound`) et commandes du joueur.
    * `src/combat-coop.js` : Rencontres 2v2 et écouteurs réseau.
    * `src/combat.js` : Point d'entrée public (`startCombat`, `finishCombat`), ré-exporte les modules `combat-*.js`.
 4. **Interface**
-   * `src/ui-dom.js` : Conservation du focus et des `<details>` entre deux rendus.
+   * `src/ui-state.js` : Choix d'affichage de la session (`uiState` : panneau ouvert, répétition, filtres), jamais sauvegardés.
+   * `src/ui-dom.js` : Conservation du focus, du défilement, des champs et des `<details>` entre deux rendus.
    * `src/ui-shared.js`, `src/ui-attacks.js` : Composants réutilisables.
-   * `src/ui-summary.js`, `src/ui-actions.js`, `src/ui-inventory.js`, `src/ui-combat.js`, `src/ui-coop.js`, `src/ui-stats.js`, `src/ui-legacy.js` : Templates HTML par domaine.
-   * `src/ui.js` : Écrans, navigation (`TAB_GROUPS`) et rendu.
+   * `src/ui-status.js`, `src/ui-board.js`, `src/ui-actions.js`, `src/ui-group.js`, `src/ui-inventory.js`, `src/ui-combat.js` : Barre du haut, plateau d'actions, groupe, sac, marché, équipement et combat.
+   * `src/ui-summary.js`, `src/ui-journal.js`, `src/ui-help.js`, `src/ui-coop.js`, `src/ui-stats.js`, `src/ui-legacy.js` : Contenu des autres panneaux et bilan de fin de vie.
+   * `src/ui.js` : Écrans, panneaux (`PANELS`) et rendu.
    * `app.js` : Écouteurs DOM. Chaque attribut `data-*` d'un bouton est associé à une action dans `GAME_CLICKS` ou `COMBAT_CLICKS`.
 
 **Règles d'or** :
@@ -74,8 +78,11 @@ Le code est stratifié. Un module n'importe que des modules de sa couche ou des 
   * Ne jamais utiliser `alert()` ou `confirm()` : passer par `confirmDialog()` pour une action irréversible, `warn()` pour un refus et `notify(texte, "success")` pour une réussite.
   * Pour ajouter un bouton : poser un attribut `data-*` dans le template et l'associer dans `GAME_CLICKS` (ou `COMBAT_CLICKS`) de `app.js`.
   * Donner un `data-keep-open="<id>"` à tout `<details>` rendu dynamiquement, sinon il se referme au rendu suivant.
+  * Le jeu est rapide : une action fréquente se joue en un clic depuis le plateau, sans page intermédiaire, et l'interface reste dense. Les menus s'ouvrent dans la colonne de droite sans masquer le plateau.
+  * Une catégorie qui déborde ne pousse jamais les autres : passer par `fitColumn()` (`src/ui-board.js`) sur le plateau, ou par un conteneur `.scroll` portant `data-keep-scroll="<id>"`.
+  * Un raccourci clavier se déclare par `data-key` sur le bouton ; le détail d'une tuile par `data-tip` (barre du bas).
   * Aucun style en ligne, hormis la largeur calculée des jauges ; utiliser les variables CSS de `:root`.
-  * Aucun onglet ne doit déborder horizontalement à 360 px de large ; envelopper les tableaux dans `.table-wrap`.
+  * Aucun panneau ne doit déborder horizontalement à 360 px de large ; envelopper les tableaux dans `.table-wrap`.
 * **Accès aux catalogues** : utiliser `item(id)`, `attackById(id)`, `zoneById(id)`, etc. plutôt que `CATALOGUE.find(...)`.
 * **Règles partagées** : un coût, une chance ou un rendement affiché puis appliqué est calculé par une seule fonction (`src/jobs.js`, `src/activities.js`), jamais recopié dans l'UI.
 * **Sécurité XSS** :
@@ -118,6 +125,7 @@ Tout refactoring doit améliorer la lisibilité et la maintenabilité sans alté
 * **Gestion du temps (`advanceYear`)** :
   * Une action principale fait avancer l'âge de **1 an**.
   * Les actions marquées `instant: true` (forge d'équipement `work:blacksmith:upgrade:*`, remède alchimique par ingrédient `work:alchemist:cure:ingredients`, préparation d'élixirs `work:alchemist:potion:*`, cuisine `work:farmer:cook:*`, lectures d'archives `work:scholar:*`) appellent `completeAction(..., false)` et ne font pas vieillir le personnage. Celles qui définissent `maxTimes` (cuisine, élixirs, archives, forge) proposent un bouton **Max** (`data-action-max`) qui les répète jusqu'à épuisement des ressources, avec les mêmes gains d'XP et de statistiques qu'autant d'exécutions séparées.
+  * Répéter une action (`repeatAction`) équivaut à autant de clics : elle s'arrête avant l'âge mortel et dès qu'une maladie est contractée ou s'aggrave.
   * Un combat entier (quel que soit le nombre de tours) ne fait avancer l'âge que d'**1 an** à sa conclusion.
 * **Compatibilité et persistance des sauvegardes** :
   * Toute nouvelle propriété ajoutée à `newRun()` ou `newLegacy()` dans `src/state.js` doit également être initialisée par défaut dans `normalizeRun(r)` ou `ensureSaveShape()` (schéma v3).
@@ -130,7 +138,7 @@ Tout refactoring doit améliorer la lisibilité et la maintenabilité sans alté
 
 ## 6. Tests et checklist avant validation d'une tâche
 * **Organisation des tests** :
-  * `tests/game.spec.js` enregistre les suites définies dans `tests/suites/` (`actions-economy.js`, `classes-jobs.js`, `combat-statuses.js`, `lifecycle-ui.js`, `progression-legacy.js`, `ui-feedback.js`, `unlocks-all.js`) et utilise les helpers de `tests/helpers/test-utils.js`.
+  * `tests/game.spec.js` enregistre les suites définies dans `tests/suites/` (`actions-economy.js`, `classes-jobs.js`, `combat-statuses.js`, `lifecycle-ui.js`, `progression-legacy.js`, `board.js`, `ui-feedback.js`, `unlocks-all.js`) et utilise les helpers de `tests/helpers/test-utils.js`.
   * `architecture.spec.js` et `save-import-export.spec.js` sont des fichiers autonomes, exécutés directement par Playwright.
   * Utiliser `endLife(page)` pour terminer une vie : la confirmation est une fenêtre HTML, pas une boîte de dialogue native.
   * Ajouter tout nouveau test dans la suite thématique correspondante.

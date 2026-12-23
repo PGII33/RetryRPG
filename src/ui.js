@@ -1,42 +1,48 @@
 import { CLASSES, JOBS } from "./game-data.js";
-import { save, activeTab, combat, ensureSaveShape, lastDeathSummary } from "./state.js";
+import { save, combat, ensureSaveShape, lastDeathSummary } from "./state.js";
 import { refreshHeritageBonuses } from "./formulas.js";
+import { zoneById } from "./catalog.js";
 import { unlockChecks } from "./gains.js";
 import { registerRenderers } from "./render.js";
 import { preserveUiState } from "./ui-dom.js";
 import { optionMarkup } from "./ui-shared.js";
-import { deathSummaryMarkup, eventLogMarkup, statusBarMarkup, summaryMarkup } from "./ui-summary.js";
-import { actionsMarkup, classJobMarkup } from "./ui-actions.js";
-import { marketMarkup, equipmentInventoryMarkup } from "./ui-inventory.js";
-import { combatMarkup, combatMarkupActive } from "./ui-combat.js";
-import { statsMarkup } from "./ui-stats.js";
+import { MENUS, repeatBarMarkup, statsBarMarkup, statusBarMarkup } from "./ui-status.js";
+import { characterPanelMarkup, deathSummaryMarkup } from "./ui-summary.js";
+import { FAMILY_NAMES, boardMarkup, listPanelMarkup } from "./ui-board.js";
+import { crewMarkup, groupPanelMarkup } from "./ui-group.js";
+import { bagPaneMarkup, equipmentPanelMarkup, marketPaneMarkup } from "./ui-inventory.js";
+import { battleLogMarkup, combatMarkup } from "./ui-combat.js";
+import { coopPanelMarkup } from "./ui-coop.js";
+import { journalPanelMarkup, miniJournalMarkup } from "./ui-journal.js";
+import { helpPanelMarkup } from "./ui-help.js";
 import { legacyMarkup } from "./ui-legacy.js";
+import { familyEntries } from "./ui-actions.js";
+import { uiState } from "./ui-state.js";
 
 export { legacyUiState, resetLegacyUiState } from "./ui-legacy.js";
+export { resetUiState, uiState } from "./ui-state.js";
 
-/** Onglets regroupés par usage : `[identifiant, libellé, icône, rendu]`. */
-const TAB_GROUPS = [
-  ["Personnage", [
-    ["summary", "Résumé", "👤", summaryMarkup],
-    ["classjob", "Classes / métiers", "🎓", classJobMarkup],
-    ["stats", "Stats combat", "📊", statsMarkup]
-  ]],
-  ["Agir", [
-    ["actions", "Actions", "⏳", actionsMarkup],
-    ["combat", "Combat", "⚔️", combatMarkup]
-  ]],
-  ["Possessions", [
-    ["inventory", "Équipement & Inventaire", "🎒", equipmentInventoryMarkup],
-    ["market", "Commerce", "🪙", marketMarkup]
-  ]],
-  ["Lignée", [
-    ["legacy", "Héritage", "🏛️", legacyMarkup]
-  ]]
-];
+const gamePanelMarkup = () => `<div class="section">
+    <p class="muted">La partie est enregistrée automatiquement dans ce navigateur.</p>
+    <button type="button" class="secondary-button" data-export-save>Exporter</button>
+    <button type="button" class="secondary-button" data-import-save>Importer</button>
+    <button type="button" class="danger-button" data-end-life>Terminer sa vie</button>
+  </div>`;
 
-const TAB_VIEWS = Object.fromEntries(
-  TAB_GROUPS.flatMap(([, tabs]) => tabs.map(([id, , , view]) => [id, view]))
-);
+const PANELS = {
+  bag: bagPaneMarkup,
+  market: marketPaneMarkup,
+  group: groupPanelMarkup,
+  equipment: equipmentPanelMarkup,
+  character: characterPanelMarkup,
+  journal: journalPanelMarkup,
+  duo: coopPanelMarkup,
+  legacy: legacyMarkup,
+  help: helpPanelMarkup,
+  game: gamePanelMarkup,
+  list: listPanelMarkup
+};
+const PANEL_TITLES = { ...Object.fromEntries(MENUS), group: "Groupe complet", character: "Personnage", duo: "Duo 2v2" };
 
 const $ = selector => document.querySelector(selector);
 
@@ -44,17 +50,7 @@ function showScreen(name) {
   ["create", "game", "death"].forEach(screen => {
     $(`#${screen}-screen`).classList.toggle("hidden", screen !== name);
   });
-  $("#new-life").classList.toggle("hidden", name !== "game");
-}
-
-function tabsMarkup(current, locked) {
-  return TAB_GROUPS.map(([title, tabs]) => `<div class="tab-group" role="group" aria-label="${title}">
-    <span class="tab-group-title" aria-hidden="true">${title}</span>
-    ${tabs.map(([id, label, icon]) => {
-      const active = id === current;
-      return `<button class="tab ${active ? "active" : ""}" type="button" data-tab="${id}"${active ? ' aria-current="page"' : ""}${locked && !active ? " disabled" : ""}><span class="tab-icon" aria-hidden="true">${icon}</span>${label}</button>`;
-    }).join("")}
-  </div>`).join("");
+  $("#topbar").classList.toggle("hidden", name === "game");
 }
 
 export function renderCreate() {
@@ -81,6 +77,38 @@ export function renderDeath() {
   $("#death-screen").innerHTML = deathSummaryMarkup(lastDeathSummary);
 }
 
+/** Colonne de droite : journal du combat, panneau ouvert, ou groupe et journal condensé. */
+function sideMarkup() {
+  if (combat) return `<section class="side-block grow">${battleLogMarkup()}</section>`;
+  const panel = uiState.panel;
+  if (PANELS[panel]) {
+    const title = panel === "list" ? FAMILY_NAMES[uiState.list] : PANEL_TITLES[panel];
+    return `<section class="side-block grow open" id="side-panel" aria-label="${title}">
+      <header><h2>${title}</h2><button type="button" data-close-panel data-key="escape">Fermer <kbd>Échap</kbd></button></header>
+      <div class="scroll" data-keep-scroll="panel-${panel}-${uiState.list}">${PANELS[panel]()}</div>
+    </section>`;
+  }
+  return `<section class="side-block crew">${crewMarkup()}</section>
+    <section class="side-block grow journal"><header><h2>Journal</h2><button type="button" data-panel="journal">Tout relire</button></header>
+      <ul id="event-log" class="log scroll" data-keep-scroll="journal" tabindex="0">${miniJournalMarkup()}</ul></section>`;
+}
+
+function lastActionLabel() {
+  const { kind, id } = uiState.last || {};
+  if (kind === "action") return ["study", "train", "work", "rest"].flatMap(familyEntries).find(entry => entry.action === id)?.name;
+  const zone = zoneById(id);
+  if (!zone) return "";
+  return kind === "explore" ? `explorer ${zone.name}` : `combat, ${zone.name}`;
+}
+
+/** Barre du bas : refaire la dernière action, puis le détail de la tuile survolée ou la raison d'un arrêt. */
+function footMarkup() {
+  const label = lastActionLabel();
+  const times = uiState.last?.kind === "fight" || uiState.repeat === 1 ? "" : uiState.repeat === Infinity ? " (Max)" : ` ×${uiState.repeat}`;
+  return `<button type="button" class="again" data-again data-key="space"${label ? "" : " disabled"}><kbd>Espace</kbd> ${label ? `Refaire : ${label}${times}` : "Refaire la dernière action"}</button>
+    <p id="tip" class="tip${uiState.stop ? " halted" : ""}" role="status">${uiState.stop || "Survolez une tuile pour lire son effet."}</p>`;
+}
+
 export function renderGame() {
   if (!save.run) return renderCreate();
   showScreen("game");
@@ -89,15 +117,17 @@ export function renderGame() {
   refreshHeritageBonuses();
 
   const inCombat = Boolean(combat);
-  const tab = inCombat ? "combat" : activeTab;
-  $("#new-life").disabled = inCombat;
-  preserveUiState($("#game-screen"), () => {
-    $("#status-bar").innerHTML = statusBarMarkup();
-    $("#tabs").innerHTML = tabsMarkup(tab, inCombat);
-    $("#tab-content").innerHTML = inCombat ? combatMarkupActive() : (TAB_VIEWS[tab] || actionsMarkup)();
-    $("#event-log").innerHTML = eventLogMarkup();
+  const screen = $("#game-screen");
+  screen.classList.toggle("in-combat", inCombat);
+  screen.classList.toggle("has-panel", !inCombat && Boolean(uiState.panel));
+  preserveUiState(screen, () => {
+    $("#status-bar").innerHTML = statusBarMarkup(inCombat);
+    $("#stats-bar").innerHTML = statsBarMarkup();
+    $("#repeat-bar").innerHTML = repeatBarMarkup();
+    $("#tab-content").innerHTML = inCombat ? combatMarkup() : boardMarkup();
+    $("#side").innerHTML = sideMarkup();
+    $("#foot").innerHTML = inCombat ? "" : footMarkup();
   });
-  $(".log-card").classList.toggle("hidden", tab === "summary");
 }
 
 registerRenderers({ game: renderGame, create: renderCreate, death: renderDeath });

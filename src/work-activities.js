@@ -7,7 +7,7 @@ import { isShopRenewalAge } from "./stock.js";
 import { estimatedWork, totals } from "./formulas.js";
 import { level, masteryText } from "./progression.js";
 import {
-  ALCHEMIST_POTIONS, FARM_HARVESTS, FARM_RECIPES, SCHOLAR_ARCHIVES, alchemistHarvest, blacksmithHarvest,
+  ALCHEMIST_POTIONS, ARCHIVE_GAINS, FARM_HARVESTS, FARM_RECIPES, JOB_STAT_GAIN, SCHOLAR_ARCHIVES, alchemistHarvest, blacksmithHarvest,
   farmHarvest, forgeUpgradeCost, forgeUpgradePlan, gamblerBetAmount, gamblerChanceAdjective, gamblerWinChance,
   maxArchiveReads, maxDishes, maxPotions
 } from "./jobs.js";
@@ -21,7 +21,8 @@ function baseWorkActivity(r) {
   const earnings = fmtGold(estimatedWork(), "or");
   const [name, description] = BASE_WORK_TEXTS[r.jobId]
     || [`Travail de ${JOBS[r.jobId].name}`, `Rendement estimé : ${earnings}.`];
-  return { name, description, action: "work", extra: `${earnings} · maîtrise ${masteryText({ xp: r.jobXP })}` };
+  const job = JOBS[r.jobId];
+  return { name, description, action: "work", price: `+${fmtGold(estimatedWork())}`, xp: r.jobXP, gains: job.stat ? { [job.stat]: JOB_STAT_GAIN } : {}, extra: `${earnings} · maîtrise ${masteryText({ xp: r.jobXP })}` };
 }
 
 function recipeActivity(recipe, rank) {
@@ -81,6 +82,7 @@ function gamblerActivities(r) {
       name: cfg.label,
       description: `${cfg.description} (Gain ×${cfg.multiplier}, XP ×${cfg.multiplier} en cas de victoire)`,
       action: `work:gambler:${id}`,
+      price: fmtGold(bet),
       extra: canAfford
         ? `Mise : ${fmtGold(bet)} (min. ${fmtGold(cfg.minBet)}) · Chance : ${gamblerChanceAdjective(gamblerWinChance(cfg))}`
         : `Mise requise : ${fmtGold(bet)} · Or insuffisant`,
@@ -98,10 +100,13 @@ function scholarActivities(r) {
       name,
       description,
       action: `work:scholar:${id}`,
+      price: fmtGold(cost),
+      gains: ARCHIVE_GAINS,
+      xp: r.techniqueMastery?.[techId]?.xp || 0,
       instant: true,
       maxTimes: maxArchiveReads(archive, r.gold || 0),
       extra: canAfford
-        ? `Coût : ${fmtGold(cost, "or")} · Savoir +0.25 · Magie +0.2 · ${mastery} · Instantané`
+        ? `Coût : ${fmtGold(cost, "or")} · ${fmtBonuses(ARCHIVE_GAINS)} · ${mastery} · Instantané`
         : `Coût : ${fmtGold(cost, "or")} · Or insuffisant · Instantané`,
       disabled: !canAfford
     };
@@ -118,6 +123,7 @@ function upgradeActivity(id, gold, materials) {
     name: `Améliorer : ${itemName(id)}`,
     description: `Bonus actuels : ${fmtBonuses(itemBonuses(id, lvl))} → Rang +${lvl + 1} : ${fmtBonuses(itemBonuses(id, lvl + 1))}`,
     action: `work:blacksmith:upgrade:${id}`,
+    price: fmtGold(cost.gold),
     instant: true,
     maxTimes: forgeUpgradePlan(lvl, materials, gold).count,
     extra: `Coût : ${fmtNumber(cost.materials)} matériau(x), ${fmtGold(cost.gold, "or")} · ${missing.join(", ") || `Rang actuel : +${lvl}`} · Instantané`,

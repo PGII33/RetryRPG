@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
+import { endLife, getSave, openPanel, patchSave, startNewRun } from "../helpers/test-utils.js";
 
 export function registerUiFeedbackTests() {
   test.describe("Navigation, confirmations & notifications", () => {
     test("cancelling the end-of-life dialog keeps the character alive", async ({ page }) => {
       await startNewRun(page, { name: "Mira" });
       const dialog = page.locator("#confirm-dialog");
+      await openPanel(page, "game");
       await page.getByRole("button", { name: "Terminer sa vie" }).click();
       await expect(dialog).toContainText("Mira");
       await dialog.locator("[data-dialog-cancel]").click();
@@ -67,7 +68,6 @@ export function registerUiFeedbackTests() {
 
     test("keeps keyboard focus after an action re-renders the screen", async ({ page }) => {
       await startNewRun(page);
-      await page.getByRole("button", { name: "Actions" }).click();
       await page.evaluate(() => {
         Math.random = () => 0.99;
       });
@@ -81,10 +81,11 @@ export function registerUiFeedbackTests() {
     test("no tab overflows horizontally on a phone", async ({ page }) => {
       await page.setViewportSize({ width: 360, height: 760 });
       await startNewRun(page);
-      for (const id of ["summary", "classjob", "stats", "actions", "combat", "inventory", "market", "legacy"]) {
-        await page.locator(`[data-tab="${id}"]`).click();
+      for (const id of ["bag", "market", "group", "equipment", "character", "journal", "duo", "legacy", "help", "game"]) {
+        await openPanel(page, id);
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         expect(overflow, id).toBeLessThanOrEqual(0);
+        await page.locator("[data-close-panel]").click();
       }
     });
 
@@ -109,8 +110,6 @@ export function registerUiFeedbackTests() {
           save.run.gold = 100;
           save.run.diseases = [{ name: "Peste grise", severity: "Critique", progression: 0 }];
         });
-        await page.getByRole("button", { name: "Actions" }).click();
-        await page.getByRole("button", { name: "Se reposer" }).click();
         await page.evaluate(() => {
           Math.random = () => 0; // La maladie tuerait et une nouvelle serait contractée dans l'année
         });
@@ -129,7 +128,6 @@ export function registerUiFeedbackTests() {
         save.run.elementMastery.fire.xp = 20;
         save.run.unlockedElementals = ["elem-fire"];
       });
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       const toggle = page.locator('[data-toggle-ally-auto="elem-fire"]');
       await expect(toggle).toHaveText("Auto : ON");
       await toggle.click();

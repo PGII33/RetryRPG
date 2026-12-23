@@ -1,26 +1,53 @@
-import { save, combat, ensureSaveShape, persist, setActiveActionTab, setActiveTab, setLastDeathSummary } from "./src/state.js";
-import { renderCreate, renderGame, legacyUiState, resetLegacyUiState } from "./src/ui.js";
+import { save, combat, ensureSaveShape, persist, setLastDeathSummary, togglePinnedAction } from "./src/state.js";
+import { renderCreate, renderGame, legacyUiState, resetLegacyUiState, uiState } from "./src/ui.js";
 import {
-  abandonLife, buy, buyCompanion, chooseClass, chooseJob, doAction, equip, equipAttackToSlot, exploreZone,
+  abandonLife, buy, buyAndEquip, buyCompanion, chooseClass, chooseJob, doAction, equip, equipAttackToSlot, exploreZone,
   removeAttackFromSlot, sell, setAttack, startLife, toggleCompanion, toggleElemental, unlockElemental, useItem
 } from "./src/actions.js";
-import { autoTurn, chooseAttack, selectTarget, startCombat, startCoopCombat, toggleAllyAuto } from "./src/combat.js";
+import { autoTurn, chooseAttack, selectTarget, setFullAuto, startCombat, startCoopCombat, toggleAllyAuto } from "./src/combat.js";
 import { acceptGuestAnswer, createHostSession, disconnectCoop, joinHostSession } from "./src/coop.js";
 import { notify, warn } from "./src/feedback.js";
+import { repeatAction } from "./src/repeat.js";
 import { downloadSave } from "./src/storage.js";
 import { IMPORT_BLOCKED_MESSAGE, importSaveFile } from "./src/save-import.js";
 
 const $ = selector => document.querySelector(selector);
 const fieldValue = selector => $(selector)?.value || "";
 
-function openTab(id) {
-  setActiveTab(id);
+/** Modifie l'affichage de la partie, sans toucher aux règles du jeu. */
+function updateUi(changes) {
+  Object.assign(uiState, changes);
   renderGame();
 }
 
-function openActionTab(id) {
-  setActiveActionTab(id);
-  openTab("actions");
+const togglePanel = id => updateUi({ panel: uiState.panel === id ? null : id });
+const focusGoal = id => updateUi({ goal: uiState.goal === id ? null : id });
+
+/** Joue une action le nombre de fois demandé et explique un arrêt anticipé dans la barre du bas. */
+function play(kind, id, perform) {
+  uiState.last = { kind, id };
+  uiState.stop = "";
+  const { done, reason, died } = repeatAction(perform, uiState.repeat);
+  if (died) return;
+  if (reason) {
+    const wanted = uiState.repeat === Infinity ? "" : ` sur ${uiState.repeat}`;
+    uiState.stop = `Arrêté après ${done} fois${wanted} : ${reason}.`;
+  }
+  renderGame();
+}
+
+const playAction = id => play("action", id, () => doAction(id));
+const explore = id => play("explore", id, () => exploreZone(id));
+
+function fight(id) {
+  uiState.last = { kind: "fight", id };
+  uiState.stop = "";
+  startCombat(id);
+}
+
+function playAgain() {
+  const { kind, id } = uiState.last || {};
+  ({ action: playAction, explore, fight })[kind]?.(id);
 }
 
 function copyCoopCode() {
@@ -36,22 +63,36 @@ const COMBAT_CLICKS = {
   attack: id => chooseAttack(id),
   selectTarget,
   toggleAllyAuto,
-  autoTurn: () => autoTurn()
+  autoTurn: () => autoTurn(),
+  fullAuto: mode => setFullAuto(mode === "on")
 };
 
 const GAME_CLICKS = {
-  tab: openTab,
-  actionTab: openActionTab,
-  action: id => doAction(id),
+  panel: togglePanel,
+  closePanel: () => updateUi({ panel: null, goal: null }),
+  list: id => updateUi({ panel: "list", list: id }),
+  slot: id => updateUi({ slot: id }),
+  goal: focusGoal,
+  repeat: value => updateUi({ repeat: Number(value) }),
+  journalKind: kind => updateUi({ journalKind: kind }),
+  pin: id => {
+    togglePinnedAction(id);
+    renderGame();
+  },
+  again: playAgain,
+  cure: () => playAction("rest:cure"),
+  endLife: () => abandonLife(),
+  action: playAction,
   actionMax: id => doAction(id, { max: true }),
   buy,
+  buyEquip: buyAndEquip,
   buyCompanion,
   unlockElemental,
   sell: (id, button) => sell(id, button.dataset.sellQty || 1),
   use: useItem,
   equip,
-  exploreZone,
-  combatZone: startCombat,
+  exploreZone: explore,
+  combatZone: fight,
   toggleCompanion,
   toggleElemental,
   toggleAllyAuto,
@@ -104,7 +145,41 @@ function updateLegacyFilter(input) {
   renderCreate();
 }
 
+/** Affiche dans la barre du bas le détail de la tuile survolée ou atteinte au clavier. */
+function showTip({ target }) {
+  const tile = target.closest?.("[data-tip]");
+  const tip = $("#tip");
+  if (!tile || !tip || uiState.stop) return;
+  tip.textContent = tile.dataset.tip;
+}
+
+/** Touche normalisée, telle que les boutons la déclarent dans `data-key`. Les chiffres ignorent la disposition du clavier. */
+function pressedKey(event) {
+  const digit = /^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1];
+  if (digit) return event.shiftKey ? `shift+${digit}` : digit;
+  return event.key === " " ? "space" : event.key.toLowerCase();
+}
+
+function handleKeydown(event) {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || $("#confirm-dialog").open) return;
+  const { target } = event;
+  const key = pressedKey(event);
+  if (target.matches?.("input, select, textarea") && key !== "escape") return;
+  // Espace et Entrée gardent leur rôle habituel sur le bouton qui a le focus.
+  if (key === "space" && target.closest?.("button, summary, a")) return;
+  if (!save.run) return;
+  const button = document.querySelector(`#game-screen [data-key="${CSS.escape(key)}"]:not(:disabled)`);
+  if (!button) return;
+  event.preventDefault();
+  button.click();
+}
+
+function handleInput({ target }) {
+  if (target.matches?.("[data-journal-search]")) updateUi({ journalSearch: target.value });
+}
+
 async function handleChange({ target }) {
+  if (target.matches?.("[data-journal-life]")) return updateUi({ journalLife: target.value });
   if (target.dataset?.legacyFilter) return updateLegacyFilter(target);
   if (target.matches?.("[data-import-save-input]")) {
     const [file] = target.files;
@@ -135,10 +210,10 @@ function setupEventListeners() {
   $("#create-form").addEventListener("submit", event => {
     event.preventDefault();
     const data = new FormData(event.target);
+    Object.assign(uiState, { panel: null, goal: null, stop: "", journalLife: "current" });
     startLife({ name: data.get("name"), classId: data.get("class"), jobId: data.get("job") });
     event.target.reset();
   });
-  $("#new-life").addEventListener("click", abandonLife);
   $("#death-screen").addEventListener("click", event => {
     if (!event.target.closest("#continue-next-life")) return;
     setLastDeathSummary(null);
@@ -147,6 +222,10 @@ function setupEventListeners() {
   });
   document.addEventListener("click", dispatchClick);
   document.addEventListener("change", handleChange);
+  document.addEventListener("input", handleInput);
+  document.addEventListener("keydown", handleKeydown);
+  document.addEventListener("mouseover", showTip);
+  document.addEventListener("focusin", showTip);
   setupAttackDragAndDrop($("#game-screen"));
 }
 

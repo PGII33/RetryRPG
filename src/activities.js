@@ -123,14 +123,22 @@ export function hasEquippableWeapon(weapon) {
   );
 }
 
-/** Indique si les prérequis de statistique ou d'affinité d'une zone ne sont pas remplis. */
-export function isZoneLocked(zone, run = save.run) {
-  if (!zone.req) return false;
+/** Valeur atteinte et valeur exigée par le prérequis de statistique ou d'affinité d'une zone. */
+export function zoneProgress(zone, run = save.run) {
+  if (!zone.req) return { current: 0, required: 0 };
   const current = zone.req.stat
     ? totals()[zone.req.stat]
     : level(run.elementMastery[zone.req.element]?.xp || 0);
-  return current < zone.req.value;
+  return { current, required: zone.req.value };
 }
+
+export function isZoneLocked(zone, run = save.run) {
+  const { current, required } = zoneProgress(zone, run);
+  return current < required;
+}
+
+/** Statistiques gagnées à chaque exploration, quelle que soit la zone. */
+export const EXPLORE_GAINS = { agility: 0.2, luck: 0.15 };
 
 /** Repos gratuit : récupération et chance de guérir la maladie en cours ou attrapée dans l'année. */
 export const FREE_REST = { hp: 18, mana: 12, cureChance: 0.45 };

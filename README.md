@@ -80,15 +80,21 @@ Les métiers sont accessibles une fois débloqués et ne possèdent pas d'évolu
 
 ## Interface
 
-* **Bandeau d'état** : nom, âge et espérance de vie, PV, mana, or et maladies restent visibles depuis tous les onglets, même en faisant défiler la page.
-* **Navigation** : les onglets sont regroupés par usage — *Personnage* (Résumé, Classes / métiers, Stats combat), *Agir* (Actions, Combat), *Possessions* (Équipement & Inventaire, Commerce) et *Lignée* (Héritage).
+Toute la partie tient sur un écran : les actions les plus fréquentes se jouent en un clic, sans changer de page.
+
+* **Barre du haut** : âge, PV, mana, or, classe et métier, maladie en cours (un clic la soigne) et menus.
+* **Statistiques et répétition** : cliquer sur une statistique surligne les actions qui la font monter. **×1**, **×5**, **×10** et **Max** répètent les actions et explorations ; la répétition s'arrête avant l'âge mortel et dès qu'une maladie apparaît ou s'aggrave.
+* **Plateau** : *Études*, *Entraînement*, *Travail*, *Repos* et *Zones* côte à côte, puis le *Sac* et le *Marché*. Une colonne trop pleine affine ses tuiles puis range le surplus dans **Tout voir**, où une étoile garde un favori sur le plateau.
+* **Colonne de droite** : le *Groupe* (alliés, rôle, coût du prochain combat) et les dernières lignes du *Journal*. Les menus s'y ouvrent sans masquer le plateau : *Équipement* (comparaison par emplacement), *Perso*, *Journal*, *Duo*, *Lignée*, *Aide* et *Partie*.
+* **Journal** : relit la vie en cours et les vies passées, par catégorie ou par mot.
+* **Clavier** : la lettre d'une tuile la joue, un chiffre combat dans la zone, Maj + chiffre l'explore, Espace refait la dernière action et Échap ferme un panneau.
 * **Sauvegarde** : **Exporter** et **Importer** permettent de transférer une partie sous forme de fichier JSON. Une confirmation est demandée avant de remplacer une partie existante.
 
 ---
 
 ## Actions et activités
 
-Toutes les activités sont regroupées dans l'onglet principal **Actions**, divisé en quatre sous-onglets visibles (**Études**, **Entraînement**, **Travailler**, **Se reposer**), tandis que l'exploration des zones est intégrée à l'onglet **Combat** :
+Toutes les activités sont visibles en même temps sur le plateau, par famille :
 
 * **Études** :
   * *Études générales* (tous) : augmente Savoir et Magie.
@@ -98,19 +104,19 @@ Toutes les activités sont regroupées dans l'onglet principal **Actions**, divi
   * *Développement physique* : augmente Force, Agilité et Constitution.
   * *Techniques de combat par arme* : Mains nues est toujours disponible sans arme requise (notamment utilisée par *Coup de poing*). Les autres types d'armes sont accessibles à toutes les classes à condition de posséder une arme du type visé et de remplir ses prérequis statistiques pour l'équiper (les évolutions de classe spécialisées restent liées à leur classe d'origine).
   * *Concentration de mana* (Mage et évolutions) : technique magique augmentant durablement la régénération et l'efficacité du mana.
-* **Travailler** : rapporte de l'or selon le métier et sa maîtrise, et donne accès aux actions spécialisées du métier choisi. **Max** enchaîne les actions instantanées (cuisine, élixirs, lectures d'archives, améliorations de forge) jusqu'à épuisement des ressources.
+* **Travail** : rapporte de l'or selon le métier et sa maîtrise, et donne accès aux actions spécialisées du métier choisi. **Max** enchaîne les actions instantanées (cuisine, élixirs, lectures d'archives, améliorations de forge) jusqu'à épuisement des ressources.
   * *Fermier* : cultive les champs (farine, sucre) ou s'occupe des bêtes (œufs, lait) pendant un an, puis cuisine instantanément. Pain et omelette sont disponibles d'emblée ; les crêpes demandent le rang Apprenti, le gâteau le rang Initié et le festin, qui augmente la Constitution pour le reste de la vie, le rang Adepte.
-* **Se reposer** : restaure PV et mana, avec une chance de guérir une maladie active. Une année de soins réussis écarte tout risque d'aggravation, de décès par maladie ou de nouvelle contagion.
+* **Repos** : restaure PV et mana, avec une chance de guérir une maladie active. Une année de soins réussis écarte tout risque d'aggravation, de décès par maladie ou de nouvelle contagion.
 
 ---
 
 ## Zones, combat et économie
 
 * **21 zones progressives** : de la *Forêt ancienne* (difficulté 1) jusqu'au *Panthéon de l'éternité* (difficulté 15), incluant l'*Antre du Dragon* (difficulté 8), avec prérequis de statistiques ou d'affinités élémentaires.
-* **Exploration vs Combat** : explorer une zone permet de la découvrir et de récolter des ressources sans lancer d'affrontement ; les combats se lancent directement depuis le menu **Combat**.
-* **Combat au tour par tour** : file d'attente ordonnée par vitesse gérant plusieurs alliés et ennemis, jouable en mode **Manuel** ou **Automatique** par unité, avec **4 emplacements d'attaques** personnalisables dans *Stats combat* (par glisser-déposer ou sélection). Un combat compte pour **une seule année** quelle que soit sa durée en tours. Le mode automatique compare les dégâts utiles, les altérations encore absentes et le coût de chaque attaque, et protège l'équipe blessée s'il le peut. Il n'utilise plus les attaques coûtant des années lorsque le personnage approche de l'âge mortel.
+* **Exploration vs Combat** : explorer une zone permet de la découvrir et de récolter des ressources sans lancer d'affrontement ; les combats se lancent directement depuis la colonne **Zones**.
+* **Combat au tour par tour** : file d'attente ordonnée par vitesse gérant plusieurs alliés et ennemis, jouable en mode **Manuel** ou **Automatique** par unité, avec **4 emplacements d'attaques** personnalisables dans *Perso* (par glisser-déposer ou sélection). Le bandeau du tour montre qui a agi, sur qui et avec quel effet, chaque attaque annonce ses dégâts attendus, et **Tout en auto** joue le combat jusqu'au bout. Un combat compte pour **une seule année** quelle que soit sa durée en tours. Le mode automatique compare les dégâts utiles, les altérations encore absentes et le coût de chaque attaque, et protège l'équipe blessée s'il le peut. Il n'utilise plus les attaques coûtant des années lorsque le personnage approche de l'âge mortel.
 * **Techniques, passifs et altérations d'état** : les attaques liées à une arme exigent que celle-ci soit équipée, à l'exception des attaques à *Mains nues* (dont *Coup de poing*), toujours utilisables et qui font progresser leur maîtrise dédiée. Les techniques gagnent en puissance (+25 % par rang) et précision (+1 % par rang) avec la maîtrise associée, et affichent leurs bonus de scaling (*Défense*, *Savoir*, rangs cumulés d'*Archives* et amplification sous *Protection*). Certaines évolutions apportent des passifs propres : **+10 résistance contondante** (*Colosse*), **riposte d'épines** amplifiée sous *Protection* (*Citadelle*), **-25 %** sur les coûts en or des mercenaires, en mana des invocations élémentaires et en mana des techniques alliées (*Stratège*), et **+30 %** de PV, Défense et puissance pour les élémentaires invoqués (*Évocateur*). Les combats gèrent huit altérations d'état (*Brûlure*, *Poison* de niveau 1 à 7, *Ralentissement*, *Étourdissement*, *Défense réduite*, *Aveuglement*, *Déséquilibre* et *Protection*). Le *Déséquilibre*, propre au Vent, rend la cible plus facile à toucher (+20 précision) et à frapper en critique (+25 %).
-* **Alliés, invocations et Coop 2v2** : jusqu'à **3 mercenaires** non engagés sont proposés dans le *Commerce* avec un renouvellement tous les **10 ans** (contrat initial puis solde par combat). Les **élémentaires** se lient contre du mana dès le rang *Apprenti* dans l'affinité correspondante et consomment du mana à chaque invocation en combat ; chacune de leurs attaques fait progresser cette affinité. Leur poing élémentaire ne coûte pas de mana ; ils apprennent le sort du mage de leur élément à *Initié*, puis deux attaques que le joueur ne peut pas obtenir, à *Adepte* et à *Maître*. Un mode **Coop 2v2** optionnel permet également de combattre à deux via WebRTC par échange de codes d'offre et de réponse.
+* **Alliés, invocations et Coop 2v2** : jusqu'à **3 mercenaires** non engagés sont proposés dans le *Groupe* avec un renouvellement tous les **10 ans** (contrat initial puis solde par combat). Les **élémentaires** se lient contre du mana dès le rang *Apprenti* dans l'affinité correspondante et consomment du mana à chaque invocation en combat ; chacune de leurs attaques fait progresser cette affinité. Leur poing élémentaire ne coûte pas de mana ; ils apprennent le sort du mage de leur élément à *Initié*, puis deux attaques que le joueur ne peut pas obtenir, à *Adepte* et à *Maître*. Un mode **Coop 2v2** optionnel permet également de combattre à deux via WebRTC par échange de codes d'offre et de réponse.
 * **Commerce et équipement** : le stock marchand se renouvelle tous les **5 ans** (4 objets de base + 1 par zone découverte), ou à la demande d'un *Marchand* contre un an (sauf l'année précédant un renouvellement gratuit). L'équipement couvre **9 emplacements** soumis à des prérequis statistiques, et les améliorations de forge (`+1`, `+2`, …) s'appliquent durablement à l'objet à travers toutes les générations.
 
 ---
@@ -121,7 +127,7 @@ Toutes les activités sont regroupées dans l'onglet principal **Actions**, divi
 
 Chaque maîtrise d'arme, affinité élémentaire, classe, métier et technique conserve le **meilleur rang atteint** au cours des vies passées. Chaque niveau historique au-dessus de *Débutant* dans une classe, un métier ou *Maîtrise du temps* ajoute **+0,5 an d'espérance de vie**. Les armes, les affinités et la *Maîtrise du poison* débutent chaque nouvelle vie **3 rangs** sous leur meilleur rang.
 
-Une mort (vieillissement, maladie ou combat) clôt la génération et archive le personnage dans l'historique. Le bouton **Terminer sa vie** permet, après confirmation, de mettre fin volontairement à la génération en cours pour en démarrer une nouvelle ; cette vie compte alors comme une mort et comme une vie abandonnée.
+Une mort (vieillissement, maladie ou combat) clôt la génération et archive le personnage dans l'historique. Le bouton **Terminer sa vie** (menu *Partie*) permet, après confirmation, de mettre fin volontairement à la génération en cours pour en démarrer une nouvelle ; cette vie compte alors comme une mort et comme une vie abandonnée.
 
 ---
 
@@ -189,11 +195,13 @@ Le code est découpé en couches ; une couche n'importe jamais celle du dessus (
 │   ├── lifecycle.js            # Naissance, passage des années, maladies et mort
 │   ├── work.js                 # Exécution des actions de travail
 │   ├── actions.js              # Point d'entrée des actions (études, entraînement, repos, exploration)
+│   ├── repeat.js               # Répétition d'une action et raisons d'arrêt
 │   ├── save-import.js          # Import d'une sauvegarde avec confirmation et restauration en cas d'échec
 │   ├── coop.js                 # Signalisation manuelle WebRTC, snapshots et messages Coop
 │   ├── combat-statuses.js      # Normalisation, application et décrémentation des altérations d'état
 │   ├── combat-units.js         # État initial d'un combat, créatures, alliés et synchronisation
 │   ├── combat-damage.js        # Résolution des stats d'attaque, dégâts et riposte de Citadelle
+│   ├── combat-recap.js         # Ce que chaque unité a fait et subi, pour l'affichage du tour
 │   ├── combat-queue.js         # File d'attente ordonnée par vitesse
 │   ├── combat-ai.js            # Choix automatiques des alliés et des ennemis
 │   ├── combat-attacks.js       # Exécution des attaques alliées et ennemies
@@ -201,17 +209,24 @@ Le code est découpé en couches ; une couche n'importe jamais celle du dessus (
 │   ├── combat-coop.js          # Rencontres Coop 2v2 et écouteurs WebRTC
 │   ├── combat.js               # Point d'entrée public du combat (startCombat, finishCombat)
 │   │  # 4. Interface
-│   ├── ui.js                   # Écrans, navigation et orchestration du rendu
-│   ├── ui-dom.js               # Conservation du focus et des sections dépliées entre deux rendus
-│   ├── ui-shared.js            # Composants HTML réutilisables (jauges, cartes d'action, zones)
-│   ├── ui-attacks.js           # Cartes et détails des attaques
-│   ├── ui-summary.js           # Bandeau d'état, Résumé et bilan de fin de vie
-│   ├── ui-actions.js           # Onglets Actions et Classes / métiers
-│   ├── ui-inventory.js         # Onglets Commerce et Équipement & Inventaire
-│   ├── ui-combat.js            # Onglet Combat et combat en cours
-│   ├── ui-coop.js              # Panneau de connexion Coop 2v2
-│   ├── ui-stats.js             # Onglet Stats combat (attaques, statistiques, maîtrises)
-│   └── ui-legacy.js            # Onglet Héritage
+│   ├── ui.js                   # Écrans, panneaux et orchestration du rendu
+│   ├── ui-state.js             # Choix d'affichage de la session (panneau, répétition, filtres)
+│   ├── ui-dom.js               # Conservation du focus, du défilement et des champs entre deux rendus
+│   ├── ui-shared.js            # Composants HTML réutilisables (jauges, fiches d'action et de zone)
+│   ├── ui-status.js            # Barre du haut, statistiques et répétition
+│   ├── ui-board.js             # Plateau : colonnes d'actions, zones et liste « Tout voir »
+│   ├── ui-actions.js           # Actions par famille, choix de classe et de métier
+│   ├── ui-group.js             # Groupe : mercenaires et invocations
+│   ├── ui-inventory.js         # Sac, marché et panneau Équipement
+│   ├── ui-attacks.js           # Cartes, détails et dégâts attendus des attaques
+│   ├── ui-combat.js            # Combat en cours et déroulé du tour
+│   ├── ui-journal.js           # Journal condensé et journal complet
+│   ├── ui-help.js              # Aide sur les statistiques
+│   ├── ui-summary.js           # Panneau Perso et bilan de fin de vie
+│   ├── ui-coop.js              # Panneau Duo (connexion Coop 2v2)
+│   ├── ui-stats.js             # Attaques, statistiques détaillées et maîtrises
+│   ├── ui-legacy.js            # Panneau Lignée
+│   └── fonts/                  # Police Barlow Semi Condensed embarquée (licence OFL)
 └── tests/
     ├── game.spec.js            # Enregistre les suites de jeu
     ├── helpers/test-utils.js   # Utilitaires de test (resetBrowserSave, patchSave, startNewRun, endLife)
@@ -219,6 +234,7 @@ Le code est découpé en couches ; une couche n'importe jamais celle du dessus (
         ├── architecture.spec.js        # Cycles d'imports, couches, taille des modules, documentation
         ├── save-import-export.spec.js  # Export, import et validation des sauvegardes
         ├── actions-economy.js          # Actions, entraînements, forgeron, commerce et inventaire
+        ├── board.js                    # Plateau, répétition, équipement, journal et lisibilité du combat
         ├── classes-jobs.js             # Classes, évolutions, équipements de départ et métiers
         ├── combat-statuses.js          # Combat, emplacements d'attaques et altérations d'état
         ├── lifecycle-ui.js             # Cycle de vie, sauvegarde et rendu

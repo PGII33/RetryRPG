@@ -46,7 +46,7 @@ function masteryTable(title, masteries, labelOf, showPassive = true) {
   return `<section class="category"><h3>${title}</h3><div class="table-wrap"><table><tbody>${rows}</tbody></table></div></section>`;
 }
 
-export function statsMarkup() {
+export function combatStatsMarkup() {
   const r = save.run;
   const total = totals();
   const equipment = equippedBonuses();
@@ -54,25 +54,21 @@ export function statsMarkup() {
     .map(([id, name]) => statTile(name, total[id] || 0, equipment[id] || 0))
     .join("");
 
-  return `<div class="panel">
-    <h2>Emplacements d'attaques</h2>
+  return `<div class="section">
+    <h3>Emplacements d'attaques</h3>
     <p class="muted">« Équiper » remplit le premier emplacement libre. Vous pouvez aussi glisser une attaque vers l'emplacement voulu.</p>
     <div class="attack-slots">${r.equippedAttacks.map(attackSlotMarkup).join("")}</div>
-    <section class="category"><h3>Attaques apprises</h3><div class="attack-grid">${r.learned.map(learnedAttackMarkup).join("")}</div></section>
+    <section class="category"><h4>Attaques apprises</h4><div class="attack-grid">${r.learned.map(learnedAttackMarkup).join("")}</div></section>
   </div>
-  <div class="panel">
-    <h2>Statistiques détaillées</h2>
+  <div class="section">
+    <h3>Statistiques détaillées</h3>
     <p class="muted">Valeur totale, puis bonus d'équipement entre parenthèses.</p>
     <div class="stat-grid">${tiles}</div>
   </div>
-  <div class="panel">
-    <h2>Maîtrises</h2>
-    <div class="two-columns">
-      ${masteryTable("Armes", r.weaponMastery, id => WEAPONS[id])}
-      <div>
-        ${masteryTable("Éléments", r.elementMastery, id => ELEMENTS[id])}
-        ${masteryTable("Techniques", r.techniqueMastery, id => MASTERY_DOMAINS[id]?.label || id, false)}
-      </div>
-    </div>
+  <div class="section">
+    <h3>Maîtrises</h3>
+    ${masteryTable("Armes", r.weaponMastery, id => WEAPONS[id])}
+    ${masteryTable("Éléments", r.elementMastery, id => ELEMENTS[id])}
+    ${masteryTable("Techniques", r.techniqueMastery, id => MASTERY_DOMAINS[id]?.label || id, false)}
   </div>`;
 }

@@ -18,6 +18,7 @@ import {
   allyHitChance, allyTotals, calculateAllyDamage, calculateCitadelThorns, calculateEnemyDamage, computeAttackStatsForAlly
 } from "./combat-damage.js";
 import { chooseEnemyAttack } from "./combat-ai.js";
+import { nameAction, recordTurn } from "./combat-recap.js";
 
 let onFinishCombat = null;
 
@@ -181,6 +182,11 @@ function protectAllies(c, ally, a) {
 
 /** Exécute l'attaque d'un allié. Renvoie `false` si elle est impossible. */
 export function executeAllyAttack(allyIndex, a, targetIndex) {
+  syncPlayerAllyFromRun(combat);
+  return recordTurn(combat, combat?.allies[allyIndex], () => playAllyAttack(allyIndex, a, targetIndex));
+}
+
+function playAllyAttack(allyIndex, a, targetIndex) {
   const c = combat;
   if (!c || c.finished || !a) return false;
   const ally = c.allies[allyIndex];
@@ -201,6 +207,7 @@ export function executeAllyAttack(allyIndex, a, targetIndex) {
     : null;
   if (isOffensive && !(enemy?.hp > 0)) return false;
 
+  nameAction(c, a.name, isOffensive);
   const levelTag = (ally.isPlayer && !a.classId && (a.weapon || a.element)) ? ` (${stats.levelLabel})` : "";
   const actorPrefix = c.allies.length > 1 ? `${ally.name} · ` : "";
   let line = `Tour ${c.turn} : ${actorPrefix}${a.name}${levelTag}.`;
@@ -225,6 +232,11 @@ export function executeAllyAttack(allyIndex, a, targetIndex) {
 }
 
 export function executeEnemyTurn(enemyIndex) {
+  syncPlayerAllyFromRun(combat);
+  return recordTurn(combat, combat?.enemies[enemyIndex], () => playEnemyTurn(enemyIndex));
+}
+
+function playEnemyTurn(enemyIndex) {
   const c = combat;
   if (!c || c.finished) return;
   const e = c.enemies[enemyIndex];
@@ -249,6 +261,7 @@ export function executeEnemyTurn(enemyIndex) {
   }
 
   const chosen = chooseEnemyAttack(c, e);
+  nameAction(c, chosen.name, chosen.type !== "heal" && chosen.type !== "buff");
   const livingEnemies = c.enemies.filter(u => u.hp > 0);
 
   if (chosen.type === "heal") {

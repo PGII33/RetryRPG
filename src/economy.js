@@ -69,6 +69,15 @@ export function buy(slotOrId) {
   renderGame();
 }
 
+/** Achète un équipement du stock et le porte aussitôt. */
+export function buyAndEquip(slotIndex) {
+  const slot = Number(slotIndex);
+  const equipment = item(save.run?.shopStock?.[slot]?.id);
+  if (!equipment || !canEquipItem(equipment)) return warn("Prérequis statistiques non atteint.");
+  buy(slot);
+  if (save.run.shopStock[slot].sold && save.run.equipment[equipment.slot] !== equipment.id) equip(equipment.id);
+}
+
 export function eligibleShopCompanions(run = save.run) {
   const unlocked = run?.unlockedCompanions || [];
   return COMPANIONS.filter(c => !unlocked.includes(c.id));

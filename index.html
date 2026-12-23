@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#172033">
+  <meta name="theme-color" content="#111216">
   <meta name="description" content="RPG textuel roguelite : chaque vie prépare la suivante.">
   <title>Retry RPG</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <main class="app-shell">
-  <header class="topbar">
+  <header id="topbar" class="topbar">
     <div>
       <p class="eyebrow">Une vie après l'autre</p>
       <h1>Retry RPG</h1>
@@ -19,8 +19,6 @@
       <span id="save-status" class="save-status">Sauvegarde locale</span>
       <button class="secondary-button" type="button" data-export-save>Exporter</button>
       <button class="secondary-button" type="button" data-import-save>Importer</button>
-      <input type="file" accept=".json,application/json" data-import-save-input hidden>
-      <button id="new-life" class="danger-button hidden" type="button">Terminer sa vie</button>
     </div>
   </header>
 
@@ -43,14 +41,17 @@
 
   <section id="death-screen" class="screen hidden"></section>
 
-  <section id="game-screen" class="hidden">
-    <div id="status-bar" class="status-bar"></div>
-    <nav id="tabs" class="tabs" aria-label="Menus du jeu"></nav>
-    <div id="tab-content" class="screen"></div>
-    <section class="log-card"><h3>Journal de vie</h3><ul id="event-log" class="event-log" tabindex="0"></ul></section>
+  <section id="game-screen" class="game hidden">
+    <header id="status-bar" class="status-bar"></header>
+    <div id="stats-bar" class="stats-bar" role="group" aria-label="Statistiques"></div>
+    <div id="repeat-bar" class="repeat-bar" role="group" aria-label="Répéter l'action"></div>
+    <div id="tab-content" class="board"></div>
+    <aside id="side" class="side"></aside>
+    <footer id="foot" class="foot"></footer>
   </section>
 </main>
 
+<input type="file" accept=".json,application/json" data-import-save-input hidden>
 <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-message">
   <form method="dialog">
     <h2 id="confirm-dialog-title" data-dialog-title></h2>

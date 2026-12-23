@@ -1,9 +1,10 @@
 import { CLASSES, WEAPONS, ELEMENTS, STATUS } from "./game-data.js";
 import { esc, fmtGold, fmtNumber } from "./format.js";
-import { save } from "./state.js";
+import { combat, save } from "./state.js";
+import { coopState } from "./coop.js";
 import { totals, inheritedBonuses, lifeExpectancy } from "./formulas.js";
 import { allyCostMultiplier, attackAvailability, attackMasteryStats, effectiveAttackPower } from "./progression.js";
-import { computeAttackStatsForAlly } from "./combat-damage.js";
+import { allyHitChance, baseAllyDamage, computeAttackStatsForAlly } from "./combat-damage.js";
 
 const ATTACK_TYPE_LABELS = { physical: "Physique", magic: "Magique", heal: "Soin", buff: "Soutien" };
 export const DAMAGE_LABELS = { blunt: "Contondant", slash: "Tranchant", pierce: "Perforant", fire: "Feu", ice: "Glace", wind: "Vent", earth: "Terre", darkness: "Ténèbres", magic: "Magique" };
@@ -11,6 +12,20 @@ export const DAMAGE_LABELS = { blunt: "Contondant", slash: "Tranchant", pierce: 
 function attackKindLabel(a) {
   return DAMAGE_LABELS[a.damage] || ATTACK_TYPE_LABELS[a.type] || a.type;
 }
+
+/** Dégâts attendus sur la cible, hors critique et hasard, et efficacité de l'attaque contre elle. */
+function forecastMarkup(ally, a, target) {
+  if (a.type === "heal") return '<span class="forecast">Soin</span>';
+  if (a.type === "buff" || !target || !ally) return "";
+  const context = computeAttackStatsForAlly(ally, a);
+  const { damage, resist } = baseAllyDamage(ally, target, a, context);
+  const chance = Math.max(0, Math.min(100, Math.round(allyHitChance(ally, target, context))));
+  const verdict = resist < 0 ? ["good", "Efficace"] : resist >= 30 ? ["danger", "Résisté"] : ["", ""];
+  return `<span class="forecast" title="Dégâts attendus, hors critique · ${chance} % de toucher">≈ ${fmtNumber(Math.max(1, Math.round(damage)) * (a.hits || 1))} <small class="${verdict[0]}">${verdict[1]}</small></span>`;
+}
+
+const useAttackButton = (a, key, available) =>
+  `<button type="button" class="mini-button" data-attack="${a.id}"${key ? ` data-key="${key}"` : ""}${available ? "" : " disabled"}>${key ? `<kbd>${key.toUpperCase()}</kbd> ` : ""}Utiliser</button>`;
 
 export function effectiveAttackCost(a) {
   if (!a) return 0;
@@ -82,7 +97,7 @@ export function formatAttackDetails(a) {
   return `<div class="attack-info"><small class="muted">${details.join(" · ")}</small>${a.desc ? `<p class="attack-desc">${esc(a.desc)}</p>` : ""}</div>`;
 }
 
-export function attackCard(a) {
+export function attackCard(a, { target = null, key = "" } = {}) {
   if (!a) return '<article class="attack-card locked"><strong>Emplacement vide</strong><p>Aucune technique équipée.</p></article>';
   const cost = effectiveAttackCost(a);
   const stats = attackMasteryStats(save.run, a);
@@ -95,11 +110,12 @@ export function attackCard(a) {
   if (a.guardDamageMult) scalingNotes.push(`Protection ×${fmtNumber(a.guardDamageMult)}`);
   const scalingBadge = scalingNotes.length ? `<small class="muted">${esc(scalingNotes.join(" · "))}</small>` : "";
   const check = attackAvailability(save.run, a, cost);
+  const player = combat?.allies.find(ally => (coopState.role === "guest" ? ally.isGuest : ally.isPlayer));
   const lockNote = !check.available ? `<small class="danger">${esc(check.reasons.join(" · "))}</small>` : "";
-  return `<article class="attack-card${check.available ? "" : " locked"}" data-attack-card="${a.id}"><strong>${esc(a.name)}${levelBadge}</strong><small>${attackKindLabel(a)} · puissance ${power} · Précision : ${stats.accuracy}% · ${formatAttackCost(a)}</small>${scalingBadge}${attackTagsMarkup(a)}<p>${esc(a.desc)}</p>${lockNote}<button class="mini-button" data-attack="${a.id}" ${check.available ? "" : "disabled"}>Utiliser</button></article>`;
+  return `<article class="attack-card${check.available ? "" : " locked"}" data-attack-card="${a.id}"><strong>${esc(a.name)}${levelBadge}</strong><small>${attackKindLabel(a)} · puissance ${power} · Précision : ${stats.accuracy}% · ${formatAttackCost(a)}</small>${scalingBadge}${attackTagsMarkup(a)}<p>${esc(a.desc)}</p>${lockNote}${useAttackButton(a, key, check.available)}${forecastMarkup(player, a, target)}</article>`;
 }
 
-export function companionAttackCard(a, ally) {
+export function companionAttackCard(a, ally, { target = null, key = "" } = {}) {
   if (!a) return "";
   const { cost, stats, check } = computeAttackStatsForAlly(ally, a);
   const hasDiscount = allyCostMultiplier(save.run) < 1 && (a.mana || 0) > 0;
@@ -110,6 +126,6 @@ export function companionAttackCard(a, ally) {
     ${attackTagsMarkup(a)}
     <p>${esc(a.desc)}</p>
     ${check.available ? "" : `<small class="danger">${esc(check.reasons.join(" · "))}</small>`}
-    <button class="mini-button" data-attack="${a.id}" ${check.available ? "" : "disabled"}>Utiliser</button>
+    ${useAttackButton(a, key, check.available)}${forecastMarkup(ally, a, target)}
   </article>`;
 }

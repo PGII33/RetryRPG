@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
+import { getSave, openPanel, patchSave, startNewRun } from "../helpers/test-utils.js";
 
 export function registerProgressionLegacyTests() {
   test.describe("Héritage & Progression historique", () => {
@@ -11,12 +11,12 @@ export function registerProgressionLegacyTests() {
         save.legacy.heritageDomains.mage.lastCharacter = "Mira";
         save.legacy.heritageDomains.mage.permanent = { lifeExpectancy: 1 };
       });
-      await page.getByRole("button", { name: "Héritage" }).click();
+      await openPanel(page, "legacy");
 
-      await expect(page.locator("#tab-content")).toContainText("Mage");
-      await expect(page.locator("#tab-content")).toContainText("Meilleur rang atteint : Apprenti · par Mira");
-      await expect(page.locator("#tab-content")).toContainText("Effets : +0.5 ans d'espérance de vie");
-      await expect(page.locator("#tab-content")).not.toContainText("Épées");
+      await expect(page.locator("#game-screen")).toContainText("Mage");
+      await expect(page.locator("#game-screen")).toContainText("Meilleur rang atteint : Apprenti · par Mira");
+      await expect(page.locator("#game-screen")).toContainText("Effets : +0.5 ans d'espérance de vie");
+      await expect(page.locator("#game-screen")).not.toContainText("Épées");
     });
 
     test("uses previous best levels for growth experience and life expectancy", async ({ page }) => {
@@ -31,16 +31,14 @@ export function registerProgressionLegacyTests() {
         save.legacy.heritageDomains.farmer.lastLevel = 1;
         save.legacy.heritageDomains.merchant.lastLevel = 3;
       });
-      await page.getByRole("button", { name: "Actions" }).click();
-      await page.getByRole("button", { name: "Travailler" }).click();
       await page.locator('[data-action="work"]').click();
       const after = (await getSave(page)).run;
 
       expect(after.jobXP).toBe(1);
       expect(after.classXP).toBe(0);
-      await page.locator('[data-tab="summary"]').click();
-      await expect(page.locator("#tab-content")).toContainText("Espérance de vie : 33.5 ans");
-      await expect(page.locator("#tab-content")).not.toContainText("Potentiel de classe");
+      await openPanel(page, "character");
+      await expect(page.locator("#game-screen")).toContainText("Espérance de vie : 33.5 ans");
+      await expect(page.locator("#game-screen")).not.toContainText("Potentiel de classe");
     });
 
     test("uses the historical class level when gaining class experience", async ({ page }) => {
@@ -52,7 +50,6 @@ export function registerProgressionLegacyTests() {
         save.run.equippedAttacks = ["punch", "mana-sphere", null, null];
         save.legacy.heritageDomains.mage.lastLevel = 2;
       });
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator("[data-combat-zone]").first().click();
       await page.locator('[data-attack="mana-sphere"]').click();
 
@@ -75,11 +72,11 @@ export function registerProgressionLegacyTests() {
           }
         ];
       });
-      await page.getByRole("button", { name: "Héritage" }).click();
-      await expect(page.locator("#tab-content")).toContainText("Mira");
-      await expect(page.locator("#tab-content")).toContainText("Force 7");
-      await expect(page.locator("#tab-content")).toContainText("Classe : Guerrier (Apprenti (8 XP))");
-      await expect(page.locator("#tab-content")).toContainText("Métier : Fermier (Initié (24 XP))");
+      await openPanel(page, "legacy");
+      await expect(page.locator("#game-screen")).toContainText("Mira");
+      await expect(page.locator("#game-screen")).toContainText("Force 7");
+      await expect(page.locator("#game-screen")).toContainText("Classe : Guerrier (Apprenti (8 XP))");
+      await expect(page.locator("#game-screen")).toContainText("Métier : Fermier (Initié (24 XP))");
     });
 
     test("legacy saves without classHistory remain compatible and preserve existing gear and attacks", async ({ page }) => {
@@ -172,8 +169,8 @@ export function registerProgressionLegacyTests() {
       expect(await startWithBestRank(3)).toEqual({ xp: 0, poisonRes: 0 });
       expect(await startWithBestRank(5)).toEqual({ xp: 20, poisonRes: 2 }); // Initié
 
-      await page.getByRole("button", { name: "Héritage" }).click();
-      const card = page.locator("#tab-content .mastery-card", { hasText: "Maîtrise du poison" });
+      await openPanel(page, "legacy");
+      const card = page.locator("#game-screen .mastery-card", { hasText: "Maîtrise du poison" });
       await expect(card).toContainText("Niveau de départ : Initié");
     });
   });

@@ -5,7 +5,7 @@ import { notify, warn } from "./feedback.js";
 import { itemName } from "./game-helpers.js";
 import { save, combat, persist, runState, grantRunItem } from "./state.js";
 import { totals } from "./formulas.js";
-import { FREE_REST, REST_OPTIONS, STUDIES, availableTraining, elementalStudyGain, isZoneLocked } from "./activities.js";
+import { EXPLORE_GAINS, FREE_REST, REST_OPTIONS, STUDIES, availableTraining, elementalStudyGain, isZoneLocked } from "./activities.js";
 import { gainMastery, log } from "./gains.js";
 import { discoverZone, spendGold } from "./economy.js";
 import { advanceYear, completeAction } from "./lifecycle.js";
@@ -122,6 +122,6 @@ export function exploreZone(zoneId) {
   if (reward) grantRunItem(reward);
   completeAction(
     reward ? `Exploration de ${zone.name} : ${itemName(reward)} trouvé.` : `Exploration de ${zone.name} : aucune ressource trouvée.`,
-    { agility: 0.2, luck: 0.15 }
+    EXPLORE_GAINS
   );
 }

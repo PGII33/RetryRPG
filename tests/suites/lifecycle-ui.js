@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { endLife, getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
+import { endLife, getSave, openPanel, patchSave, startNewRun } from "../helpers/test-utils.js";
 
 export function registerLifecycleUiTests() {
   test.describe("Cycle de vie & Interface", () => {
@@ -19,7 +19,7 @@ export function registerLifecycleUiTests() {
       await startNewRun(page, { name: "Mira", classId: "none", jobId: "none" });
 
       await expect(page.locator("#game-screen")).toBeVisible();
-      await expect(page.locator("#tab-content")).toContainText("Mira");
+      await expect(page.locator("#game-screen")).toContainText("Mira");
 
       const saved = await getSave(page);
       expect(saved.run).toMatchObject({ name: "Mira", age: 16, classId: "none", jobId: "none" });
@@ -71,9 +71,9 @@ test("turns Terminer sa vie into a voluntary death and shows life summary screen
         save.run.jobXP = 2.345;
       });
 
-      await expect(page.locator("#tab-content")).toContainText("3.13");
-      await expect(page.locator("#tab-content")).toContainText("2.35 XP");
-      await expect(page.locator("#tab-content")).not.toContainText("3.125");
+      await expect(page.locator("#game-screen")).toContainText("3.13");
+      await expect(page.locator("#game-screen")).toContainText("2.35 XP");
+      await expect(page.locator("#game-screen")).not.toContainText("3.125");
     });
 
     test("uses a random name when the name is empty and shows the complete summary", async ({ page }) => {
@@ -81,11 +81,13 @@ test("turns Terminer sa vie into a voluntary death and shows life summary screen
 
       const saved = await getSave(page);
       expect(saved.run.name).toMatch(/^[A-Za-zÀ-ÿ-]+$/);
-      await expect(page.locator("#tab-content")).toContainText("Classe : Sans classe");
-      await expect(page.locator("#tab-content")).toContainText("Métier : Sans métier");
-      await expect(page.locator("#tab-content")).toContainText("PV");
-      await expect(page.locator("#tab-content")).toContainText("Mana");
-      await expect(page.locator("#event-log")).toContainText("Naissance");
+      await openPanel(page, "character");
+      await expect(page.locator("#game-screen")).toContainText("Classe : Sans classe");
+      await expect(page.locator("#game-screen")).toContainText("Métier : Sans métier");
+      await expect(page.locator("#game-screen")).toContainText("PV");
+      await expect(page.locator("#game-screen")).toContainText("Mana");
+      await openPanel(page, "journal");
+      await expect(page.locator("#side-panel")).toContainText("Naissance");
     });
 
     test("shows equipment stat contributions separately in the summary", async ({ page }) => {
@@ -95,7 +97,9 @@ test("turns Terminer sa vie into a voluntary death and shows life summary screen
         save.run.equipment.accessory1 = "luck-charm";
       });
 
-      await expect(page.locator("#tab-content")).toContainText("Chance 5 (2)");
+      await expect(page.locator('[data-goal="luck"]')).toContainText("5");
+      await openPanel(page, "character");
+      await expect(page.locator("#game-screen")).toContainText("Chance 5 (2)");
     });
 
     test("initializes mana at maximum and allows stats above twenty", async ({ page }) => {
@@ -109,24 +113,19 @@ test("turns Terminer sa vie into a voluntary death and shows life summary screen
       await page.evaluate(() => {
         Math.random = () => 0.99;
       });
-      await page.getByRole("button", { name: "Actions" }).click();
-      await page.getByRole("button", { name: "Entraînement" }).click();
       await page.locator('[data-action="train:physical"]').click();
 
       const after = (await getSave(page)).run;
       expect(after.stats.strength).toBeGreaterThan(20);
     });
 
-    test("shows the life journal in summary instead of inherited passives", async ({ page }) => {
+    test("keeps the latest journal entries next to the board", async ({ page }) => {
       await startNewRun(page);
-      await expect(page.locator("#tab-content")).not.toContainText("Passifs hérités");
-      await expect(page.locator("#tab-content")).toContainText("Journal de vie");
-      await expect(page.locator("#summary-event-log")).toContainText("Naissance");
+      await expect(page.locator("#event-log")).toContainText("Naissance");
     });
 
     test("an action advances the age and writes to the life log", async ({ page }) => {
       await startNewRun(page, { name: "Nora" });
-      await page.getByRole("button", { name: "Actions" }).click();
       await page.locator('[data-action="study:general"]').click();
 
       await expect(page.locator("#event-log")).toContainText("Étude accomplie");
@@ -139,7 +138,7 @@ test("turns Terminer sa vie into a voluntary death and shows life summary screen
       await page.reload();
 
       await expect(page.locator("#game-screen")).toBeVisible();
-      await expect(page.locator("#tab-content")).toContainText("Iris");
+      await expect(page.locator("#game-screen")).toContainText("Iris");
       await expect(page.locator("#event-log")).toContainText("Naissance");
     });
   });
@@ -174,11 +173,10 @@ test("turns Terminer sa vie into a voluntary death and shows life summary screen
     save.run.goldSpent = 45800;
   });
 
-  await expect(page.locator("#tab-content")).toContainText("Or en poche : 1.25 M po");
-  await expect(page.locator("#tab-content")).toContainText("Or dépensé/perdu : 45 800 po");
-
-  await page.getByRole("button", { name: "Commerce" }).click();
-  await expect(page.locator("#tab-content")).toContainText("Or en poche : 1.25 M po");
+  await expect(page.locator("#status-bar")).toContainText("1.25 M po");
+  await openPanel(page, "character");
+  await expect(page.locator("#game-screen")).toContainText("Or en poche : 1.25 M po");
+  await expect(page.locator("#game-screen")).toContainText("Or dépensé/perdu : 45 800 po");
 
   await endLife(page);
   await expect(page.locator("#death-screen")).toContainText("1.25 M po en poche");

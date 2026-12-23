@@ -4,6 +4,12 @@ import { qty } from "./state.js";
 
 /** Règles de métier partagées par l'affichage (`work-activities.js`) et l'exécution (`work.js`). */
 
+/** Gains de chaque lecture d'archive. */
+export const ARCHIVE_GAINS = { knowledge: 0.25, magic: 0.2 };
+
+/** Gain annuel dans la statistique du métier exercé. */
+export const JOB_STAT_GAIN = 0.2;
+
 export const SCHOLAR_ARCHIVES = [
   {
     id: "read",

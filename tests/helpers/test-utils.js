@@ -38,6 +38,13 @@ export async function disableRandomEvents(page, value = 0.99) {
 
 /** Met fin à la vie en cours en validant la fenêtre de confirmation. */
 export async function endLife(page) {
+  await openPanel(page, "game");
   await page.getByRole("button", { name: "Terminer sa vie" }).click();
   await page.locator("#confirm-dialog [data-dialog-confirm]").click();
+}
+
+/** Ouvre un panneau du plateau s'il ne l'est pas déjà : `equipment`, `character`, `journal`, `legacy`… */
+export async function openPanel(page, id) {
+  const button = page.locator(`[data-panel="${id}"]:visible`).first();
+  if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
 }

@@ -21,6 +21,7 @@ export function newLegacy() {
     discoveries: [],
     primalHeart: false,
     itemUpgrades: {},
+    pinnedActions: [],
     lastDeathSummary: null
   };
 }
@@ -183,14 +184,6 @@ export function setSave(newSave) {
 export function setSaveRun(run) {
   save.run = run;
 }
-export let activeTab = "summary";
-export function setActiveTab(tab) {
-  activeTab = tab;
-}
-export let activeActionTab = "study";
-export function setActiveActionTab(tab) {
-  activeActionTab = tab;
-}
 export let combat = null;
 export function setCombat(c) {
   combat = c;
@@ -274,6 +267,7 @@ export function ensureSaveShape() {
   save.legacy.unlockedClasses ||= ["none"];
   save.legacy.unlockedJobs ||= ["none"];
   save.legacy.itemUpgrades ||= {};
+  if (!Array.isArray(save.legacy.pinnedActions)) save.legacy.pinnedActions = [];
   normalizeAbandonedLives(save.legacy);
   normalizeHeritage();
   save.legacy.lastDeathSummary ??= null;
@@ -314,6 +308,13 @@ export function removeItem(id, amount = 1) {
       if (eqId === id) delete save.run.equipment[slot];
     });
   }
+}
+
+/** Épingle ou libère une action ou une zone : les favoris restent toujours visibles sur le plateau. */
+export function togglePinnedAction(id) {
+  const pinned = save.legacy.pinnedActions;
+  save.legacy.pinnedActions = pinned.includes(id) ? pinned.filter(entry => entry !== id) : [...pinned, id];
+  persist();
 }
 
 export function equippedBonuses() {

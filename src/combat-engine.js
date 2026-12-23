@@ -9,6 +9,12 @@ import { buildTurnQueue, effectiveUnitSpeed } from "./combat-queue.js";
 import { chooseAutoAttackForAlly } from "./combat-ai.js";
 import { executeAllyAttack, executeEnemyTurn, triggerFinishCombat } from "./combat-attacks.js";
 
+/** Pause entre deux tours automatiques, raccourcie quand le joueur ne prend aucune décision. */
+const STEP_MS = 500;
+const FAST_STEP_MS = 150;
+
+export const stepDelayFor = allies => (allies.every(ally => ally.auto) ? FAST_STEP_MS : STEP_MS);
+
 let stepTimer = null;
 
 export function clearStepTimer() {
@@ -199,6 +205,23 @@ export function toggleAllyAuto(allyId) {
   if (ally.auto && !combat.isStepping && combat.waitingForAllyIndex === allyIndex) {
     resumeWithAutomaticTurn(combat, allyIndex);
   }
+}
+
+/** Confie tout le groupe à l'automatisation, ou rend la main au joueur. Sans effet sur l'équipier d'un duo. */
+export function setFullAuto(enabled) {
+  const c = combat;
+  const r = runState();
+  if (!c || c.finished || c.isCoop || !r) return;
+  c.allies.forEach(ally => {
+    if (!enabled && !ally.isPlayer) return;
+    ally.auto = enabled;
+    r.allyAutoModes[ally.id] = enabled;
+  });
+  c.stepDelayMs = stepDelayFor(c.allies);
+  persist();
+  renderGame();
+  const waiting = c.waitingForAllyIndex;
+  if (enabled && !c.isStepping && Number.isInteger(waiting)) resumeWithAutomaticTurn(c, waiting);
 }
 
 export function chooseAttack(id, targetIndex = null) {

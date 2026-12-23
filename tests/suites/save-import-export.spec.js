@@ -39,6 +39,7 @@ test.describe("Import / Export de sauvegarde", () => {
     expect(pageErrors).toEqual([]);
     await expect(page.locator("#game-screen")).toBeVisible();
 
+    await page.locator('[data-panel="game"]').click();
     const exportButton = page.getByRole("button", { name: "Exporter" });
     const importButton = page.getByRole("button", { name: "Importer" });
     await expect(exportButton).toBeVisible();

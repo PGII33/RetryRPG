@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
+import { getSave, openPanel, patchSave, startNewRun } from "../helpers/test-utils.js";
 
 export function registerClassesJobsTests() {
   test.describe("Classes, Évolutions & Métiers", () => {
@@ -10,7 +10,7 @@ export function registerClassesJobsTests() {
         save.run.elementMastery.fire.xp = 8;
         save.legacy.unlockedClasses.push("fireMage");
       });
-      await page.getByRole("button", { name: "Classes / métiers" }).click();
+      await openPanel(page, "character");
       await page.locator('[data-select-class="fireMage"]').click();
 
       const saved = await getSave(page);
@@ -25,9 +25,9 @@ export function registerClassesJobsTests() {
         save.run.classId = "mage";
         save.legacy.unlockedClasses.push("mage", "windMage", "earthMage");
       });
-      await page.getByRole("button", { name: "Classes / métiers" }).click();
+      await openPanel(page, "character");
       await page.locator('[data-select-class="windMage"]').click();
-      await page.getByRole("button", { name: "Classes / métiers" }).click();
+      await openPanel(page, "character");
 
       await expect(page.locator('[data-select-class="earthMage"]')).toHaveCount(0);
     });
@@ -47,7 +47,6 @@ export function registerClassesJobsTests() {
         };
       });
 
-      await page.getByRole("button", { name: "Équipement & Inventaire" }).click();
 
       const blockedBtn = page.getByRole("button", { name: "Prérequis : Mage" });
       await expect(blockedBtn).toBeVisible();
@@ -57,8 +56,7 @@ export function registerClassesJobsTests() {
       await patchSave(page, save => {
         save.run.classId = "mage";
       });
-      await page.getByRole("button", { name: "Équipement & Inventaire" }).click();
-      await page.getByRole("button", { name: "Utiliser" }).click();
+      await page.locator('[data-use="primal-heart"]').click();
 
       const saved = await getSave(page);
       expect(saved.run.classId).toBe("primordial");
@@ -69,7 +67,7 @@ export function registerClassesJobsTests() {
       await patchSave(page, save => {
         save.legacy.unlockedJobs.push("farmer");
       });
-      await page.getByRole("button", { name: "Classes / métiers" }).click();
+      await openPanel(page, "character");
       await expect(page.locator('[data-select-job="farmer"]')).toHaveCount(1);
       await page.locator('[data-select-job="farmer"]').click();
 
@@ -140,7 +138,6 @@ export function registerClassesJobsTests() {
       expect(directFireMage.learned).toContain("fire-sphere");
       expect(directFireMage.learned).toContain("mana-sphere");
 
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator("[data-combat-zone]").first().click();
       await expect(page.locator('[data-attack="mana-sphere"]')).toBeVisible();
       await expect(page.locator('[data-attack="fire-sphere"]')).toBeVisible();
@@ -149,7 +146,7 @@ export function registerClassesJobsTests() {
         save.run = null;
       });
       await startNewRun(page, { classId: "mage" });
-      await page.getByRole("button", { name: "Classes / métiers" }).click();
+      await openPanel(page, "character");
       await page.locator('[data-select-class="fireMage"]').click();
 
       const evolvedFireMage = (await getSave(page)).run;
@@ -185,7 +182,6 @@ export function registerClassesJobsTests() {
         save.run.classId = "warrior";
         save.run.inventory["destiny-coin"] = 1;
       });
-      await page.getByRole("button", { name: "Équipement & Inventaire" }).click();
       await expect(page.getByRole("button", { name: "Prérequis : Fortuneur" })).toBeDisabled();
 
       // Heads -> fortuneOracle
@@ -194,7 +190,6 @@ export function registerClassesJobsTests() {
         save.run.stats.luck = 10;
         save.run.inventory["destiny-coin"] = 1;
       });
-      await page.getByRole("button", { name: "Équipement & Inventaire" }).click();
       await page.evaluate(() => { Math.random = () => 0.1; });
       await page.locator('[data-use="destiny-coin"]').click();
 
@@ -204,7 +199,6 @@ export function registerClassesJobsTests() {
       expect(saved.legacy.unlockedClasses).toContain("fortuneOracle");
       expect(saved.run.log.some(l => l.includes("Lancer de la Pièce du Destin : PILE ! La fortune vous sourit."))).toBe(true);
 
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator('[data-combat-zone="forest"]').click();
       const goldBefore = (await getSave(page)).run.gold;
       await page.evaluate(async () => {
@@ -228,7 +222,6 @@ export function registerClassesJobsTests() {
         save.run.stats.luck = 10;
         save.run.inventory["destiny-coin"] = 1;
       });
-      await page.getByRole("button", { name: "Équipement & Inventaire" }).click();
       await page.evaluate(() => { Math.random = () => 0.9; });
       await page.locator('[data-use="destiny-coin"]').click();
 
@@ -237,7 +230,6 @@ export function registerClassesJobsTests() {
       expect(saved.legacy.unlockedClasses).toContain("chaosHarlequin");
       expect(saved.run.log.some(l => l.includes("Lancer de la Pièce du Destin : FACE ! Le chaos s'empare de votre destin."))).toBe(true);
 
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator('[data-combat-zone="forest"]').click();
       const chaosResult = await page.evaluate(async () => {
         const state = await import("/src/state.js");
@@ -301,7 +293,6 @@ test("guardian unlocks at 6 constitution, unarmed training is always open, and p
   });
   expect(trainingCheck).toEqual({ hasUnarmedTrain: true, punchWeapon: "unarmed" });
 
-  await page.getByRole("button", { name: "Combat", exact: true }).click();
   await page.evaluate(() => { Math.random = () => 0.5; });
   await page.locator("[data-combat-zone]").first().click();
   await expect(page.locator('[data-attack="punch"]')).toBeEnabled();
@@ -428,7 +419,6 @@ test("strategist unlocks only after winning with >= 2 active non-player allies a
     });
 
   await setupAllies();
-  await page.getByRole("button", { name: "Combat", exact: true }).click();
   await page.locator('[data-combat-zone="forest"]').click();
   expect((await getSave(page)).legacy.unlockedClasses).not.toContain("strategist");
 
@@ -446,7 +436,6 @@ test("strategist unlocks only after winning with >= 2 active non-player allies a
   await page.goto("/");
   await startNewRun(page);
   const { compId, elemId } = await setupAllies();
-  await page.getByRole("button", { name: "Combat", exact: true }).click();
   await page.locator('[data-combat-zone="forest"]').click();
   await page.evaluate(async () => {
     const combatMod = await import("/src/combat.js");
@@ -481,8 +470,8 @@ test("strategist unlocks only after winning with >= 2 active non-player allies a
   expect(check.mult).toBe(0.75);
   expect(check.allyCost).toBe(6);
 
-  await page.getByRole("button", { name: "Combat", exact: true }).click();
-  await expect(page.locator("#tab-content")).toContainText("Stratège -25 %");
+  await openPanel(page, "group");
+  await expect(page.locator("#game-screen")).toContainText("Stratège -25 %");
   await page.locator('[data-combat-zone="forest"]').click();
   await expect.poll(async () => (await getSave(page)).run.gold).toBe(200 - check.expectedMerc);
   await expect.poll(async () => (await getSave(page)).run.mana).toBe(100 - check.elemCost);

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { disableRandomEvents, getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
+import { disableRandomEvents, getSave, openPanel, patchSave, startNewRun } from "../helpers/test-utils.js";
 
 export function registerAllUnlocksTests() {
   test.describe("Déblocage de toutes les classes et métiers", () => {
@@ -15,7 +15,6 @@ export function registerAllUnlocksTests() {
       let saved = await getSave(page);
       expect(saved.run.explorations).toBe(0);
 
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       for (let i = 0; i < 20; i++) {
         await page.locator("[data-explore-zone]").first().click();
       }
@@ -26,7 +25,7 @@ export function registerAllUnlocksTests() {
       expect(saved.run.stats.luck).toBeGreaterThanOrEqual(6);
       expect(saved.legacy.unlockedClasses).toContain("luckyman");
 
-      await page.getByRole("button", { name: "Classes / métiers" }).click();
+      await openPanel(page, "character");
       await expect(page.locator('[data-select-class="luckyman"]')).toBeVisible();
       await expect(page.locator('[data-select-job="gambler"]')).toBeVisible();
     });

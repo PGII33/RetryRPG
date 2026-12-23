@@ -13,7 +13,7 @@ import { renderGame } from "./render.js";
 import { buildCompanionAlly, buildElementalAlly, buildPlayerAlly, createCombat, enemiesForZone } from "./combat-units.js";
 import { buildTurnQueue } from "./combat-queue.js";
 import { registerFinishCombat } from "./combat-attacks.js";
-import { advanceTurnQueue, clearStepTimer } from "./combat-engine.js";
+import { advanceTurnQueue, clearStepTimer, stepDelayFor } from "./combat-engine.js";
 
 export * from "./combat-statuses.js";
 export * from "./combat-units.js";
@@ -86,7 +86,7 @@ export function startCombat(zoneId) {
     combatLog.unshift(`Mana insuffisant : ${missing.join(", ")} n'a/n'ont pas pu être invoqué(s).`);
   }
 
-  const c = createCombat({ zone, allies, enemies, log: combatLog });
+  const c = createCombat({ zone, allies, enemies, log: combatLog, stepDelayMs: stepDelayFor(allies) });
   buildTurnQueue(c);
   setCombat(c);
   advanceTurnQueue(false);

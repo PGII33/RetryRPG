@@ -20,13 +20,13 @@ export function coopPanelMarkup() {
   if (cs.role === null || cs.status === "error") {
     controls = `<div class="coop-columns">
       <div>
-        <h4>Héberger (Joueur 1)</h4>
+        <h4>J'invite (Joueur 1)</h4>
         <button class="primary-button" data-coop-create>Créer un salon</button>
       </div>
       <div>
-        <h4>Rejoindre (Joueur 2)</h4>
+        <h4>J'ai reçu un code (Joueur 2)</h4>
         <div class="inline-actions">
-          <input id="coop-offer-input" type="text" placeholder="Coller le code d'offre ici">
+          <input id="coop-offer-input" data-keep-value="coop-offer" type="text" aria-label="Code d'offre" placeholder="Coller le code d'offre ici">
           <button class="secondary-button" data-coop-join>Rejoindre</button>
         </div>
       </div>
@@ -41,7 +41,7 @@ export function coopPanelMarkup() {
       </label>
       <label>2. Coller le code réponse de Joueur 2
         <div class="inline-actions">
-          <input id="coop-answer-input" type="text" placeholder="Coller le code réponse">
+          <input id="coop-answer-input" data-keep-value="coop-answer" type="text" placeholder="Coller le code réponse">
           <button class="primary-button" data-coop-accept>Connecter</button>
           <button class="danger-button" data-coop-disconnect>Annuler</button>
         </div>
@@ -80,8 +80,9 @@ export function coopPanelMarkup() {
     </div>`;
   }
 
-  return `<details class="panel coop-panel" data-keep-open="coop-${cs.role || "idle"}"${cs.role ? " open" : ""}>
-    <summary><strong>Coop 2v2 (Sans serveur)</strong> · <span class="muted">${esc(statusLabels[cs.status] || cs.status)}</span></summary>
+  return `<div class="section coop-panel">
+    <p><b>Coop 2v2 (Sans serveur)</b> · <span class="muted" role="status">${esc(statusLabels[cs.status] || cs.status)}</span></p>
+    <p class="muted">Chacun gagne un objet et de l'XP de classe. Une défaite est mortelle pour les deux personnages. Vous pouvez continuer à jouer pendant la connexion.</p>
     <div class="coop-body">${controls}</div>
-  </details>`;
+  </div>`;
 }

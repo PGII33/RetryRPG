@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { getSave, patchSave, startNewRun } from "../helpers/test-utils.js";
+import { getSave, openPanel, patchSave, startNewRun } from "../helpers/test-utils.js";
 
 export function registerCombatStatusesTests() {
   test.describe("Combat & Altérations d'état", () => {
@@ -24,7 +24,6 @@ export function registerCombatStatusesTests() {
         save.run.elementMastery.fire.xp = 5; // Rang 1 (Apprenti)
       });
 
-      await page.getByRole("button", { name: "Commerce" }).click();
       const fireElemBtn = page.locator('[data-unlock-elemental="elem-fire"]');
       await expect(fireElemBtn).toBeEnabled();
       await fireElemBtn.click();
@@ -51,7 +50,6 @@ export function registerCombatStatusesTests() {
       expect(scaled.combatManaCost).toBeGreaterThan(8);
       expect(scaled.magicPower).toBeGreaterThan(15);
 
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator('[data-combat-zone="forest"]').click();
 
       const liveMana = await page.evaluate(async () => {
@@ -66,11 +64,10 @@ export function registerCombatStatusesTests() {
       await patchSave(page, save => {
         save.run.equippedAttacks = ["punch", null, null, null];
       });
-      await page.getByRole("button", { name: "Stats combat" }).click();
+      await openPanel(page, "character");
       await page.locator('[data-remove-attack-slot="0"]').click();
       expect((await getSave(page)).run.equippedAttacks.every(value => value === null)).toBe(true);
 
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator("[data-combat-zone]").first().click();
       await expect(page.locator('[data-attack="punch"]')).toBeVisible();
     });
@@ -81,7 +78,7 @@ export function registerCombatStatusesTests() {
         save.run.learned = ["punch", "mana-sphere", "fire"];
         save.run.equippedAttacks = ["punch", null, null, null];
       });
-      await page.getByRole("button", { name: "Stats combat" }).click();
+      await openPanel(page, "character");
       await page.evaluate(() => {
         const move = (attack, slot) => {
           const transfer = new DataTransfer();
@@ -103,12 +100,12 @@ export function registerCombatStatusesTests() {
 
     test("launches combat from the Combat menu instead of exploration", async ({ page }) => {
       await startNewRun(page);
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
 
-      await expect(page.locator("[data-combat-zone]")).toHaveCount(21);
+      await page.locator('[data-list="zones"]').click();
+      await expect(page.locator("#side-panel [data-combat-zone]")).toHaveCount(21);
       await page.locator("[data-combat-zone]").first().click();
-      await expect(page.locator("#tab-content")).toContainText("Choisir une attaque");
-      await expect(page.locator("#tab-content")).toContainText("Coup de poing");
+      await expect(page.locator("#game-screen")).toContainText("Choisir une attaque");
+      await expect(page.locator("#game-screen")).toContainText("Coup de poing");
     });
 
     test("combat only shows learned attacks (#50)", async ({ page }) => {
@@ -117,11 +114,10 @@ export function registerCombatStatusesTests() {
         save.run.classId = "mage";
         save.run.classHistory = ["mage"];
       });
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator("[data-combat-zone]").first().click();
 
-      await expect(page.locator("#tab-content .attack-card strong")).toHaveText([/^Coup de poing/, /^Sphère de mana/]);
-      await expect(page.locator("#tab-content")).not.toContainText("Attaques verrouillées");
+      await expect(page.locator("#game-screen .attack-card strong")).toHaveText([/^Coup de poing/, /^Sphère de mana/]);
+      await expect(page.locator("#game-screen")).not.toContainText("Attaques verrouillées");
     });
 
     test("enemy status application assigns status without duplicates and respects chance", async ({ page }) => {
@@ -131,7 +127,6 @@ export function registerCombatStatusesTests() {
         save.run.equippedAttacks = ["punch", "ice", null, null];
         save.run.mana = 100;
       });
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.evaluate(() => {
         Math.random = () => 0.5;
       });
@@ -172,7 +167,6 @@ export function registerCombatStatusesTests() {
 
     test("enemy damage-over-time statuses burn and poison deal expected HP damage", async ({ page }) => {
       await startNewRun(page);
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator("[data-combat-zone]").first().click();
 
       const result = await page.evaluate(async () => {
@@ -211,7 +205,6 @@ export function registerCombatStatusesTests() {
 
     test("enemy status duration decreases each round and removes the status on expiration", async ({ page }) => {
       await startNewRun(page);
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator("[data-combat-zone]").first().click();
 
       const rounds = await page.evaluate(async () => {
@@ -252,7 +245,6 @@ export function registerCombatStatusesTests() {
 
     test("stun prevents enemy action for its duration then allows enemy to act again", async ({ page }) => {
       await startNewRun(page);
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator("[data-combat-zone]").first().click();
 
       const res = await page.evaluate(async () => {
@@ -289,7 +281,6 @@ export function registerCombatStatusesTests() {
 
     test("expired statuses no longer deal damage, slow enemy attacks, or boost player damage", async ({ page }) => {
       await startNewRun(page);
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator("[data-combat-zone]").first().click();
 
       const res = await page.evaluate(async () => {
@@ -360,7 +351,6 @@ export function registerCombatStatusesTests() {
 
     test("enemy death from status damage terminates combat once without enemy acting", async ({ page }) => {
       await startNewRun(page);
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator("[data-combat-zone]").first().click();
 
       const res = await page.evaluate(async () => {
@@ -409,7 +399,6 @@ export function registerCombatStatusesTests() {
 
     test("multiple enemy statuses process together without interfering", async ({ page }) => {
       await startNewRun(page);
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator("[data-combat-zone]").first().click();
 
       const res = await page.evaluate(async () => {
@@ -469,7 +458,6 @@ export function registerCombatStatusesTests() {
         save.run.maxHp = 100;
         save.run.mana = 30;
       });
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.evaluate(() => {
         Math.random = () => 0.5;
       });
@@ -507,7 +495,6 @@ export function registerCombatStatusesTests() {
 
     test("centralized enemy status configuration exposes expected defaults and supports configurable damage, duration, and multipliers", async ({ page }) => {
       await startNewRun(page);
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator("[data-combat-zone]").first().click();
 
       const res = await page.evaluate(async () => {
@@ -664,7 +651,6 @@ export function registerCombatStatusesTests() {
         save.run.maxHp = 200;
         save.run.mana = 50;
       });
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.evaluate(() => {
         Math.random = () => 0.5;
       });
@@ -724,7 +710,6 @@ export function registerCombatStatusesTests() {
         save.run.learned = ["punch", "slash", "knight-slash"];
         save.run.equippedAttacks = ["punch", "slash", "knight-slash", null];
       });
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.evaluate(() => {
         Math.random = () => 0.5;
       });
@@ -789,7 +774,6 @@ export function registerCombatStatusesTests() {
         save.run.classId = "warrior";
         save.run.classXP = 0;
       });
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator('[data-combat-zone="forest"]').click();
 
       await page.evaluate(async () => {
@@ -812,7 +796,6 @@ export function registerCombatStatusesTests() {
         save.run.learned = ["punch", "slash", "pierce", "fire", "ice", "wind", "earth", "mana-sphere"];
         save.run.equippedAttacks = ["punch", "slash", "pierce", "fire"];
       });
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator('[data-combat-zone="forest"]').click();
 
       const res = await page.evaluate(async () => {
@@ -886,14 +869,15 @@ test("speed-based turn order executes faster enemies sequentially before manual 
         save.run.unlockedCompanions = ["lyra", "kael", "sylva"];
       });
 
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
 
       // Select 2 companions and verify a 3rd ally remains selectable without cap
         await page.locator('[data-toggle-companion="lyra"]').click();
         await page.locator('[data-toggle-companion="kael"]').click();
         await expect(page.locator('[data-toggle-companion="sylva"]')).toBeEnabled();
         await page.locator('[data-toggle-companion="sylva"]').click();
-        await expect(page.locator("#tab-content")).toContainText("Alliés et invocations (3)");
+        await openPanel(page, "group");
+        await expect(page.locator("#game-screen")).toContainText("Alliés et invocations (3)");
+        await page.keyboard.press("Escape");
         await page.locator('[data-toggle-companion="sylva"]').click();
 
       // Canyon has cliff-harpy (speed 19) & breeze-spirit (speed 18) which outspeed player (agility 5) & companions
@@ -958,7 +942,6 @@ test("speed-based turn order executes faster enemies sequentially before manual 
         save.run.unlockedCompanions = ["lyra", "kael", "sylva"];
       });
 
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator('[data-toggle-companion="sylva"]').click();
 
       // Toggle Sylva (speed 16, faster than player) to manual BEFORE combat
@@ -969,7 +952,7 @@ test("speed-based turn order executes faster enemies sequentially before manual 
 
       await page.locator('[data-combat-zone="forest"]').click();
       // Sylva is faster than player and forest wolf, and is manual -> combat pauses on Sylva!
-      await expect(page.locator("#tab-content")).toContainText("Tour de Sylva");
+      await expect(page.locator("#game-screen")).toContainText("Tour de Sylva");
       await expect(page.locator('[data-attack="pierce"]')).toBeVisible();
 
       // Toggle Sylva back to Auto ON during combat -> resolves Sylva's turn automatically and hands control to player
@@ -978,7 +961,7 @@ test("speed-based turn order executes faster enemies sequentially before manual 
         state.combat.stepDelayMs = 0;
       });
       await page.locator('[data-toggle-ally-auto="sylva"]').click();
-      await expect(page.locator("#tab-content")).toContainText("Tour de");
+      await expect(page.locator("#game-screen")).toContainText("Tour de");
       await expect(page.locator('[data-attack="punch"]')).toBeVisible();
       saved = await getSave(page);
       expect(saved.run.allyAutoModes.sylva).toBe(true);
@@ -1013,12 +996,10 @@ test("speed-based turn order executes faster enemies sequentially before manual 
         save.run.equippedAttacks = ["punch", "fire", null, null];
       });
 
-      await hostPage.getByRole("button", { name: "Combat", exact: true }).click();
-      await guestPage.getByRole("button", { name: "Combat", exact: true }).click();
 
       // Open Coop panels
-      await hostPage.locator(".coop-panel summary").click();
-      await guestPage.locator(".coop-panel summary").click();
+      await openPanel(hostPage, "duo");
+      await openPanel(guestPage, "duo");
 
       // Host creates offer
       await hostPage.locator("[data-coop-create]").click();
@@ -1040,8 +1021,8 @@ test("speed-based turn order executes faster enemies sequentially before manual 
 
       // Host launches a 2v2 encounter
       await hostPage.locator('[data-coop-combat="frost-flame-lords"]').click();
-      await expect(hostPage.locator("#tab-content")).toContainText("Coop 2v2");
-      await expect(guestPage.locator("#tab-content")).toContainText("Coop 2v2", { timeout: 5000 });
+      await expect(hostPage.locator("#game-screen")).toContainText("Coop 2v2");
+      await expect(guestPage.locator("#game-screen")).toContainText("Coop 2v2", { timeout: 5000 });
 
       // Speed up stepping on Host and lower enemy HP so both players finish combat cleanly
       await hostPage.evaluate(async () => {
@@ -1083,7 +1064,6 @@ test("speed-based turn order executes faster enemies sequentially before manual 
         save.run.maxHp = 100;
       });
 
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator('[data-combat-zone="forest"]').click();
 
       await page.evaluate(async () => {
@@ -1146,7 +1126,6 @@ test("speed-based turn order executes faster enemies sequentially before manual 
         save.run.maxHp = 200;
       });
 
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator('[data-combat-zone="forest"]').click();
 
       const res = await page.evaluate(async () => {
@@ -1193,7 +1172,6 @@ test("speed-based turn order executes faster enemies sequentially before manual 
         save.run.age = 16;
       });
 
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator('[data-combat-zone="forest"]').click();
 
       await expect(page.locator('[data-attack-card="chrono-bolt"]')).toContainText("1 an");
@@ -1257,7 +1235,6 @@ test("speed-based turn order executes faster enemies sequentially before manual 
         save.run.classHistory = ["mage", "chronomancer"];
         save.run.equippedAttacks = ["temporal-collapse", "chrono-bolt", "punch", null];
       });
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator('[data-combat-zone="forest"]').click();
 
       const picks = await page.evaluate(async () => {
@@ -1286,7 +1263,6 @@ test("speed-based turn order executes faster enemies sequentially before manual 
         save.run.mana = 80;
       });
 
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator('[data-combat-zone="forest"]').click();
 
       const res = await page.evaluate(async () => {
@@ -1330,7 +1306,6 @@ test("speed-based turn order executes faster enemies sequentially before manual 
         save.run.unlockedCompanions = ["lyra"];
         save.run.selectedCompanions = ["lyra"];
       });
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator('[data-combat-zone="forest"]').click();
 
       const res = await page.evaluate(async () => {
@@ -1354,7 +1329,7 @@ test("speed-based turn order executes faster enemies sequentially before manual 
 
     test("the poison technique is displayed as Maîtrise du poison (#78)", async ({ page }) => {
       await startNewRun(page);
-      await page.getByRole("button", { name: "Stats combat" }).click();
+      await openPanel(page, "character");
       const techniques = page.locator("section.category", { has: page.getByRole("heading", { name: "Techniques" }) });
       await expect(techniques).toContainText("Maîtrise du poison");
       await expect(techniques).not.toContainText("Résistance au poison");
@@ -1387,9 +1362,9 @@ test("speed-based turn order executes faster enemies sequentially before manual 
       });
       expect(await summonStats()).toEqual({ hp: 171, power: 20, magicPower: 34, defense: 10, speed: 15, techniquePower: 32 });
 
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
-      await expect(page.locator("#tab-content")).toContainText("Évocateur +30 %");
-      await expect(page.locator("#tab-content")).toContainText("16 mana/combat");
+      await openPanel(page, "group");
+      await expect(page.locator("#game-screen")).toContainText("Évocateur +30 %");
+      await expect(page.locator("#game-screen")).toContainText("16 mana/combat");
     });
 
     test("darkMage keeps one class attack and Voile d'ombre becomes the darkness technique (#84)", async ({ page }) => {
@@ -1409,7 +1384,7 @@ test("speed-based turn order executes faster enemies sequentially before manual 
       expect(run.learned).toEqual(["punch", "mana-sphere", "darkness", "abyssal-nova"]);
       expect(run.equippedAttacks).toEqual(["darkness", "abyssal-nova", null, "punch"]);
 
-      await page.getByRole("button", { name: "Stats combat" }).click();
+      await openPanel(page, "character");
       const learned = page.locator("[data-drag-attack]");
       await expect(learned.filter({ hasText: "Classe : Sorcier des Ténèbres" })).toHaveCount(1);
       await expect(page.locator('[data-drag-attack="darkness"]')).toContainText("Voile d'ombre");
@@ -1425,7 +1400,6 @@ test("speed-based turn order executes faster enemies sequentially before manual 
         save.run.allyAutoModes = { player: false, [`elem-${arg.element}`]: false };
         save.run.mana = 80;
       }, { element, xp });
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator('[data-combat-zone="forest"]').click();
       await page.evaluate(async count => {
         Math.random = () => 0.5;
@@ -1470,8 +1444,8 @@ test("speed-based turn order executes faster enemies sequentially before manual 
         save.run.elementMastery.fire.xp = 45; // Adepte
         save.run.unlockedElementals = ["elem-fire"];
       });
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
-      const card = page.locator(".zone-card", { hasText: "Élémentaire de feu" }).last();
+      await openPanel(page, "group");
+      const card = page.locator("#side-panel .crew-row", { hasText: "Élémentaire de feu" });
       await expect(card).toContainText("Pluie de braises");
       await expect(card).toContainText("Prochaine attaque : Supernova (Maître)");
     });
@@ -1600,7 +1574,6 @@ test("speed-based turn order executes faster enemies sequentially before manual 
         save.run.selectedElementals = ["elem-fire"];
         save.run.mana = 50;
       });
-      await page.getByRole("button", { name: "Combat", exact: true }).click();
       await page.locator('[data-combat-zone="forest"]').click();
 
       const res = await page.evaluate(async () => {
