@@ -1,4 +1,4 @@
-import { WEAPONS, CLASSES, BASE_WEAPON_XP } from "./game-data.js";
+import { WEAPONS, ELEMENTS, CLASSES, BASE_ELEMENT_XP, BASE_WEAPON_XP } from "./game-data.js";
 import { ENEMY_STATUS_EFFECTS } from "./status-config.js";
 import { fmtGold } from "./format.js";
 import { warn } from "./feedback.js";
@@ -73,6 +73,14 @@ function gainAttackClassXp(ally, a) {
   const classXp = gainClassXp(0.25, inLineage ? null : a.classId);
   log(`Attaque de ${CLASSES[a.classId].name} : +${classXp} XP de classe.`);
   return ` +${classXp} XP de classe.`;
+}
+
+/** Chaque attaque d'un élémentaire fait progresser l'affinité correspondante du personnage. */
+function gainElementalXp(ally) {
+  if (!ally.isElemental) return "";
+  const gained = gainMastery("elementMastery", ally.element, BASE_ELEMENT_XP);
+  log(`Attaque de ${ally.name} : +${gained} XP de ${ELEMENTS[ally.element]}.`);
+  return ` +${gained} XP de ${ELEMENTS[ally.element]}.`;
 }
 
 function healWeakestAlly(c, ally, magicPower) {
@@ -174,6 +182,7 @@ export function executeAllyAttack(allyIndex, a, targetIndex) {
   let line = `Tour ${c.turn} : ${actorPrefix}${a.name}${levelTag}.`;
   line += payAttackCosts(ally, a, cost);
   line += gainAttackClassXp(ally, a);
+  line += gainElementalXp(ally);
   c.actingId = ally.uid;
 
   if (a.type === "heal") {

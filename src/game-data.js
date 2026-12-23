@@ -45,6 +45,7 @@ export const BASE_XP = 0.5;
 export const BASE_JOB_XP = BASE_XP;
 export const BASE_TRAIN_XP = BASE_XP;
 export const BASE_WEAPON_XP = BASE_XP;
+export const BASE_ELEMENT_XP = BASE_XP;
 export const BASE_WIN_XP = BASE_XP;
 export const BASE_DIFFICULTY_BONUS_XP = BASE_XP / 2;
 

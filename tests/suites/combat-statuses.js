@@ -1360,5 +1360,37 @@ test("speed-based turn order executes faster enemies sequentially before manual 
       await expect(learned.filter({ hasText: "Classe : Sorcier des Ténèbres" })).toHaveCount(1);
       await expect(page.locator('[data-drag-attack="darkness"]')).toContainText("Voile d'ombre");
     });
+
+    test("an elemental's attack grants XP in its element only (#85)", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.elementMastery.fire.xp = 5; // Rang 1 (Apprenti)
+        save.run.unlockedElementals = ["elem-fire"];
+        save.run.selectedElementals = ["elem-fire"];
+        save.run.mana = 50;
+      });
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator('[data-combat-zone="forest"]').click();
+
+      const res = await page.evaluate(async () => {
+        Math.random = () => 0.5;
+        const state = await import("/src/state.js");
+        const { attackById } = await import("/src/catalog.js");
+        const { executeAllyAttack } = await import("/src/combat.js");
+        const c = state.combat;
+        c.enemies.forEach(e => (e.hp = e.maxHp = 500));
+        const xp = () => Object.fromEntries(Object.entries(state.save.run.elementMastery).map(([id, m]) => [id, m.xp]));
+        const before = xp();
+        executeAllyAttack(c.allies.findIndex(a => a.isElemental), attackById("fire-punch"), 0);
+        const afterElemental = xp();
+        executeAllyAttack(0, attackById("punch"), 0);
+        return { before, afterElemental, afterPlayer: xp(), log: c.log.join("\n") };
+      });
+
+      // 0,5 XP de base + 0,5 par rang déjà atteint
+      expect(res.afterElemental).toEqual({ ...res.before, fire: res.before.fire + 1 });
+      expect(res.afterPlayer).toEqual(res.afterElemental);
+      expect(res.log).toContain("+1 XP de Feu");
+    });
   });
 }
