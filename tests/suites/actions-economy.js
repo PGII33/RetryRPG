@@ -315,6 +315,16 @@ export function registerActionsEconomyTests() {
       expect(sources).toEqual(["Donjon des origines"]);
     });
 
+    test("every zone and coop reward is an existing item (#77)", async ({ page }) => {
+      const unknown = await page.evaluate(async () => {
+        const { ZONES, COOP_ENCOUNTERS, ITEMS } = await import("/src/game-data.js");
+        const known = new Set(ITEMS.map(entry => entry.id));
+        return [...ZONES, ...COOP_ENCOUNTERS]
+          .flatMap(place => place.reward.filter(id => !known.has(id)).map(id => `${place.id}: ${id}`));
+      });
+      expect(unknown).toEqual([]);
+    });
+
     test("charges gold for all studies (10 po general, 15 po elemental, 20 po mana) and disables unaffordable ones", async ({ page }) => {
       await startNewRun(page);
       await patchSave(page, save => {
