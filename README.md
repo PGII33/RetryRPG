@@ -78,6 +78,14 @@ Les métiers sont accessibles une fois débloqués et ne possèdent pas d'évolu
 
 ---
 
+## Interface
+
+* **Bandeau d'état** : nom, âge et espérance de vie, PV, mana, or et maladies restent visibles depuis tous les onglets, même en faisant défiler la page.
+* **Navigation** : les onglets sont regroupés par usage — *Personnage* (Résumé, Classes / métiers, Stats combat), *Agir* (Actions, Combat), *Possessions* (Équipement & Inventaire, Commerce) et *Lignée* (Héritage).
+* **Sauvegarde** : **Exporter** et **Importer** permettent de transférer une partie sous forme de fichier JSON. Une confirmation est demandée avant de remplacer une partie existante.
+
+---
+
 ## Actions et activités
 
 Toutes les activités sont regroupées dans l'onglet principal **Actions**, divisé en quatre sous-onglets visibles (**Études**, **Entraînement**, **Travailler**, **Se reposer**), tandis que l'exploration des zones est intégrée à l'onglet **Combat** :
@@ -112,7 +120,7 @@ Toutes les activités sont regroupées dans l'onglet principal **Actions**, divi
 
 Chaque maîtrise d'arme, affinité élémentaire, classe, métier et technique conserve le **meilleur rang atteint** au cours des vies passées. Chaque niveau historique au-dessus de *Débutant* dans une classe, un métier ou *Maîtrise du temps* ajoute **+0,5 an d'espérance de vie**.
 
-Une mort (vieillissement, maladie ou combat) clôt la génération et archive le personnage dans l'historique. Le bouton **Terminer sa vie** permet de mettre fin volontairement à la génération en cours pour en démarrer une nouvelle.
+Une mort (vieillissement, maladie ou combat) clôt la génération et archive le personnage dans l'historique. Le bouton **Terminer sa vie** permet, après confirmation, de mettre fin volontairement à la génération en cours pour en démarrer une nouvelle.
 
 ---
 
@@ -135,7 +143,8 @@ Installer les dépendances et lancer la suite de tests Playwright :
 ```bash
 npm install
 npx playwright install chromium
-npm test
+npm test                    # Suite complète
+npm run test:architecture   # Règles d'architecture seules (quelques secondes)
 ```
 
 Le workflow `.github/workflows/pages.yml` exécute les tests sur chaque *pull request* et chaque *push* sur `main`, puis déploie automatiquement le site sur **GitHub Pages** (`Pages > Build and deployment > Source : GitHub Actions`). Tous les chemins d'importation et d'assets sont relatifs pour fonctionner sous un sous-chemin `/<nom-du-projet>/`.
@@ -144,46 +153,75 @@ Le workflow `.github/workflows/pages.yml` exécute les tests sur chaque *pull re
 
 ## Organisation du code
 
+Le code est découpé en couches ; une couche n'importe jamais celle du dessus (règles détaillées dans [AGENTS.md](AGENTS.md)).
+
 ```text
 ├── AGENTS.md                   # Guide d'architecture, conventions et règles métier
-├── index.html                  # Point d'entrée HTML et structure des écrans
-├── styles.css                  # Feuille de styles globale
-├── app.js                      # Point d'entrée JS, écouteurs d'événements et démarrage
-├── package.json                # Dépendances et script Playwright
+├── index.html                  # Structure des écrans, fenêtre de confirmation et zone de notifications
+├── styles.css                  # Feuille de styles globale, organisée par sections
+├── app.js                      # Démarrage et correspondance entre boutons `data-*` et actions
+├── package.json                # Dépendances et scripts
 ├── playwright.config.js        # Configuration des tests navigateur
+├── docs/agents/                # Configuration des agents (tickets, labels, documentation)
 ├── src/
+│   │  # 1. Données et services de base
 │   ├── game-data.js            # Catalogue statique (classes, métiers, objets, attaques, zones, alliés)
-│   ├── game-helpers.js         # Utilitaires purs et lecture des améliorations/inventaire
-│   ├── status-config.js        # Configuration des altérations d'état en combat
-│   ├── storage.js              # Persistance localStorage et gestion d'erreurs
-│   ├── state.js                # État global (save, combat, onglets) et normalisation des sauvegardes
-│   ├── progression.js          # Calculs de rangs, maîtrises, héritage, passifs et scalings d'attaques
+│   ├── status-config.js        # Configuration des altérations d'état
+│   ├── catalog.js              # Recherche par identifiant dans les catalogues et décompte des reliques
+│   ├── format.js               # Formatage des nombres, de l'or, des bonus et échappement HTML
+│   ├── feedback.js             # Notifications empilées et fenêtre de confirmation
+│   ├── render.js               # Pont permettant à la logique de demander un rendu
+│   ├── storage.js              # Persistance localStorage, export et lecture des fichiers importés
+│   ├── stock.js                # Tirage et normalisation des stocks du commerce et des mercenaires
+│   │  # 2. État et règles
+│   ├── progression.js          # Rangs, maîtrises, héritage, lignées de classes et scalings d'attaques
+│   ├── state.js                # État global et normalisation des sauvegardes
+│   ├── game-helpers.js         # Améliorations d'objets et décomptes d'inventaire
 │   ├── formulas.js             # Statistiques totales, espérance de vie et rendement du travail
-│   ├── activities.js           # Filtrage des études, entraînements et activités de métier
-│   ├── economy.js              # Commerce, mercenaires, élémentaires, équipement et alchimie
-│   ├── actions.js              # Logique des actions, vieillissement, classes/métiers et fin de vie
+│   ├── activities.js           # Études, entraînements, repos, prérequis de classes, d'objets et de zones
+│   ├── jobs.js                 # Règles de métier : coûts, récoltes, chances de pari, archives, élixirs
+│   ├── work-activities.js      # Liste des actions de travail proposées au personnage
+│   │  # 3. Actions de jeu
+│   ├── gains.js                # Journal, gains de statistiques et d'XP, déblocages
+│   ├── character.js            # Classe, métier, attaques équipées et alliés sélectionnés
+│   ├── economy.js              # Commerce, mercenaires, élémentaires, équipement et consommables
+│   ├── lifecycle.js            # Naissance, passage des années, maladies et mort
+│   ├── work.js                 # Exécution des actions de travail
+│   ├── actions.js              # Point d'entrée des actions (études, entraînement, repos, exploration)
+│   ├── save-import.js          # Import d'une sauvegarde avec confirmation et restauration en cas d'échec
+│   ├── coop.js                 # Signalisation manuelle WebRTC, snapshots et messages Coop
 │   ├── combat-statuses.js      # Normalisation, application et décrémentation des altérations d'état
-│   ├── combat-units.js         # Instanciation des créatures, alliés, élémentaires et invités Coop
+│   ├── combat-units.js         # État initial d'un combat, créatures, alliés et synchronisation
 │   ├── combat-damage.js        # Résolution des stats d'attaque, dégâts et riposte de Citadelle
-│   ├── combat-engine.js        # File d'attente par vitesse, exécution des tours, IA et ciblage
+│   ├── combat-queue.js         # File d'attente ordonnée par vitesse
+│   ├── combat-ai.js            # Choix automatiques des alliés et des ennemis
+│   ├── combat-attacks.js       # Exécution des attaques alliées et ennemies
+│   ├── combat-engine.js        # Déroulement des tours et commandes du joueur
 │   ├── combat-coop.js          # Rencontres Coop 2v2 et écouteurs WebRTC
 │   ├── combat.js               # Point d'entrée public du combat (startCombat, finishCombat)
-│   ├── coop.js                 # Signalisation manuelle WebRTC, snapshots et messages Coop
-│   ├── ui.js                   # Orchestration du rendu global (création, jeu, mort)
-│   ├── ui-shared.js            # Composants HTML réutilisables (cartes d'action, zones, attaques)
-│   ├── ui-actions.js           # Rendu des onglets Actions et Classes / métiers
-│   ├── ui-inventory.js         # Rendu des onglets Commerce et Équipement & Inventaire
-│   ├── ui-combat.js            # Rendu des onglets Combat, alliés et Stats combat
-│   └── ui-legacy.js            # Rendu de l'onglet Héritage
+│   │  # 4. Interface
+│   ├── ui.js                   # Écrans, navigation et orchestration du rendu
+│   ├── ui-dom.js               # Conservation du focus et des sections dépliées entre deux rendus
+│   ├── ui-shared.js            # Composants HTML réutilisables (jauges, cartes d'action, zones)
+│   ├── ui-attacks.js           # Cartes et détails des attaques
+│   ├── ui-summary.js           # Bandeau d'état, Résumé et bilan de fin de vie
+│   ├── ui-actions.js           # Onglets Actions et Classes / métiers
+│   ├── ui-inventory.js         # Onglets Commerce et Équipement & Inventaire
+│   ├── ui-combat.js            # Onglet Combat et combat en cours
+│   ├── ui-coop.js              # Panneau de connexion Coop 2v2
+│   ├── ui-stats.js             # Onglet Stats combat (attaques, statistiques, maîtrises)
+│   └── ui-legacy.js            # Onglet Héritage
 └── tests/
-    ├── game.spec.js            # Point d'entrée de la suite Playwright
-    ├── helpers/
-    │   └── test-utils.js       # Utilitaires de test (reset, patchSave, startNewRun)
+    ├── game.spec.js            # Enregistre les suites de jeu
+    ├── helpers/test-utils.js   # Utilitaires de test (resetBrowserSave, patchSave, startNewRun, endLife)
     └── suites/
-        ├── actions-economy.js  # Tests actions, entraînements, forgeron, commerce et inventaire
-        ├── classes-jobs.js     # Tests classes, évolutions, équipements de départ et métiers
-        ├── combat-statuses.js  # Tests combat, emplacements d'attaques et altérations d'état
-        ├── lifecycle-ui.js     # Tests cycle de vie, sauvegarde et rendu UI
-        ├── progression-legacy.js # Tests héritage, progression historique et migration
-        └── unlocks-all.js      # Vérification exhaustive de tous les déblocages
+        ├── architecture.spec.js        # Cycles d'imports, couches, taille des modules, documentation
+        ├── save-import-export.spec.js  # Export, import et validation des sauvegardes
+        ├── actions-economy.js          # Actions, entraînements, forgeron, commerce et inventaire
+        ├── classes-jobs.js             # Classes, évolutions, équipements de départ et métiers
+        ├── combat-statuses.js          # Combat, emplacements d'attaques et altérations d'état
+        ├── lifecycle-ui.js             # Cycle de vie, sauvegarde et rendu
+        ├── progression-legacy.js       # Héritage, progression historique et migration
+        ├── ui-feedback.js              # Navigation, confirmations, notifications et accessibilité
+        └── unlocks-all.js              # Vérification exhaustive de tous les déblocages
 ```

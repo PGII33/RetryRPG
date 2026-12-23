@@ -1,13 +1,15 @@
-import { GAME_CONFIG, STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, ATTACKS, CLASSES, ITEMS, COMPANIONS, ELEMENTALS, emptyMastery, TECHNIQUE_IDS  } from "./game-data.js";
+import { GAME_CONFIG, STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, ATTACKS, CLASSES, COMPANIONS, ELEMENTALS, emptyMastery, TECHNIQUE_IDS } from "./game-data.js";
+import { normalizeCompanionShopStock, normalizeShopStock, rollCompanionShopStock, rollShopStock } from "./stock.js";
+import { item } from "./catalog.js";
 import { loadSave, saveGame } from "./storage.js";
-import { heritageProgress, ensureClassAttack } from "./progression.js";
+import { heritageProgress, ensureClassAttack, classLineage } from "./progression.js";
 
 export function newLegacy() {
   return {
     deaths: 0,
     abandoned: 0,
     totalActions: 0,
-    bestAge: 16,
+    bestAge: GAME_CONFIG.START_AGE,
     goldEarned: 0,
     unlockedClasses: ["none"],
     unlockedJobs: ["none"],
@@ -28,7 +30,7 @@ export function defaultSave() {
 
 export function newRun() {
   return {
-    age: 16,
+    age: GAME_CONFIG.START_AGE,
     actions: 0,
     gold: 40,
     hp: 100,
@@ -116,13 +118,7 @@ export function normalizeRun(r) {
   if (Array.isArray(r.classHistory)) {
     const withParents = [];
     for (const id of [...r.classHistory, ...(r.classId && r.classId !== "none" ? [r.classId] : [])]) {
-      const chain = [];
-      let cur = id;
-      while (cur && cur !== "none" && CLASSES[cur]) {
-        chain.unshift(cur);
-        cur = CLASSES[cur].parent;
-      }
-      chain.forEach(c => {
+      classLineage(id).forEach(c => {
         if (!withParents.includes(c)) withParents.push(c);
       });
     }
@@ -282,7 +278,7 @@ export function grantRunItem(id, amount = 1, { countAsFound = true } = {}) {
   const r = save.run;
   if (!r || !id || amount <= 0) return;
   addItem(id, amount);
-  const entry = ITEMS.find(it => it.id === id);
+  const entry = item(id);
   if (countAsFound) {
     r.itemsFound = (r.itemsFound || 0) + amount;
   }
@@ -310,75 +306,11 @@ export function equippedBonuses() {
   if (!save.run?.equipment) return out;
   Object.values(save.run.equipment).forEach(id => {
     const lvl = save.legacy?.itemUpgrades?.[id] || 0;
-    const it = ITEMS.find(entry => entry.id === id);
+    const it = item(id);
     Object.entries(it?.bonus || {}).forEach(([k, val]) => {
       const upgraded = lvl > 0 ? +(val * (1 + lvl * 0.1)).toFixed(2) : val;
       out[k] = +((out[k] || 0) + upgraded).toFixed(2);
     });
   });
   return out;
-}
-
-export function rollCompanionShopStock(
-  unlockedIds = [],
-  maxSlots = GAME_CONFIG.COMPANION_SHOP_SLOTS
-) {
-  const pool = COMPANIONS
-    .filter(c => !unlockedIds.includes(c.id))
-    .map(c => c.id);
-  const selected = [];
-  while (pool.length > 0 && selected.length < maxSlots) {
-    const idx = Math.floor(Math.random() * pool.length);
-    selected.push(pool.splice(idx, 1)[0]);
-  }
-  return selected;
-}
-
-function normalizeCompanionShopStock(stock, unlockedIds = []) {
-  if (!Array.isArray(stock)) {
-    return rollCompanionShopStock(unlockedIds);
-  }
-  return [...new Set(
-    stock.filter(id => COMPANIONS.some(c => c.id === id) && !unlockedIds.includes(id))
-  )].slice(0, GAME_CONFIG.COMPANION_SHOP_SLOTS);
-}
-
-// Supprimer :
-// const DEFAULT_SHOP_ITEMS = ["iron-sword", "leather-hood", "health-potion", "old-gem"];
-
-export function eligibleShopItems() {
-  return ITEMS.filter(i => i.price && (i.kind !== "special" || i.shopEligible) && !i.craft_only);
-}
-
-export function createRandomShopEntry(candidates = eligibleShopItems()) {
-  if (!candidates.length) return null;
-  const chosen = candidates[Math.floor(Math.random() * candidates.length)];
-  return { id: chosen.id, sold: false };
-}
-
-export function rollShopStock(
-  count = GAME_CONFIG.BASE_SHOP_SLOTS,
-  candidates = eligibleShopItems()
-) {
-  const nextStock = [];
-  if (!candidates.length || count <= 0) return nextStock;
-  for (let i = 0; i < count; i++) {
-    const entry = createRandomShopEntry(candidates);
-    if (entry) nextStock.push(entry);
-  }
-  return nextStock;
-}
-
-function normalizeShopStock(stock, count = GAME_CONFIG.BASE_SHOP_SLOTS) {
-  if (!Array.isArray(stock) || !stock.length) {
-    return rollShopStock(count);
-  }
-  const normalized = stock
-    .map(entry =>
-      typeof entry === "string"
-        ? { id: entry, sold: false }
-        : { id: entry?.id, sold: Boolean(entry?.sold) }
-    )
-    .filter(entry => typeof entry.id === "string" && ITEMS.some(i => i.id === entry.id));
-  return normalized.length ? normalized : rollShopStock(count);
 }

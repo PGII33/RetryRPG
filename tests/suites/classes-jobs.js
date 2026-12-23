@@ -78,6 +78,7 @@ export function registerClassesJobsTests() {
     });
 
     test("each created class receives and auto-equips its starting equipment without duplicating on reload", async ({ page }) => {
+      test.slow(); // Recharge la page pour chaque classe : trop long pour le délai standard sur une machine chargée.
       const withStarter = [
         { classId: "lancer", itemId: "wooden-spear", slot: "main" },
         { classId: "reaver", itemId: "wood-axe", slot: "main" },

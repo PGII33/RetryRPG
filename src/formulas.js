@@ -1,5 +1,5 @@
-import { CLASSES, JOBS, STATS, STAT_LABELS, PASSIVE_LABELS, WEAPONS, ELEMENTS, MASTERY_DOMAINS } from "./game-data.js";
-import { fmtNumber, statName } from "./game-helpers.js";
+import { GAME_CONFIG, CLASSES, JOBS, PASSIVE_LABELS, WEAPONS, ELEMENTS, MASTERY_DOMAINS } from "./game-data.js";
+import { fmtNumber, statName } from "./format.js";
 import { save, equippedBonuses } from "./state.js";
 import { level, heritageProgress, heritageAcquired, skillLevelBonuses, classPassiveBonuses } from "./progression.js";
 
@@ -19,7 +19,7 @@ export function historicalClassJobLevels() {
 
 export function lifeExpectancy() {
   const timeBonus = historicalLevel("timeMastery") * (MASTERY_DOMAINS.timeMastery?.passive?.lifeExpectancy || 0.5);
-  return +(30 + historicalClassJobLevels() * 0.5 + timeBonus).toFixed(2);
+  return +(GAME_CONFIG.BASE_LIFE_EXPECTANCY + historicalClassJobLevels() * 0.5 + timeBonus).toFixed(2);
 }
 
 export function growthXp(base, domainId) {
@@ -46,6 +46,13 @@ export function recordLegacyMasteries(run) {
       { level: domain.lastLevel, bestXp: domain.lastXp, values: { ...domain.permanent } }
     ])
   );
+}
+
+/** Recalcule les bonus permanents de chaque domaine à partir du meilleur rang historique. */
+export function refreshHeritageBonuses() {
+  Object.entries(save.legacy.heritageDomains).forEach(([id, domain]) => {
+    if (domain.lastLevel > 0) domain.permanent = heritageAcquired(id, domain.lastLevel);
+  });
 }
 
 export function inheritedBonuses() {

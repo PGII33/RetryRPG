@@ -1,7 +1,10 @@
-import { ATTACKS, COOP_ENCOUNTERS } from "./game-data.js";
-import { notify, item, itemName } from "./game-helpers.js";
-import { save, combat, setCombat, persist, runState, addItem } from "./state.js";
-import { gainClassXp, die, log } from "./actions.js";
+import { COOP_ENCOUNTERS } from "./game-data.js";
+import { attackById } from "./catalog.js";
+import { notify, warn } from "./feedback.js";
+import { itemName } from "./game-helpers.js";
+import { save, combat, setCombat, persist, runState, grantRunItem } from "./state.js";
+import { gainClassXp, log } from "./gains.js";
+import { die } from "./lifecycle.js";
 import {
   coopState,
   registerCoopHandlers,
@@ -10,26 +13,22 @@ import {
   sendCoopState,
   isCoopConnected
 } from "./coop.js";
-import { renderGame } from "./ui.js";
+import { renderGame } from "./render.js";
 import {
   attachCombatGetters,
+  createCombat,
   instantiateCreature,
   buildPlayerAlly,
   buildGuestAlly,
   syncGuestRunFromRemoteCombat
 } from "./combat-units.js";
-import {
-  buildTurnQueue,
-  advanceTurnQueue,
-  chooseAutoAttackForAlly,
-  executeAllyAttack,
-  resolveRound
-} from "./combat-engine.js";
+import { buildTurnQueue } from "./combat-queue.js";
+import { advanceTurnQueue, resolveRound, resumeWithAutomaticTurn } from "./combat-engine.js";
 
 export function startCoopCombat(encounterId) {
   if (combat) return;
   if (coopState.role !== "host" || !isCoopConnected()) {
-    return notify("Connexion Coop 2v2 requise pour lancer le combat.");
+    return warn("Connexion Coop 2v2 requise pour lancer le combat.");
   }
   const enc = COOP_ENCOUNTERS.find(e => e.id === encounterId) || COOP_ENCOUNTERS[0];
   if (!enc) return;
@@ -37,23 +36,13 @@ export function startCoopCombat(encounterId) {
   const allies = [buildPlayerAlly(r), buildGuestAlly(coopState.remoteSnapshot)];
   const enemies = enc.enemies.map((cid, idx) => instantiateCreature(cid, idx, enc.hpScale || 1));
 
-  const combatObj = attachCombatGetters({
+  const combatObj = createCombat({
     zone: { id: enc.id, name: enc.name, difficulty: enc.difficulty, reward: enc.reward },
-    isCoop: true,
     coopEncounterId: enc.id,
     allies,
     enemies,
-    selectedTarget: 0,
-    turn: 1,
-    turnQueue: [],
-    queueIndex: 0,
-    waitingForAllyIndex: null,
-    isStepping: false,
     stepDelayMs: 400,
-    actingId: null,
-    lastTargetId: null,
-    log: [`Combat Coop 2v2 : ${enc.name} ! ${allies[0].name} et ${allies[1].name} affrontent ${enemies.map(e => e.name).join(" & ")}.`],
-    finished: false
+    log: [`Combat Coop 2v2 : ${enc.name} ! ${allies[0].name} et ${allies[1].name} affrontent ${enemies.map(e => e.name).join(" & ")}.`]
   });
   buildTurnQueue(combatObj);
   setCombat(combatObj);
@@ -76,7 +65,7 @@ registerCoopHandlers({
   onGuestAction(msg) {
     if (coopState.role !== "host" || !combat || combat.finished || !combat.isCoop) return;
     if (combat.waitingForAllyIndex !== 1) return;
-    const a = ATTACKS.find(x => x.id === msg.attackId);
+    const a = attackById(msg.attackId);
     if (!a) return;
     if (Number.isInteger(msg.targetIndex) && combat.enemies[msg.targetIndex]?.hp > 0) {
       combat.selectedTarget = msg.targetIndex;
@@ -91,13 +80,7 @@ registerCoopHandlers({
     sendCoopState(combat);
     renderGame();
     if (ally.auto && !combat.isStepping && combat.waitingForAllyIndex === 1) {
-      combat.waitingForAllyIndex = null;
-      const { attack, targetIndex } = chooseAutoAttackForAlly(1);
-      executeAllyAttack(1, attack, targetIndex);
-      if (combat && !combat.finished) {
-        combat.queueIndex += 1;
-        advanceTurnQueue(false);
-      }
+      resumeWithAutomaticTurn(combat, 1);
     }
   },
   onFinish(info) {
@@ -107,15 +90,12 @@ registerCoopHandlers({
     if (info.win) {
       r.statuses = [];
       (info.items || []).forEach(id => {
-        addItem(id);
-        r.itemsFound++;
-        if (item(id)?.kind === "material") r.materials++;
-        if (item(id)?.kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
+        grantRunItem(id);
       });
       const gainedNames = (info.items || []).map(id => `${itemName(id)} x1`).join(", ");
       const xp = info.classXp ? gainClassXp(info.classXp) : 0;
       log(`Coop 2v2 remportée (${info.encounterName}) : ${gainedNames}${xp ? ` ; +${xp} XP de classe` : ""}.`);
-      notify(`Victoire Coop ! ${gainedNames}`);
+      notify(`Victoire Coop ! ${gainedNames}`, "success");
       const updatedSnap = createPlayerSnapshot();
       if (updatedSnap) sendCoopMessage({ type: "HELLO", snapshot: updatedSnap });
       setCombat(null);

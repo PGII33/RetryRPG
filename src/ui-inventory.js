@@ -1,5 +1,7 @@
 import { GAME_CONFIG, ELEMENTS, CLASSES, SLOTS, COMPANIONS, ELEMENTALS } from "./game-data.js";
-import { esc, fmtBonuses, fmtGold, fmtNumber, item, itemName, itemBonuses, statName } from "./game-helpers.js";
+import { companionById, item } from "./catalog.js";
+import { esc, fmtBonuses, fmtGold, fmtNumber, statName } from "./format.js";
+import { itemBonuses, itemName } from "./game-helpers.js";
 import { save, qty } from "./state.js";
 import { totals } from "./formulas.js";
 import { elementalStats } from "./progression.js";
@@ -30,7 +32,7 @@ export function marketMarkup() {
   const offeredCompanions = (r.companionShopStock || [])
     .filter(id => !unlocked.includes(id))
     .slice(0, GAME_CONFIG.COMPANION_SHOP_SLOTS)
-    .map(id => COMPANIONS.find(c => c.id === id))
+    .map(id => companionById(id))
     .filter(Boolean);
 
   const companionRefreshYears = GAME_CONFIG.COMPANION_SHOP_REFRESH_YEARS;
@@ -113,17 +115,34 @@ export function marketCard(entry, index = 0) {
   return `<article class="item-card"><header><strong>${itemName(i.id)}</strong><span class="price">${fmtGold(i.price, "or")}</span></header><small class="muted">${i.rarity} · ${kindDesc}</small>${equipDetails}${statsBonus}${descInfo}<small class="muted">Possédé : ${fmtNumber(owned)} · Revente : ${fmtGold(i.sell, "or")}</small><button class="mini-button" data-buy="${index}" ${disabled ? "disabled" : ""}>Acheter</button></article>`;
 }
 
-export function equipmentMarkup() {
-  return `<div class="panel"><h2>Équipement · 9 emplacements</h2><p class="muted">Les prérequis sont exclusivement statistiques. Les bonus sont recalculés immédiatement.</p><div class="item-grid">${Object.entries(SLOTS).map(([slot, name]) => {
-    const id = save.run.equipment[slot];
-    const i = item(id);
-    return `<article class="item-card"><header><strong>${name}</strong>${i ? '<span class="tag">Équipé</span>' : ""}</header><small class="muted">Emplacement : ${name}</small><p>${i ? `<b>${itemName(i.id)}</b><br>${fmtBonuses(itemBonuses(i))}` : "Aucun objet équipé"}</p>${i ? `<button class="mini-button" data-equip="${i.id}">Retirer</button>` : ""}</article>`;
-  }).join("")}</div></div>`;
+function equipmentSlotMarkup(slot, name) {
+  const equipped = item(save.run.equipment[slot]);
+  if (!equipped) {
+    return `<article class="item-card is-empty"><header><strong>${name}</strong></header><p>Aucun objet équipé</p></article>`;
+  }
+  return `<article class="item-card"><header><strong>${name}</strong><span class="tag">Équipé</span></header><p><b>${itemName(equipped.id)}</b><br>${fmtBonuses(itemBonuses(equipped))}</p><button class="secondary-button mini-button" type="button" data-equip="${equipped.id}">Retirer</button></article>`;
 }
 
+export function equipmentMarkup() {
+  const slots = Object.entries(SLOTS).map(([slot, name]) => equipmentSlotMarkup(slot, name)).join("");
+  return `<div class="panel"><h2>Équipement</h2><p class="muted">Les prérequis sont exclusivement statistiques. Les bonus sont recalculés immédiatement.</p><div class="item-grid slot-grid">${slots}</div></div>`;
+}
+
+const INVENTORY_GROUPS = [
+  ["Équipements", ["equipment"]],
+  ["Consommables", ["consumable"]],
+  ["Objets spéciaux et de valeur", ["special", "valuable"]],
+  ["Matériaux et ingrédients", ["material", "ingredient"]]
+];
+
 export function inventoryMarkup() {
-  const ids = Object.keys(save.run.inventory);
-  return `<div class="panel"><h2>Inventaire</h2><p class="muted">Or en poche : <b>${fmtGold(save.run.gold || 0)}</b> · Équipements et objets de valeur peuvent être possédés en plusieurs exemplaires. Les consommables sont utilisés selon leur quantité.</p><div class="item-grid">${ids.length ? ids.map(id => inventoryCard(item(id), qty(id))).join("") : '<p class="empty">Inventaire vide.</p>'}</div></div>`;
+  const owned = Object.keys(save.run.inventory).map(item).filter(Boolean);
+  const groups = INVENTORY_GROUPS.map(([title, kinds]) => {
+    const entries = owned.filter(entry => kinds.includes(entry.kind));
+    if (!entries.length) return "";
+    return `<section class="category"><h3>${title}</h3><div class="item-grid">${entries.map(entry => inventoryCard(entry, qty(entry.id))).join("")}</div></section>`;
+  }).join("");
+  return `<div class="panel"><h2>Inventaire</h2>${groups || '<p class="empty">Inventaire vide.</p>'}</div>`;
 }
 
 export function inventoryCard(i, count) {

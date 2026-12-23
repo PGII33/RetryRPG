@@ -1,8 +1,11 @@
 {
   "name": "retry-rpg",
   "private": true,
+  "type": "module",
   "scripts": {
-    "test": "playwright test"
+    "start": "python3 -m http.server 8080",
+    "test": "playwright test",
+    "test:architecture": "playwright test architecture"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1"

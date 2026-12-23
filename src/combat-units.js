@@ -1,4 +1,5 @@
-import { CREATURES, COMPANIONS, ELEMENTALS } from "./game-data.js";
+import { CREATURES } from "./game-data.js";
+import { companionById, elementalById } from "./catalog.js";
 import { save } from "./state.js";
 import { totals } from "./formulas.js";
 import { elementalStats } from "./progression.js";
@@ -16,6 +17,28 @@ export function attachCombatGetters(c) {
     });
   }
   return c;
+}
+
+/** Construit l'état initial d'un combat solo ou coopératif. */
+export function createCombat({ zone, allies, enemies, log, coopEncounterId = null, stepDelayMs = 500 }) {
+  return attachCombatGetters({
+    zone,
+    isCoop: Boolean(coopEncounterId),
+    coopEncounterId,
+    allies,
+    enemies,
+    selectedTarget: 0,
+    turn: 1,
+    turnQueue: [],
+    queueIndex: 0,
+    waitingForAllyIndex: null,
+    isStepping: false,
+    stepDelayMs,
+    actingId: null,
+    lastTargetId: null,
+    log,
+    finished: false
+  });
 }
 
 export function instantiateCreature(creatureId, index = 0, hpScale = 1) {
@@ -84,10 +107,6 @@ export function enemiesForZone(zone) {
   ];
 }
 
-export function enemyFor(zone) {
-  return enemiesForZone(zone)[0];
-}
-
 export function buildPlayerAlly(run) {
   const tot = totals();
   const auto = Boolean(run.allyAutoModes?.player);
@@ -111,7 +130,7 @@ export function buildPlayerAlly(run) {
 }
 
 export function buildCompanionAlly(compId, index, run) {
-  const c = COMPANIONS.find(x => x.id === compId);
+  const c = companionById(compId);
   if (!c) return null;
   const savedAuto = run.allyAutoModes?.[c.id];
   return {
@@ -136,7 +155,7 @@ export function buildCompanionAlly(compId, index, run) {
 
 export function buildElementalAlly(elemOrId, index, run) {
   const elemental = typeof elemOrId === "string"
-    ? ELEMENTALS.find(x => x.id === elemOrId)
+    ? elementalById(elemOrId)
     : elemOrId;
   if (!elemental) return null;
   const stats = elementalStats(elemental, run);

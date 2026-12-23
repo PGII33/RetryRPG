@@ -35,3 +35,9 @@ export async function disableRandomEvents(page, value = 0.99) {
     Math.random = () => v;
   }, value);
 }
+
+/** Met fin à la vie en cours en validant la fenêtre de confirmation. */
+export async function endLife(page) {
+  await page.getByRole("button", { name: "Terminer sa vie" }).click();
+  await page.locator("#confirm-dialog [data-dialog-confirm]").click();
+}

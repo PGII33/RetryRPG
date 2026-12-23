@@ -1,6 +1,6 @@
 import { WEAPONS, RES_KEYS } from "./game-data.js";
 import { ENEMY_STATUS_EFFECTS, PLAYER_STATUS_EFFECTS } from "./status-config.js";
-import { countPlayerRelics } from "./game-helpers.js";
+import { countPlayerRelics } from "./catalog.js";
 import { save } from "./state.js";
 import { totals, inheritedBonuses, inheritedDomainBonuses, lifeExpectancy } from "./formulas.js";
 import { archiveMasteryTotalLevel, attackAvailability, attackMasteryStats, computeLifeExpectancyBonus, hasClassInHistory, scaledAllyCost } from "./progression.js";

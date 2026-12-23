@@ -1,5 +1,5 @@
-import { ATTACKS, COOP_ENCOUNTERS } from "./game-data.js";
-import { item, countPlayerRelics } from "./game-helpers.js";
+import { COOP_ENCOUNTERS } from "./game-data.js";
+import { attackById, countPlayerRelics, item } from "./catalog.js";
 import { runState } from "./state.js";
 import { totals, inheritedBonuses, lifeExpectancy } from "./formulas.js";
 import { attackAvailability, attackMasteryStats, archiveMasteryTotalLevel } from "./progression.js";
@@ -106,7 +106,7 @@ export function createPlayerSnapshot() {
   const attackList = equipped.length ? equipped : ["punch"];
   const attackDetails = {};
   attackList.forEach(id => {
-    const a = ATTACKS.find(x => x.id === id);
+    const a = attackById(id);
     if (!a) return;
     const stats = attackMasteryStats(r, a);
     const cost = Math.max(0, Math.ceil(stats.mana * (1 - (inh.manaEfficiency || 0) / 100)));
@@ -321,13 +321,6 @@ export async function joinHostSession(offerCode) {
   }
   emitStatusChange();
   return coopState.localCode;
-}
-
-export function setSelectedCoopEncounter(id) {
-  if (COOP_ENCOUNTERS.some(e => e.id === id)) {
-    coopState.selectedEncounterId = id;
-    emitStatusChange();
-  }
 }
 
 export function isCoopConnected() {

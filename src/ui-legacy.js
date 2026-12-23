@@ -1,5 +1,5 @@
 import { CLASSES, JOBS, STATS, WEAPONS, ELEMENTS, MASTERY_DOMAINS, MASTERY_LEVELS, MASTERY_XP, TECHNIQUE_IDS } from "./game-data.js";
-import { esc, fmtNumber } from "./game-helpers.js";
+import { esc, fmtNumber } from "./format.js";
 import { save } from "./state.js";
 import { fmtPassiveValues } from "./formulas.js";
 import { inheritedStartingLevel } from "./progression.js";
@@ -93,7 +93,7 @@ export function masteryRows(precomputedEntries = null) {
 export function characterHistoryMarkup() {
   const characters = save.legacy.characters || [];
   if (!characters.length) return '<p class="empty">Les personnages terminés apparaîtront ici.</p>';
-  return `<table><thead><tr><th>Personnage</th><th>Statistiques principales</th><th>Classe / métier</th><th>Fin</th></tr></thead><tbody>${characters
+  return `<div class="table-wrap"><table><thead><tr><th>Personnage</th><th>Statistiques principales</th><th>Classe / métier</th><th>Fin</th></tr></thead><tbody>${characters
     .map(
       c => `<tr><td>${esc(c.name)}</td><td>${STATS.map(([id, name]) => {
         const eqBonus = c.equippedBonuses?.[id] || 0;
@@ -103,60 +103,62 @@ export function characterHistoryMarkup() {
         JOBS[c.jobId]?.name || "Sans métier"
       } (${c.jobLevel})</td><td>${c.age} ans${c.causeCategory ? `<br><span class="muted">${esc(c.causeCategory)}</span>` : ""}</td></tr>`
     )
-    .join("")}</tbody></table>`;
+    .join("")}</tbody></table></div>`;
+}
+
+const TYPE_OPTIONS = [
+  ["all", "Tous les types"],
+  ["technique", "Techniques"],
+  ["affinity", "Affinités"],
+  ["weapon", "Armes"],
+  ["job", "Métiers"],
+  ["class", "Classes"]
+];
+const SORT_OPTIONS = [
+  ["rank", "Niveau de maîtrise"],
+  ["type", "Type d'héritage"],
+  ["name", "Nom (A-Z)"]
+];
+
+function filterSelect(key, options) {
+  return `<select data-legacy-filter="${key}">${options.map(([value, label]) =>
+    `<option value="${value}" ${String(legacyUiState[key]) === value ? "selected" : ""}>${esc(label)}</option>`
+  ).join("")}</select>`;
 }
 
 export function legacyMarkup() {
   const allAcquired = acquiredHeritageEntries();
   const filtered = filterAndSortHeritage(allAcquired);
-  const rankOptions = MASTERY_LEVELS
-    .map((label, idx) =>
-      idx > 0 ? `<option value="${idx}" ${String(legacyUiState.rank) === String(idx) ? "selected" : ""}>${esc(label)}</option>` : ""
-    )
-    .join("");
+  const ranks = [["all", "Tous les rangs"], ...MASTERY_LEVELS.map((label, rank) => [String(rank), label]).slice(1)];
 
   return `
     <div class="panel">
       <h2>Héritage évolutif <span class="muted">(${filtered.length} / ${allAcquired.length})</span></h2>
       <p class="muted">Chaque domaine conserve le meilleur rang atteint au cours des vies précédentes. Les effets affichés correspondent à ce meilleur rang.</p>
 
-      <div class="legacy-controls" style="display:flex; flex-wrap:wrap; gap:0.6rem; align-items:center; margin:0.75rem 0 1rem;">
-        <label>Type :
-          <select data-legacy-filter="type">
-            <option value="all" ${legacyUiState.type === "all" ? "selected" : ""}>Tous les types</option>
-            <option value="technique" ${legacyUiState.type === "technique" ? "selected" : ""}>Techniques</option>
-            <option value="affinity" ${legacyUiState.type === "affinity" ? "selected" : ""}>Affinités</option>
-            <option value="weapon" ${legacyUiState.type === "weapon" ? "selected" : ""}>Armes</option>
-            <option value="job" ${legacyUiState.type === "job" ? "selected" : ""}>Métiers</option>
-            <option value="class" ${legacyUiState.type === "class" ? "selected" : ""}>Classes</option>
-          </select>
+      <div class="legacy-controls">
+        <label>Type
+          ${filterSelect("type", TYPE_OPTIONS)}
         </label>
 
-        <label>Maîtrise :
-          <select data-legacy-filter="rank">
-            <option value="all" ${legacyUiState.rank === "all" ? "selected" : ""}>Tous les rangs</option>
-            ${rankOptions}
-          </select>
+        <label>Maîtrise
+          ${filterSelect("rank", ranks)}
         </label>
 
-        <label style="display:inline-flex; align-items:center; gap:0.3rem;">
+        <label class="checkbox-label">
           <input type="checkbox" data-legacy-filter="invertRank" ${legacyUiState.invertRank ? "checked" : ""} ${legacyUiState.rank === "all" ? "disabled" : ""}>
           <span>Tout sauf ce rang</span>
         </label>
 
-        <label>Trier par :
-          <select data-legacy-filter="sortBy">
-            <option value="rank" ${legacyUiState.sortBy === "rank" ? "selected" : ""}>Niveau de maîtrise</option>
-            <option value="type" ${legacyUiState.sortBy === "type" ? "selected" : ""}>Type d'héritage</option>
-            <option value="name" ${legacyUiState.sortBy === "name" ? "selected" : ""}>Nom (A-Z)</option>
-          </select>
+        <label>Trier par
+          ${filterSelect("sortBy", SORT_OPTIONS)}
         </label>
 
-        <button type="button" class="mini-button" data-legacy-toggle-dir title="Inverser l'ordre de tri">
+        <button type="button" class="secondary-button mini-button" data-legacy-toggle-dir title="Inverser l'ordre de tri">
           ${legacyUiState.sortDir === "desc" ? "↓ Décroissant" : "↑ Croissant"}
         </button>
 
-        <button type="button" class="mini-button" data-legacy-reset>Réinitialiser</button>
+        <button type="button" class="secondary-button mini-button" data-legacy-reset>Réinitialiser</button>
       </div>
 
       <div class="item-grid">${masteryRows(filtered)}</div>

@@ -1,8 +1,10 @@
-import { CLASSES, JOBS, ZONES, MASTERY_XP } from "./game-data.js";
-import { fmtBonuses, fmtGold, fmtNumber } from "./game-helpers.js";
+import { CLASSES, JOBS, MASTERY_XP } from "./game-data.js";
+import { fmtBonuses, fmtGold, fmtNumber } from "./format.js";
 import { save, activeActionTab } from "./state.js";
-import { masteryText, fmtPassiveValues, masteryDomain } from "./formulas.js";
-import { availableStudies, availableTraining, availableWorkActivities, canChangeClass, REST_OPTIONS } from "./activities.js";
+import { fmtPassiveValues } from "./formulas.js";
+import { masteryDomain, masteryText } from "./progression.js";
+import { REST_OPTIONS, availableStudies, availableTraining, canChangeClass } from "./activities.js";
+import { availableWorkActivities } from "./work-activities.js";
 import { renderActionCard } from "./ui-shared.js";
 
 export const ACTION_SUBTABS = [
@@ -24,7 +26,7 @@ export function studyMarkup() {
 
   return `<div class="panel">
     <h2>Études</h2>
-    <p class="muted">Or en poche : <b>${fmtGold(gold)}</b> · Les études accessibles dépendent de la classe et des connaissances du personnage. Les études magiques sont payantes.</p>
+    <p class="muted">Les études accessibles dépendent de la classe et des connaissances du personnage. Les études magiques sont payantes.</p>
     ${groups.map(([title, studies]) => `<section class="category">
       <h3>${title}</h3>
       <div class="action-grid">
@@ -60,60 +62,50 @@ export function trainingMarkup() {
   return `<div class="panel"><h2>Entraînement</h2><p class="muted">Chaque entraînement d'arme nécessite de posséder une arme correspondante et de remplir les prérequis pour l'équiper. La progression de classe vient des statistiques associées ou des combats.</p><div class="action-grid">${physical ? renderActionCard(physical, "train:physical") : ""}${weapons}${concentration ? renderActionCard(concentration, "train:concentration", `Niveau ${masteryText(save.run.techniqueMastery.concentration)} · héritage : ${fmtPassiveValues(masteryDomain("concentration").passive)}`) : ""}</div></div>`;
 }
 
+function workMarkup() {
+  const cards = availableWorkActivities()
+    .map(activity => renderActionCard(activity, activity.action, activity.extra))
+    .join("");
+  return `<div class="panel"><h2>Travailler</h2><p class="muted">Les revenus et les activités progressent avec la maîtrise du métier.</p><div class="action-grid">${cards}</div></div>`;
+}
+
+function restOptionCard(option) {
+  const canAfford = (save.run.gold || 0) >= option.cost;
+  const missingDisease = option.cureDisease && !save.run.diseases?.length;
+  const effects = [];
+  if (option.cureDisease) effects.push("Guérison garantie");
+  if (option.hp) effects.push(`PV +${option.hp}`);
+  if (option.mana) effects.push(`mana +${option.mana}`);
+  if (missingDisease) effects.push("Aucune maladie active");
+  else if (!canAfford) effects.push("Or insuffisant");
+  return renderActionCard(
+    { ...option, price: fmtGold(option.cost, "or"), disabled: missingDisease || !canAfford },
+    `rest:${option.id}`,
+    effects.join(" · ")
+  );
+}
+
+function restMarkup() {
+  const freeRest = renderActionCard(
+    { name: "Repos réparateur", description: "Récupération gratuite avec une chance de guérison.", price: "Gratuit" },
+    "rest",
+    "PV +18 · mana +12 · 45 % guérison · 1 an"
+  );
+  return `<div class="panel"><h2>Se reposer</h2><p class="muted">Choisissez entre un repos simple gratuit et des soins spécialisés payants.</p><div class="action-grid">${freeRest}${REST_OPTIONS.map(restOptionCard).join("")}</div></div>`;
+}
+
+const ACTION_VIEWS = { study: studyMarkup, training: trainingMarkup, work: workMarkup, rest: restMarkup };
+
 export function actionsMarkup() {
-  const controls = `<div class="subtabs">${ACTION_SUBTABS.map(([id, name]) => `<button class="tab ${activeActionTab === id ? "active" : ""}" data-action-tab="${id}">${name}</button>`).join("")}</div>`;
-  let content = "";
-  if (activeActionTab === "study") content = studyMarkup();
-  else if (activeActionTab === "training") content = trainingMarkup();
-  else if (activeActionTab === "work") {
-    const activities = availableWorkActivities();
-    content = `<div class="panel"><h2>Travailler</h2><p class="muted">Or en poche : <b>${fmtGold(save.run.gold || 0)}</b> · Les revenus et les activités progressent avec la maîtrise du métier.</p><div class="action-grid">${activities.map(activity => renderActionCard(activity, activity.action, activity.extra)).join("")}</div></div>`;
-  } else if (activeActionTab === "rest") {
-    const gold = save.run.gold || 0;
-    const hasDisease = Boolean(save.run.diseases?.length);
+  const controls = ACTION_SUBTABS.map(([id, name]) => {
+    const active = activeActionTab === id;
+    return `<button class="tab ${active ? "active" : ""}" type="button" data-action-tab="${id}"${active ? ' aria-current="true"' : ""}>${name}</button>`;
+  }).join("");
+  return `<div class="subtabs" role="group" aria-label="Types d'actions">${controls}</div>${(ACTION_VIEWS[activeActionTab] || studyMarkup)()}`;
+}
 
-    const freeRestCard = renderActionCard(
-      {
-        name: "Repos réparateur",
-        description: "Récupération gratuite avec une chance de guérison.",
-        price: "Gratuit",
-        gains: {}
-      },
-      "rest",
-      "PV +18 · mana +12 · 45 % guérison · 1 an"
-    );
-
-    const paidRestCards = REST_OPTIONS.map(opt => {
-      const canAfford = gold >= opt.cost;
-      const missingDisease = opt.cureDisease && !hasDisease;
-      const disabled = missingDisease || !canAfford;
-
-      const effectParts = [];
-      if (opt.cureDisease) effectParts.push("Guérison garantie");
-      if (opt.hp) effectParts.push(`PV +${opt.hp}`);
-      if (opt.mana) effectParts.push(`mana +${opt.mana}`);
-
-      if (missingDisease) effectParts.push("Aucune maladie active");
-      else if (!canAfford) effectParts.push("Or insuffisant");
-
-      return renderActionCard(
-        {
-          name: opt.name,
-          description: opt.description,
-          price: fmtGold(opt.cost, "or"),
-          disabled
-        },
-        `rest:${opt.id}`,
-        effectParts.join(" · ")
-      );
-    }).join("");
-
-    content = `<div class="panel"><h2>Se reposer</h2><p class="muted">Or en poche : <b>${fmtGold(gold)}</b> · Choisissez entre un repos simple gratuit ou des soins spécialisés payants.</p><div class="action-grid">${freeRestCard}${paidRestCards}</div></div>`;
-  }
-  else {
-    content = studyMarkup();
-  }
-  return `<div class="panel"><h2>Actions</h2><p class="muted">Chaque action principale fait avancer le personnage d'une année. Les sous-onglets regroupent toutes les activités.</p>${controls}</div>${content}`;
+function choiceCard(entry, attribute, id) {
+  return `<article class="item-card"><header><strong>${entry.name}</strong></header><p>${entry.description}</p><button class="mini-button" type="button" ${attribute}="${id}" aria-label="Choisir ${entry.name}">Choisir</button></article>`;
 }
 
 export function classJobMarkup() {
@@ -122,16 +114,36 @@ export function classJobMarkup() {
   const job = JOBS[r.jobId];
   const classChoices = save.legacy.unlockedClasses
     .filter(id => id !== r.classId && id !== "none" && canChangeClass(id))
-    .map(id => `<button class="mini-button" data-select-class="${id}">${CLASSES[id].name}</button>`)
+    .map(id => choiceCard(CLASSES[id], "data-select-class", id))
     .join("");
   const jobChoices = r.jobId === "none"
-    ? save.legacy.unlockedJobs
-      .filter(id => id !== "none")
-      .map(id => `<button class="mini-button" data-select-job="${id}">${JOBS[id].name}</button>`)
-      .join("")
+    ? save.legacy.unlockedJobs.filter(id => id !== "none").map(id => choiceCard(JOBS[id], "data-select-job", id)).join("")
     : "";
   const emptyJobMessage = r.jobId === "none"
     ? "Aucun autre métier disponible."
     : "Métier déjà choisi pour cette vie.";
-  return `<div class="two-columns"><div class="panel"><h2>Classe et progression</h2><p><b>${cls.name}</b> · ${cls.description}</p><div class="summary-list"><div>Maîtrise actuelle : <b>${masteryText({ xp: r.classXP })}</b></div><div>Bonus actif : <b>${cls.stat ? fmtBonuses({ [cls.stat]: 1 }) : "aucun"}</b></div><div>Techniques propres : <b>${r.classId === "none" ? "aucune" : "progression spécifique à la classe"}</b></div></div><h3>Classes disponibles</h3><div class="tag-list">${classChoices || '<span class="empty">Aucune autre classe ou évolution disponible.</span>'}</div></div><div class="panel"><h2>Métier et maîtrise</h2><p><b>${job.name}</b> · ${job.description}</p><div class="summary-list"><div>Niveau actuel : <b>${masteryText({ xp: r.jobXP })}</b></div><div>XP : <b>${fmtNumber(r.jobXP)} / ${fmtNumber(MASTERY_XP[6])}</b></div><div>Effet travail : <b>${fmtGold(job.work, "or")} de base</b></div></div><h3>Métiers disponibles</h3><div class="tag-list">${jobChoices || `<span class="empty">${emptyJobMessage}</span>`}</div></div></div>`;
+
+  return `<div class="two-columns">
+    <div class="panel">
+      <p class="eyebrow">Classe</p>
+      <h2>${cls.name}</h2>
+      <p>${cls.description}</p>
+      <div class="summary-list">
+        <div>Maîtrise actuelle : <b>${masteryText({ xp: r.classXP })}</b></div>
+        <div>Bonus actif : <b>${cls.stat ? fmtBonuses({ [cls.stat]: 1 }) : "aucun"}</b></div>
+      </div>
+      <section class="category"><h3>Classes disponibles</h3><div class="item-grid">${classChoices || '<p class="empty">Aucune autre classe ou évolution disponible.</p>'}</div></section>
+    </div>
+    <div class="panel">
+      <p class="eyebrow">Métier</p>
+      <h2>${job.name}</h2>
+      <p>${job.description}</p>
+      <div class="summary-list">
+        <div>Niveau actuel : <b>${masteryText({ xp: r.jobXP })}</b></div>
+        <div>XP : <b>${fmtNumber(r.jobXP)} / ${fmtNumber(MASTERY_XP.at(-1))}</b></div>
+        <div>Effet travail : <b>${fmtGold(job.work, "or")} de base</b></div>
+      </div>
+      <section class="category"><h3>Métiers disponibles</h3><div class="item-grid">${jobChoices || `<p class="empty">${emptyJobMessage}</p>`}</div></section>
+    </div>
+  </div>`;
 }

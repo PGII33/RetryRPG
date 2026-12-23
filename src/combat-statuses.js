@@ -3,7 +3,7 @@ import { ENEMY_STATUS_EFFECTS, PLAYER_STATUS_EFFECTS } from "./status-config.js"
 import { save, combat } from "./state.js";
 import { level } from "./progression.js";
 import { totals } from "./formulas.js";
-import { gainMastery } from "./actions.js";
+import { gainMastery } from "./gains.js";
 
 export { ENEMY_STATUS_EFFECTS, PLAYER_STATUS_EFFECTS };
 

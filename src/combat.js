@@ -1,144 +1,94 @@
-import { COMPANIONS, ELEMENTALS, ZONES, BASE_WIN_XP, BASE_DIFFICULTY_BONUS_XP } from "./game-data.js";
-import { notify, fmtGold, fmtNumber, item, itemName } from "./game-helpers.js";
-import { save, combat, setCombat, persist, runState, addItem } from "./state.js";
-import { totals } from "./formulas.js";
+import { BASE_WIN_XP, BASE_DIFFICULTY_BONUS_XP } from "./game-data.js";
+import { companionById, elementalById, zoneById } from "./catalog.js";
+import { fmtGold, fmtNumber } from "./format.js";
+import { notify, warn } from "./feedback.js";
+import { itemName } from "./game-helpers.js";
+import { save, combat, setCombat, persist, runState, grantRunItem } from "./state.js";
 import { elementalStats, scaledAllyCost } from "./progression.js";
-import { gainClassXp, advanceYear, die, log, addShopItem, completeAction, spendGold, unlockChecks } from "./actions.js";
+import { gainClassXp, log, unlockChecks } from "./gains.js";
+import { discoverZone, spendGold } from "./economy.js";
+import { advanceYear, die } from "./lifecycle.js";
 import { sendCoopState, sendCoopFinish } from "./coop.js";
-import { renderGame } from "./ui.js";
-import { attachCombatGetters, enemiesForZone, buildPlayerAlly, buildCompanionAlly, buildElementalAlly } from "./combat-units.js";
-import { buildTurnQueue, advanceTurnQueue, clearStepTimer, registerFinishCombat } from "./combat-engine.js";
+import { renderGame } from "./render.js";
+import { buildCompanionAlly, buildElementalAlly, buildPlayerAlly, createCombat, enemiesForZone } from "./combat-units.js";
+import { buildTurnQueue } from "./combat-queue.js";
+import { registerFinishCombat } from "./combat-attacks.js";
+import { advanceTurnQueue, clearStepTimer } from "./combat-engine.js";
 
 export * from "./combat-statuses.js";
 export * from "./combat-units.js";
 export * from "./combat-damage.js";
+export * from "./combat-queue.js";
+export * from "./combat-ai.js";
+export * from "./combat-attacks.js";
 export * from "./combat-engine.js";
 export * from "./combat-coop.js";
 
-export function startCombat(zoneId, force = false) {
+/** Conserve les identifiants encore disponibles et renvoie les fiches du catalogue correspondantes. */
+function resolveSelection(run, selectedKey, unlockedKey, lookup) {
+  const unlocked = run[unlockedKey] || [];
+  run[selectedKey] = (run[selectedKey] || []).filter(id => unlocked.includes(id));
+  return run[selectedKey].map(lookup).filter(Boolean);
+}
+
+/** Invoque les élémentaires sélectionnés tant que le mana le permet. */
+function summonElementals(run, elementals) {
+  const summoned = [];
+  const missing = [];
+  let manaSpent = 0;
+  for (const elemental of elementals) {
+    const cost = elementalStats(elemental, run).combatManaCost;
+    if ((run.mana || 0) >= cost) {
+      run.mana = Math.max(0, (run.mana || 0) - cost);
+      manaSpent += cost;
+      summoned.push(elemental);
+    } else {
+      missing.push(`${elemental.name} (${fmtNumber(cost)} mana)`);
+    }
+  }
+  return { summoned, missing, manaSpent };
+}
+
+export function startCombat(zoneId) {
   if (combat) return;
-  const z = ZONES.find(x => x.id === zoneId);
-  if (!z) return;
+  const zone = zoneById(zoneId);
+  if (!zone) return;
   const r = runState();
-  const s = totals();
 
-  const unlocked = r.unlockedCompanions || [];
-  const validSelectedIds = (r.selectedCompanions || [])
-    .filter(cid => unlocked.includes(cid));
-  r.selectedCompanions = validSelectedIds;
-  const selectedConfigs = validSelectedIds
-    .map(cid => COMPANIONS.find(c => c.id === cid))
-    .filter(Boolean);
-  const totalMercenaryCost = selectedConfigs.reduce((sum, c) => sum + scaledAllyCost(c.combatCost || 0, r), 0);
-
-  const unlockedElems = r.unlockedElementals || [];
-  const validSelectedElemIds = (r.selectedElementals || [])
-    .filter(eid => unlockedElems.includes(eid));
-  r.selectedElementals = validSelectedElemIds;
-  const selectedElementalConfigs = validSelectedElemIds
-    .map(eid => ELEMENTALS.find(e => e.id === eid))
-    .filter(Boolean);
-
-  if (force && (r.gold || 0) < totalMercenaryCost) {
-    return notify(`Or insuffisant pour payer la solde de vos mercenaires (${fmtGold(totalMercenaryCost)} requis, ${fmtGold(r.gold || 0)} disponibles).`);
+  const mercenaries = resolveSelection(r, "selectedCompanions", "unlockedCompanions", companionById);
+  const elementals = resolveSelection(r, "selectedElementals", "unlockedElementals", elementalById);
+  const wages = mercenaries.reduce((sum, c) => sum + scaledAllyCost(c.combatCost || 0, r), 0);
+  if ((r.gold || 0) < wages) {
+    return warn(`Or insuffisant pour payer la solde de vos mercenaires (${fmtGold(wages)} requis, ${fmtGold(r.gold || 0)} disponibles).`);
   }
 
-  if (!r.discoveredZones.includes(z.id)) {
-    r.discoveredZones.push(z.id);
-    save.legacy.discoveries = [...new Set([...(save.legacy.discoveries || []), z.id])];
-    addShopItem(1);
-  }
-  const chance = Math.max(0.05, Math.min(0.65, 0.18 + z.difficulty * 0.045 - s.agility * 0.012));
-  if (!force && Math.random() >= chance) {
-    r.explorations++;
-    const reward = Math.random() < 0.5 ? z.reward[0] : null;
-    if (reward) {
-      addItem(reward);
-      r.itemsFound++;
-      if (item(reward).kind === "material") r.materials++;
-      if (item(reward).kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
-    }
-    const result = reward
-      ? `Exploration de ${z.name} sans combat : ${itemName(reward)} x1 trouvé.`
-      : `Exploration de ${z.name} sans combat : aucune ressource trouvée.`;
-    return completeAction(result, { agility: 0.2, luck: 0.15 });
-  }
+  discoverZone(zone, r);
+  spendGold(wages);
+  const { summoned, missing, manaSpent } = summonElementals(r, elementals);
 
-  const paidCompanions = [];
-  const unpaidNames = [];
-  let paidTotal = 0;
-  for (const comp of selectedConfigs) {
-    const cost = scaledAllyCost(comp.combatCost || 0, r);
-    if ((r.gold || 0) >= cost) {
-      spendGold(cost);
-      paidTotal += cost;
-      paidCompanions.push(comp);
-    } else {
-      unpaidNames.push(`${comp.name} (${fmtGold(cost)})`);
-    }
-  }
-
-  const paidElementals = [];
-  const unsummonedElemNames = [];
-  let paidManaTotal = 0;
-  for (const elem of selectedElementalConfigs) {
-    const cost = elementalStats(elem, r).combatManaCost;
-    if ((r.mana || 0) >= cost) {
-      r.mana = Math.max(0, (r.mana || 0) - cost);
-      paidManaTotal += cost;
-      paidElementals.push(elem);
-    } else {
-      unsummonedElemNames.push(`${elem.name} (${fmtNumber(cost)} mana)`);
-    }
-  }
-
-  const enemies = enemiesForZone(z);
-  const companions = paidCompanions
-    .map((comp, idx) => buildCompanionAlly(comp.id, idx + 1, r))
-    .filter(Boolean);
-  const elementals = paidElementals
-    .map((elem, idx) => buildElementalAlly(elem.id, companions.length + idx + 1, r))
-    .filter(Boolean);
-  const allies = [buildPlayerAlly(r), ...companions, ...elementals];
-
-  const initialLogs = [
-    `Entrée dans ${z.name}. Rencontre contre ${enemies.map(e => e.name).join(", ")} (${Math.round(chance * 100)}%).`
+  const enemies = enemiesForZone(zone);
+  const allies = [
+    buildPlayerAlly(r),
+    ...mercenaries.map((entry, idx) => buildCompanionAlly(entry.id, idx + 1, r)),
+    ...summoned.map((entry, idx) => buildElementalAlly(entry, mercenaries.length + idx + 1, r))
   ];
-  if (paidTotal > 0) {
-    initialLogs.unshift(`Solde des mercenaires versée : -${fmtGold(paidTotal)}.`);
-    log(`Solde des mercenaires versée pour ${z.name} : -${fmtGold(paidTotal)}.`);
+
+  const combatLog = [`Entrée dans ${zone.name}. Rencontre contre ${enemies.map(e => e.name).join(", ")}.`];
+  if (wages > 0) {
+    combatLog.unshift(`Solde des mercenaires versée : -${fmtGold(wages)}.`);
+    log(`Solde des mercenaires versée pour ${zone.name} : -${fmtGold(wages)}.`);
   }
-  if (unpaidNames.length) {
-    initialLogs.unshift(`Solde impayée : ${unpaidNames.join(", ")} refuse(nt) de combattre.`);
+  if (manaSpent > 0) {
+    combatLog.unshift(`Invocation des élémentaires : -${fmtNumber(manaSpent)} mana.`);
+    log(`Invocation des élémentaires pour ${zone.name} : -${fmtNumber(manaSpent)} mana.`);
   }
-  if (paidManaTotal > 0) {
-    initialLogs.unshift(`Invocation des élémentaires : -${fmtNumber(paidManaTotal)} mana.`);
-    log(`Invocation des élémentaires pour ${z.name} : -${fmtNumber(paidManaTotal)} mana.`);
-  }
-  if (unsummonedElemNames.length) {
-    initialLogs.unshift(`Mana insuffisant : ${unsummonedElemNames.join(", ")} n'a/n'ont pas pu être invoqué(s).`);
+  if (missing.length) {
+    combatLog.unshift(`Mana insuffisant : ${missing.join(", ")} n'a/n'ont pas pu être invoqué(s).`);
   }
 
-  const combatObj = attachCombatGetters({
-    zone: z,
-    isCoop: false,
-    coopEncounterId: null,
-    allies,
-    enemies,
-    selectedTarget: 0,
-    turn: 1,
-    turnQueue: [],
-    queueIndex: 0,
-    waitingForAllyIndex: null,
-    isStepping: false,
-    stepDelayMs: 500,
-    actingId: null,
-    lastTargetId: null,
-    log: initialLogs,
-    finished: false
-  });
-  buildTurnQueue(combatObj);
-  setCombat(combatObj);
+  const c = createCombat({ zone, allies, enemies, log: combatLog });
+  buildTurnQueue(c);
+  setCombat(c);
   advanceTurnQueue(false);
 }
 
@@ -180,10 +130,7 @@ export function finishCombat(win) {
   const reward = rewardPool[Math.floor(Math.random() * rewardPool.length)];
   const gained = [];
   if (reward) {
-    addItem(reward);
-    r.itemsFound++;
-    if (item(reward)?.kind === "material") r.materials++;
-    if (item(reward)?.kind === "ingredient") r.ingredients = (r.ingredients || 0) + 1;
+    grantRunItem(reward);
     gained.push(`${itemName(reward)} x1`);
   }
   const baseClassXp = +(BASE_WIN_XP + z.difficulty * BASE_DIFFICULTY_BONUS_XP).toFixed(2);
@@ -198,6 +145,7 @@ export function finishCombat(win) {
   advanceYear();
   if (!save.run) return;
   setCombat(null);
+  notify(`Victoire dans ${z.name} ! ${[...gained, ...(classXp ? [`+${classXp} XP de classe`] : [])].join(" · ")}`, "success");
   persist();
   renderGame();
 }
