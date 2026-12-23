@@ -83,6 +83,46 @@ export function registerBoardTests() {
       expect((await getSave(page)).legacy.pinnedActions).toEqual([hidden]);
     });
 
+    test("the board keeps its layout and unique shortcuts in a crowded late game", async ({ page }) => {
+      await page.setViewportSize({ width: 1366, height: 768 });
+      await startNewRun(page);
+      const heights = [];
+      for (const job of ["none", "farmer", "merchant", "gambler", "scholar", "blacksmith", "alchemist"]) {
+        await page.evaluate(async jobId => {
+          const { save, persist } = await import("/src/state.js");
+          const { ITEMS, COMPANIONS, ELEMENTALS } = await import("/src/game-data.js");
+          const r = save.run;
+          Object.keys(r.stats).forEach(id => (r.stats[id] = 30));
+          Object.values(r.elementMastery).forEach(mastery => (mastery.xp = 500));
+          Object.assign(r, { jobId, classId: "mage", classHistory: ["mage"], gold: 5000 });
+          r.diseases = [{ name: "Fièvre des marais", severity: "Modérée", progression: 1 }];
+          r.inventory = Object.fromEntries(ITEMS.map(item => [item.id, 3]));
+          r.unlockedCompanions = r.selectedCompanions = COMPANIONS.map(c => c.id);
+          r.unlockedElementals = r.selectedElementals = ELEMENTALS.map(e => e.id);
+          persist();
+        }, job);
+        await page.reload();
+        const layout = await page.evaluate(() => {
+          const box = selector => document.querySelector(selector).getBoundingClientRect();
+          const keys = [...document.querySelectorAll("#game-screen [data-key]")].map(el => el.dataset.key);
+          const menus = document.querySelector(".menus");
+          return {
+            families: Math.round(box(".families").height),
+            low: box(".low").height,
+            foot: box("#foot").bottom <= window.innerHeight,
+            pageScroll: document.documentElement.scrollHeight - window.innerHeight,
+            menuOverflow: menus.scrollWidth - menus.clientWidth,
+            duplicateKeys: keys.filter((key, i) => keys.indexOf(key) !== i)
+          };
+        });
+        expect(layout, job).toMatchObject({ foot: true, pageScroll: 0, duplicateKeys: [] });
+        expect(layout.menuOverflow, job).toBeLessThanOrEqual(0);
+        expect(layout.low, job).toBeGreaterThan(200);
+        heights.push(layout.families);
+      }
+      expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(4);
+    });
+
     test("highlights the actions that raise a statistic", async ({ page }) => {
       await startNewRun(page);
       await page.locator('[data-goal="agility"]').click();

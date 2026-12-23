@@ -42,6 +42,13 @@ test.describe("Architecture", () => {
     expect(logic.filter(name => /innerHTML|<\/(div|p|span|button|article|li)>/.test(sources[name]))).toEqual([]);
   });
 
+  test("UI templates only use inline styles for computed widths", () => {
+    const inline = files.filter(isUi).flatMap(name =>
+      [...sources[name].matchAll(/style="([^"]*)"/g)].map(match => `${name} : ${match[1]}`).filter(entry => !/ : width:\$\{/.test(entry))
+    );
+    expect(inline).toEqual([]);
+  });
+
   test("modules stay small and are encoded without BOM", () => {
     const tooLong = files.filter(name => name !== CATALOG_FILE && sources[name].split("\n").length > MAX_LINES + 1);
     expect(tooLong).toEqual([]);

@@ -78,9 +78,7 @@ Le code est stratifié. Un module n'importe que des modules de sa couche ou des 
   * Ne jamais utiliser `alert()` ou `confirm()` : passer par `confirmDialog()` pour une action irréversible, `warn()` pour un refus et `notify(texte, "success")` pour une réussite.
   * Pour ajouter un bouton : poser un attribut `data-*` dans le template et l'associer dans `GAME_CLICKS` (ou `COMBAT_CLICKS`) de `app.js`.
   * Donner un `data-keep-open="<id>"` à tout `<details>` rendu dynamiquement, sinon il se referme au rendu suivant.
-  * Le jeu est rapide : une action fréquente se joue en un clic depuis le plateau, sans page intermédiaire, et l'interface reste dense. Les menus s'ouvrent dans la colonne de droite sans masquer le plateau.
-  * Une catégorie qui déborde ne pousse jamais les autres : passer par `fitColumn()` (`src/ui-board.js`) sur le plateau, ou par un conteneur `.scroll` portant `data-keep-scroll="<id>"`.
-  * Un raccourci clavier se déclare par `data-key` sur le bouton ; le détail d'une tuile par `data-tip` (barre du bas).
+  * **Le plateau** : lire `docs/interface.md` avant d'ajouter ou de modifier une action, un menu, un panneau, un affichage de combat ou un style. Il fixe où va chaque élément, le débordement, les raccourcis et les couleurs, ainsi que les décisions prises pour les quêtes et le Codex.
   * Aucun style en ligne, hormis la largeur calculée des jauges ; utiliser les variables CSS de `:root`.
   * Aucun panneau ne doit déborder horizontalement à 360 px de large ; envelopper les tableaux dans `.table-wrap`.
 * **Accès aux catalogues** : utiliser `item(id)`, `attackById(id)`, `zoneById(id)`, etc. plutôt que `CATALOGUE.find(...)`.
@@ -149,7 +147,8 @@ Tout refactoring doit améliorer la lisibilité et la maintenabilité sans alté
      ```bash
      npm test
      ```
-  4. Mettre à jour `README.md` et `AGENTS.md` si des mécaniques visibles par le joueur, l'arborescence `src/` ou des conventions d'architecture ont été modifiées.
+  4. Pour un changement visible à l'écran, suivre la vérification de `docs/interface.md`.
+  5. Mettre à jour `README.md` et `AGENTS.md` si des mécaniques visibles par le joueur, l'arborescence `src/` ou des conventions d'architecture ont été modifiées.
 
 ## Agent skills
 
