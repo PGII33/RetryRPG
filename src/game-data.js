@@ -82,7 +82,7 @@ export const MASTERY_DOMAINS = {
   manaHeart: { label: "Cœur de mana", source: "Techniques", passive: { maxHp: 5 } },
   arcaneResonance: { label: "Résonance arcanique", source: "Techniques", passive: { magicPower: 1 } },
   timeMastery: { label: "Maîtrise du temps", source: "Techniques", passive: { lifeExpectancy: 0.5 } },
-  poisonResistance: { label: "Résistance au poison", source: "Techniques", passive: { poisonRes: 1 } }
+  poisonResistance: { label: "Maîtrise du poison", source: "Techniques", passive: { poisonRes: 1 } }
 };
 
 export const STAT_LABELS = {
@@ -476,7 +476,7 @@ export const ATTACKS = [
   { id: "abyssal-nova", name: "Nova abyssale", type: "magic", damage: "darkness", element: "darkness", power: 21, accuracy: 91, mana: 11, classId: "darkMage", status: ["blind"], statusChance: 0.6, desc: "Libère une explosion de ténèbres pouvant aveugler la cible." },
   { id: "chrono-bolt", name: "Trait temporel", type: "magic", damage: "magic", power: 17, accuracy: 95, mana: 6, ageCost: 1, lifeExpectancyScaling: true, classId: "chronomancer", desc: "Consomme 1 an d'âge. Les dégâts augmentent selon votre espérance de vie et les années restantes." },
   { id: "temporal-collapse", name: "Effondrement temporel", type: "magic", damage: "magic", power: 24, accuracy: 92, mana: 10, ageCost: 2, lifeExpectancyScaling: true, classId: "chronomancer", desc: "Consomme 2 ans d'âge pour libérer une distorsion temporelle dévastatrice." },
-  { id: "toxic-fang", name: "Croc toxique", type: "physical", damage: "pierce", power: 16, accuracy: 96, mana: 5, classId: "venomancer", selfPoison: true, status: ["poison"], desc: "Empoisonne la cible et le lanceur avec un venin (niv. 1 à 7 selon votre Résistance au poison)." },
+  { id: "toxic-fang", name: "Croc toxique", type: "physical", damage: "pierce", power: 16, accuracy: 96, mana: 5, classId: "venomancer", selfPoison: true, status: ["poison"], desc: "Empoisonne la cible et le lanceur avec un venin (niv. 1 à 7 selon votre Maîtrise du poison)." },
   { id: "miasma-burst", name: "Éruption de miasmes", type: "magic", damage: "magic", power: 21, accuracy: 93, mana: 9, classId: "venomancer", selfPoison: true, status: ["poison"], desc: "Libère un nuage toxique qui infecte la cible et le lanceur (poison niv. 1 à 7)." },
   { id: "golden-verdict", name: "Verdict doré", type: "magic", damage: "magic", power: 16, accuracy: 99, mana: 5, luckScaling: 0.9, luckCritBonus: 12, goldGain: 10, classId: "fortuneOracle", desc: "Une frappe quasi immanquable portée par la Chance qui rapporte de l'or en combat." },
   { id: "predestined-strike", name: "Frappe prédestinée", type: "physical", damage: "blunt", power: 20, accuracy: 100, mana: 7, luckScaling: 1.1, luckCritBonus: 18, goldGain: 18, classId: "fortuneOracle", desc: "Un coup inéluctable amplifié par la Chance qui génère un bonus d'or." },

@@ -54,7 +54,7 @@ Une classe de base choisie peut évoluer pendant la run vers une classe cachée 
 | **Archer** | Rôdeur | Rôdeur + **20 XP d'arcs et arbalètes** |
 | **Voleur** | Rôdeur | Rôdeur + **20 XP de dagues** |
 | **Chasseur de reliques** | Rôdeur | Rôdeur + **5 zones découvertes** et **8 objets trouvés** |
-| **Maître des Venins** | Rôdeur | Rôdeur + rang **Apprenti** en *Résistance au poison* |
+| **Maître des Venins** | Rôdeur | Rôdeur + rang **Apprenti** en *Maîtrise du poison* |
 | **Plein aux as** | Fortuneur | Fortuneur + **500 po dépensées ou perdues** en une vie |
 | **Prodige du destin** | Fortuneur | Fortuneur + vaincre un ennemi dans les **Catacombes oubliées** |
 | **Oracle de la Fortune** | Fortuneur | Fortuneur + lancer une **Pièce du Destin** (Pile) |

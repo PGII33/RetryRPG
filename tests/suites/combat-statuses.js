@@ -1290,5 +1290,13 @@ test("speed-based turn order executes faster enemies sequentially before manual 
       await expect(page.locator(".enemy-statuses")).toContainText("Poison niv. 3");
       await expect(page.locator(".player-statuses")).toContainText("Poison niv. 3");
     });
+
+    test("the poison technique is displayed as Maîtrise du poison (#78)", async ({ page }) => {
+      await startNewRun(page);
+      await page.getByRole("button", { name: "Stats combat" }).click();
+      const techniques = page.locator("section.category", { has: page.getByRole("heading", { name: "Techniques" }) });
+      await expect(techniques).toContainText("Maîtrise du poison");
+      await expect(techniques).not.toContainText("Résistance au poison");
+    });
   });
 }
