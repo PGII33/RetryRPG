@@ -194,7 +194,7 @@ export function registerActionsEconomyTests() {
       saved = await getSave(page);
       expect(saved.run.inventory["iron-sword"]).toBeUndefined();
       expect(saved.run.equipment.main).toBeUndefined();
-      await expect(page.locator("#tab-content")).not.toContainText("Épée de fer");
+      await expect(page.locator(".pane-bag")).not.toContainText("Épée de fer");
     });
   });
 
