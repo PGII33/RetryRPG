@@ -41,6 +41,7 @@ Une classe de base choisie peut évoluer pendant la run vers une classe cachée 
 | **Tueur de Dragons** | Guerrier | Guerrier + utiliser une **Écaille draconique** (*Antre du Dragon*) |
 | **Colosse** | Gardien | Gardien + **20 XP de mains nues** |
 | **Citadelle** | Gardien | Gardien + utiliser un **Noyau de golem** (*Mines profondes*, *Caverne tellurique*) |
+| **Moine** | Gardien | Gardien + rang **Initié** (20 XP) en *Concentration du mana* |
 | **Mage de feu** | Mage | Mage + **20 XP d'affinité du feu** |
 | **Mage de glace** | Mage | Mage + **20 XP d'affinité de la glace** |
 | **Mage de vent** | Mage | Mage + **20 XP d'affinité du vent** |
@@ -51,6 +52,7 @@ Une classe de base choisie peut évoluer pendant la run vers une classe cachée 
 | **Arcaniste primordial** | Mage | Mage + utiliser un **Cœur primordial** (*Donjon des origines*) |
 | **Archiviste** | Savant | Savant + rang **Initié** (20 XP) sur une lecture d'archive (*Expansion de mana*, *Cœur de mana*, *Résonance arcanique* ou *Maîtrise du temps*) |
 | **Stratège** | Savant | Savant + remporter un combat avec au moins **2 alliés actifs** (mercenaires ou élémentaires, hors joueur) |
+| **Ingénieur** | Savant | Savant + avoir récolté **15 matériaux** durant la vie |
 | **Archer** | Rôdeur | Rôdeur + **20 XP d'arcs et arbalètes** |
 | **Voleur** | Rôdeur | Rôdeur + **20 XP de dagues** |
 | **Chasseur de reliques** | Rôdeur | Rôdeur + **5 zones découvertes** et **8 objets trouvés** |

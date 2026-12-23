@@ -109,6 +109,7 @@ test("verifies unlock conditions for all base and hidden classes", async ({ page
               actions.useItem("golem-core");
             }
           },
+          { id: "monk", wrongClass: "mage", setup: () => { state.save.run.classId = "guardian"; state.save.run.techniqueMastery.concentration = { xp: data.MASTERY_XP[2] }; } },
           { id: "fireMage", wrongClass: "warrior", setup: () => { state.save.run.classId = "mage"; state.save.run.elementMastery.fire.xp = cfg.EXP_UNLOCK; } },
           { id: "iceMage", wrongClass: "warrior", setup: () => { state.save.run.classId = "mage"; state.save.run.elementMastery.ice.xp = cfg.EXP_UNLOCK; } },
           { id: "windMage", wrongClass: "warrior", setup: () => { state.save.run.classId = "mage"; state.save.run.elementMastery.wind.xp = cfg.EXP_UNLOCK; } },
@@ -153,6 +154,7 @@ test("verifies unlock conditions for all base and hidden classes", async ({ page
               state.save.run.maxAlliesInWonCombat = 2;
             }
           },
+          { id: "engineer", wrongClass: "warrior", setup: () => { state.save.run.classId = "savant"; state.save.run.materials = cfg.JOB_RESOURCE_UNLOCK; } },
           { id: "archer", wrongClass: "warrior", setup: () => { state.save.run.classId = "ranger"; state.save.run.weaponMastery.bow.xp = cfg.EXP_UNLOCK; } },
           { id: "rogue", wrongClass: "warrior", setup: () => { state.save.run.classId = "ranger"; state.save.run.weaponMastery.dagger.xp = cfg.EXP_UNLOCK; } },
           {
