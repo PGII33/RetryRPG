@@ -1323,6 +1323,35 @@ test("speed-based turn order executes faster enemies sequentially before manual 
       await expect(page.locator(".player-statuses")).toContainText("Poison niv. 3");
     });
 
+    test("a poisoned ally does not train the player's poison mastery (#70)", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.gold = 500;
+        save.run.unlockedCompanions = ["lyra"];
+        save.run.selectedCompanions = ["lyra"];
+      });
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator('[data-combat-zone="forest"]').click();
+
+      const res = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        const { applyPlayerStatuses, processEnemyTurnStatuses } = await import("/src/combat.js");
+        const poisonXp = () => state.save.run.techniqueMastery.poisonResistance.xp;
+        const tick = unit => {
+          const before = { hp: unit.hp, xp: poisonXp() };
+          applyPlayerStatuses(unit, ["poison"]);
+          processEnemyTurnStatuses(unit);
+          return { hurt: unit.hp < before.hp, trained: poisonXp() > before.xp };
+        };
+        const [player, companion] = state.combat.allies;
+        return { companion: tick(companion), player: tick(player) };
+      });
+      expect(res).toEqual({
+        companion: { hurt: true, trained: false },
+        player: { hurt: true, trained: true }
+      });
+    });
+
     test("the poison technique is displayed as Maîtrise du poison (#78)", async ({ page }) => {
       await startNewRun(page);
       await page.getByRole("button", { name: "Stats combat" }).click();
