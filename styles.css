@@ -641,9 +641,6 @@ legend {
 #tab-content .attack-grid + h3 {
   margin-top: 18px;
 }
-.fold + h3 {
-  margin-top: 18px;
-}
 .coop-body, .coop-flow, .coop-connected {
   display: grid;
   gap: var(--gap);

@@ -111,6 +111,19 @@ export function registerCombatStatusesTests() {
       await expect(page.locator("#tab-content")).toContainText("Coup de poing");
     });
 
+    test("combat only shows learned attacks (#50)", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.classId = "mage";
+        save.run.classHistory = ["mage"];
+      });
+      await page.getByRole("button", { name: "Combat", exact: true }).click();
+      await page.locator("[data-combat-zone]").first().click();
+
+      await expect(page.locator("#tab-content .attack-card strong")).toHaveText([/^Coup de poing/, /^Sphère de mana/]);
+      await expect(page.locator("#tab-content")).not.toContainText("Attaques verrouillées");
+    });
+
     test("enemy status application assigns status without duplicates and respects chance", async ({ page }) => {
       await startNewRun(page);
       await patchSave(page, save => {

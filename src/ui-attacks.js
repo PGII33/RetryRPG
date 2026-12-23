@@ -95,13 +95,6 @@ export function attackCard(a) {
   return `<article class="attack-card${check.available ? "" : " locked"}" data-attack-card="${a.id}"><strong>${esc(a.name)}${levelBadge}</strong><small>${attackKindLabel(a)} · puissance ${power} · Précision : ${stats.accuracy}% · ${formatAttackCost(a)}</small>${scalingBadge}${attackTagsMarkup(a)}<p>${esc(a.desc)}</p>${lockNote}<button class="mini-button" data-attack="${a.id}" ${check.available ? "" : "disabled"}>Utiliser</button></article>`;
 }
 
-export function lockedAttackCard(a) {
-  const cost = effectiveAttackCost(a);
-  const check = attackAvailability(save.run, a, cost);
-  const lockReasons = check.reasons.filter(reason => !reason.startsWith("Mana insuffisant"));
-  return `<article class="attack-card locked" data-locked-attack="${a.id}"><strong>${esc(a.name)} 🔒</strong><small>${attackKindLabel(a)} · puissance ${a.power} · Précision : ${a.accuracy}% · ${formatAttackCost(a)}</small>${attackTagsMarkup(a)}<small class="danger">${esc(lockReasons.join(" · ") || "Verrouillée")}</small></article>`;
-}
-
 export function companionAttackCard(a, ally) {
   if (!a) return "";
   const cost = scaledAllyCost(a.mana || 0, save.run);

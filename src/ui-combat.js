@@ -1,11 +1,11 @@
-import { ATTACKS, COMPANIONS, ELEMENTALS, STATUS, ZONES } from "./game-data.js";
+import { COMPANIONS, ELEMENTALS, STATUS, ZONES } from "./game-data.js";
 import { attackById, companionById, elementalById } from "./catalog.js";
 import { esc, fmtGold, fmtNumber } from "./format.js";
 import { save, combat } from "./state.js";
-import { classProgressionHistory, elementalStats, allyCostMultiplier, scaledAllyCost } from "./progression.js";
+import { elementalStats, allyCostMultiplier, scaledAllyCost } from "./progression.js";
 import { isZoneLocked } from "./activities.js";
 import { coopState } from "./coop.js";
-import { attackCard, companionAttackCard, DAMAGE_LABELS, lockedAttackCard } from "./ui-attacks.js";
+import { attackCard, companionAttackCard, DAMAGE_LABELS } from "./ui-attacks.js";
 import { coopPanelMarkup } from "./ui-coop.js";
 import { meterMarkup, zoneCard } from "./ui-shared.js";
 
@@ -175,12 +175,7 @@ export function combatMarkupActive() {
   } else if (activeAlly.isPlayer || (c.isCoop && coopState.role === "guest" && activeAlly.isGuest)) {
     const equipped = (r.equippedAttacks || []).filter(Boolean);
     const combatAttacks = equipped.length ? equipped : ["punch"];
-    const history = classProgressionHistory(r);
-    const lockedAttacks = ATTACKS.filter(a => !r.learned.includes(a.id) && a.classId && !history.includes(a.classId));
-    const lockedSection = lockedAttacks.length
-      ? `<details class="fold" data-keep-open="locked-attacks"><summary class="muted">Attaques verrouillées par classe (${lockedAttacks.length})</summary><div class="attack-grid">${lockedAttacks.map(a => lockedAttackCard(a)).join("")}</div></details>`
-      : "";
-    actionsSection = `<h3>Tour de ${esc(activeAlly.name)} — Choisir une attaque</h3><div class="attack-grid">${combatAttacks.map(id => attackCard(attackById(id))).join("")}</div>${lockedSection}`;
+    actionsSection = `<h3>Tour de ${esc(activeAlly.name)} — Choisir une attaque</h3><div class="attack-grid">${combatAttacks.map(id => attackCard(attackById(id))).join("")}</div>`;
   } else {
     const compAttacks = (activeAlly.attacks || []).filter(Boolean);
     actionsSection = `<h3>Tour de ${esc(activeAlly.name)} — Choisir une attaque</h3><div class="attack-grid">${compAttacks.map(id => companionAttackCard(attackById(id), activeAlly)).join("")}</div>`;
