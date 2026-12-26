@@ -14,7 +14,9 @@ export function contractDisease() {
   if (save.run.diseases.length) return;
   const names = [
     ["Rhume", "Légère", 1],
+    ["Laryngite", "Légère", 1],
     ["Fièvre des marais", "Modérée", 2],
+    ["Rhume des marais", "Modérée", 2],
     ["Peste grise", "Grave", 3]
   ];
   const d = names[Math.floor(Math.random() * names.length)];
