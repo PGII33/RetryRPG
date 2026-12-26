@@ -42,8 +42,8 @@ export const RANDOM_NAMES = ["Ari", "Arthur", "Jade", "Oscar", "Ambre", "Emma", 
 export const ELEMENTS = { fire: "Feu", ice: "Glace", wind: "Vent", earth: "Terre", darkness: "Ténèbres" };
 export const WEAPONS = { sword: "Épées", axe: "Haches", hammer: "Masses et marteaux", spear: "Lances", bow: "Arcs et arbalètes", dagger: "Dagues", unarmed: "Mains nues", catalyst: "Catalyseurs" };
 export const SLOTS = { main: "Arme principale", off: "Arme secondaire", helmet: "Casque", chest: "Plastron", legs: "Jambières", boots: "Bottes", gloves: "Gants", accessory1: "Accessoire 1", accessory2: "Accessoire 2" };
-export const MASTERY_LEVELS = ["Débutant", "Apprenti", "Initié", "Adepte", "Confirmé", "Expert", "Maître", "Légende"];
-export const MASTERY_XP = [0, 5, 20, 45, 80, 125, 180, 500];
+export const MASTERY_LEVELS = ["Débutant", "Apprenti", "Initié", "Adepte", "Confirmé", "Expert", "Maître", "Légende", "Mythe", "Dieu", "Trancendant", "Suprême"];
+export const MASTERY_XP = [0, 5, 20, 45, 80, 125, 180, 500, 1000, 2500, 5000, 99999];
 export const BASE_XP = 0.5;
 export const BASE_JOB_XP = BASE_XP;
 export const BASE_TRAIN_XP = BASE_XP;
@@ -109,7 +109,7 @@ export const STAT_LABELS = {
   windRes: "Résistance au vent",
   earthRes: "Résistance à la terre",
   darknessRes: "Résistance aux ténèbres",
-  poisonRes: "Résistance au poison"
+  poisonRes: "Maitrise du poison"
 };
 
 export const PASSIVE_LABELS = {
@@ -283,6 +283,7 @@ export const ITEMS = [
   { id: "mana-sandals", name: "Sandales de flux", kind: "equipment", rarity: "Rare", slot: "boots", price: 96, sell: 52, bonus: { magic: 1, manaRegen: 2, windRes: 3 }, req: { magic: 5 }, description: "Accélèrent la circulation du mana." },
   { id: "apprentice-wraps", name: "Bandages d'entraînement", kind: "equipment", rarity: "Commun", slot: "gloves", price: 18, sell: 9, bonus: { defense: 1 }, req: {}, description: "Des bandages simples pour protéger les mains." },
   { id: "wooden-spear", name: "Lance en frêne", kind: "equipment", rarity: "Commun", slot: "main", weapon: "spear", price: 40, sell: 20, bonus: { strength: 1, accuracy: 2 }, req: {}, description: "Une lance légère adaptée aux premières escarmouches." },
+  { id: "steel-spear", name: "Lance d'acier", kind: "equipment", rarity: "Rare", slot: "main", weapon: "spear", price: 90, sell: 35, bonus: { strength: 1.5, accuracy: 3, evasion : 1 }, req: { agility : 7, strenght : 4}, description: "Une lance lourde et robuste." },
   { id: "wood-axe", name: "Hache de bûcheron", kind: "equipment", rarity: "Commun", slot: "main", weapon: "axe", price: 44, sell: 22, bonus: { strength: 1, damage: 1 }, req: {}, description: "Une hache robuste capable de fendre les défenses." },
   { id: "mallet-hammer", name: "Masse d'arme", kind: "equipment", rarity: "Commun", slot: "main", weapon: "hammer", price: 46, sell: 23, bonus: { strength: 1, bluntRes: 2 }, req: {}, description: "Une masse lourde conçue pour asséner des chocs violents." },
   { id: "short-bow", name: "Arc court", kind: "equipment", rarity: "Commun", slot: "main", weapon: "bow", price: 40, sell: 20, bonus: { agility: 1, accuracy: 2 }, req: {}, description: "Un arc maniable pour les tireurs débutants." },
