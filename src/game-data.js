@@ -38,7 +38,7 @@ export const STATS = [
   ["luck", "Chance"]
 ];
 
-export const RANDOM_NAMES = ["Ari", "Arthur", "Jade", "Oscar", "Ambre", "Emma", "Alice", "Bob", "Charlie", "Mira", "Nora", "Iris", "Léo", "Sacha", "Noé", "Alix", "Micky", "Vincent", "Ethan", "Lucien", "Aloyse", "Anna", "Léa", "Thiméo", "Sandy", "Alyson", "Clément", "Nicolas", "Ruben", "Déborah", "Antoine", "Gabriel", "Louise", "Thomas", "Paul", "Marie", "Sophie", "Julien", "Camille", "Lucas", "Chloe", "Maxime", "Manon", "Raphaël", "Aura"];
+export const RANDOM_NAMES = ["Ari", "Arthur", "Jade", "Oscar", "Ambre", "Emma", "Alice", "Bob", "Charlie", "Mira", "Nora", "Iris", "Léo", "Sacha", "Noé", "Alix", "Micky", "Vincent", "Ethan", "Lucien", "Aloyse", "Anna", "Léa", "Thiméo", "Sandy", "Alyson", "Clément", "Nicolas", "Ruben", "Déborah", "Antoine", "Gabriel", "Louise", "Thomas", "Paul", "Marie", "Sophie", "Julien", "Camille", "Lucas", "Chloe", "Maxime", "Manon", "Raphaël", "Silius", "Naélo", "Aloysius Dominis", "Julien", "Julie"];
 export const ELEMENTS = { fire: "Feu", ice: "Glace", wind: "Vent", earth: "Terre", darkness: "Ténèbres" };
 export const WEAPONS = { sword: "Épées", axe: "Haches", hammer: "Masses et marteaux", spear: "Lances", bow: "Arcs et arbalètes", dagger: "Dagues", unarmed: "Mains nues", catalyst: "Catalyseurs" };
 export const SLOTS = { main: "Arme principale", off: "Arme secondaire", helmet: "Casque", chest: "Plastron", legs: "Jambières", boots: "Bottes", gloves: "Gants", accessory1: "Accessoire 1", accessory2: "Accessoire 2" };
