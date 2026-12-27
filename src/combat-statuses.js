@@ -74,7 +74,7 @@ export function calculateStatusDotDamage(unit, config, entry = null) {
   if (Number.isFinite(config.damagePercent)) {
     const minDamage = Number.isFinite(config.minDamage) ? config.minDamage : 0;
     const poisonLevel = entry?.id === "poison"
-      ? Math.max(1, Math.min(7, Math.floor(entry.level || 1)))
+      ? Math.max(1, Math.floor(entry.level || 1))
       : 1;
     const pct = entry?.id === "poison"
       ? config.damagePercent + (poisonLevel - 1) * 0.02
