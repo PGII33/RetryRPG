@@ -261,6 +261,7 @@ export function registerActionsEconomyTests() {
         ];
       });
 
+      await disableRandomEvents(page); // ni embuscade ni maladie
       await page.locator('[data-explore-zone="forest"]').click();
 
       const saved = await getSave(page);
@@ -277,17 +278,17 @@ export function registerActionsEconomyTests() {
 
     test("the primordial heart is only offered by the Donjon des origines (#76)", async ({ page }) => {
       const sources = await page.evaluate(async () => {
-        const { ZONES, COOP_ENCOUNTERS } = await import("/src/game-data.js");
-        return [...ZONES, ...COOP_ENCOUNTERS].filter(place => place.reward.includes("primal-heart")).map(place => place.name);
+        const { ZONES } = await import("/src/game-data.js");
+        return ZONES.filter(place => place.reward.includes("primal-heart")).map(place => place.name);
       });
       expect(sources).toEqual(["Donjon des origines"]);
     });
 
     test("every zone and coop reward is an existing item (#77)", async ({ page }) => {
       const unknown = await page.evaluate(async () => {
-        const { ZONES, COOP_ENCOUNTERS, ITEMS } = await import("/src/game-data.js");
+        const { ZONES, BOSSES, ITEMS } = await import("/src/game-data.js");
         const known = new Set(ITEMS.map(entry => entry.id));
-        return [...ZONES, ...COOP_ENCOUNTERS]
+        return [...ZONES, ...BOSSES.map(boss => ({ ...boss, reward: [boss.trophy] }))]
           .flatMap(place => place.reward.filter(id => !known.has(id)).map(id => `${place.id}: ${id}`));
       });
       expect(unknown).toEqual([]);

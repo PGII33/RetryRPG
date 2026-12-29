@@ -38,11 +38,10 @@ export function registerQuestTests() {
         return {
           types: [...new Set(seen.map(q => q.type))].sort(),
           locked: seen.filter(q => q.zone && isZoneLocked(zoneById(q.zone))).length,
-          unpaid: seen.filter(q => !(q.gold > 0) && !item(q.item)).length,
-          badTrades: seen.filter(q => q.type === "trade" && q.cost >= item(q.item).price).length
+          unpaid: seen.filter(q => !(q.gold > 0) && !item(q.item)).length
         };
       });
-      expect(rolls).toEqual({ types: ["deliver", "explore", "hunt", "trade"], locked: 0, unpaid: 0, badTrades: 0 });
+      expect(rolls).toEqual({ types: ["deliver", "explore", "hunt"], locked: 0, unpaid: 0 });
 
       await setQuests(page, {}, { age: 17 });
       await freezeRandom(page);
@@ -111,17 +110,11 @@ export function registerQuestTests() {
       expect(run.gold).toBe(40);
     });
 
-    test("a trade spends gold at once and requires enough of it", async ({ page }) => {
+    test("pay-for quests no longer exist, including in older saves (#94)", async ({ page }) => {
       await startNewRun(page);
-      const offers = [{ type: "trade", target: "wisdom-ring", item: "wisdom-ring", cost: 90 }];
-      await setQuests(page, { offers }, { gold: 80 });
-      await expect(page.locator('[data-quest-accept="11"]')).toBeDisabled();
-      await setQuests(page, { offers }, { gold: 100, goldSpent: 0 });
-      await page.locator('[data-quest-accept="11"]').click();
-      const { run } = await getSave(page);
-      expect(run).toMatchObject({ gold: 10, goldSpent: 90 });
-      expect(run.inventory["wisdom-ring"]).toBe(1);
-      expect(run.quests.offers).toEqual([]);
+      await setQuests(page, { offers: [{ type: "trade", target: "wisdom-ring", item: "wisdom-ring", cost: 90 }] }, { gold: 500 });
+      await expect(page.locator(".pane-quests")).toContainText("Aucune quête proposée");
+      expect((await getSave(page)).run.quests.offers).toEqual([]);
     });
 
     test("unfinished quests expire after their deadline, finished ones wait", async ({ page }) => {

@@ -24,21 +24,18 @@ function questTip(quest) {
 }
 
 function questButton(quest, active) {
-  const button = (attribute, label, strong = "", disabled = "") =>
-    `<button type="button" class="mini${strong}" ${attribute}="${quest.uid}" aria-label="${esc(`${label} : ${questObjective(quest)}`)}"${disabled}>${label}</button>`;
-  if (active) return isQuestReady(quest) ? button("data-quest-claim", "Toucher", " strong") : button("data-quest-drop", "Abandonner");
-  if (quest.type !== "trade") return button("data-quest-accept", "Accepter");
-  return button("data-quest-accept", "Payer", "", (save.run.gold || 0) < quest.cost ? " disabled" : "");
+  const button = (attribute, label, strong = "") =>
+    `<button type="button" class="mini${strong}" ${attribute}="${quest.uid}" aria-label="${esc(`${label} : ${questObjective(quest)}`)}">${label}</button>`;
+  if (!active) return button("data-quest-accept", "Accepter");
+  return isQuestReady(quest) ? button("data-quest-claim", "Toucher", " strong") : button("data-quest-drop", "Abandonner");
 }
 
 function questRow(quest, active) {
   const progress = questProgress(quest);
   const limit = quest.deadline === null ? "" : ` · avant ${quest.deadline + 1} ans`;
-  const count = quest.type === "trade" ? "" : `${progress} / ${quest.need}`;
-  const objective = quest.type === "trade" ? `${questObjective(quest)} contre un objet` : questObjective(quest);
   return `<div class="pane-row quest${active ? " followed" : ""}" data-tip="${esc(questTip(quest))}">
-    <span class="row-text"><b>${esc(objective)}</b></span>
-    <span class="quest-info"><span class="price">${esc(questReward(quest))}</span><small>${count}${limit}</small></span>
+    <span class="row-text"><b>${esc(questObjective(quest))}</b></span>
+    <span class="quest-info"><span class="price">${esc(questReward(quest))}</span><small>${progress} / ${quest.need}${limit}</small></span>
     <span class="row-buttons">${questButton(quest, active)}</span>${active ? barMarkup((progress / quest.need) * 100) : ""}
   </div>`;
 }

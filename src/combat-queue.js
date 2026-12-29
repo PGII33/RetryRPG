@@ -32,7 +32,9 @@ export function buildTurnQueue(c) {
       entries.push({ side: "enemy", index, uid: enemy.uid, speed: spd, sortKey: spd + jitter });
     }
   });
+  const ambushed = c.ambush && c.turn === 1;
   entries.sort((a, b) => {
+    if (ambushed && a.side !== b.side) return a.side === "enemy" ? -1 : 1;
     if (b.sortKey !== a.sortKey) return b.sortKey - a.sortKey;
     if (a.side !== b.side) return a.side === "ally" ? -1 : 1;
     return a.index - b.index;

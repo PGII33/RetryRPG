@@ -31,7 +31,7 @@ export function registerCodexTests() {
       expect(codex.attacks).toEqual(expect.arrayContaining(["punch", "fire", "heal"])); // Soin vient de Lyra
 
       await openPanel(page, "codex");
-      await expect(shelf(page, "creatures")).toHaveText("Monstres 1/40");
+      await expect(shelf(page, "creatures")).toHaveText("Monstres 1/44");
       await expect(sheet(page)).toContainText("Vaincu 1 fois");
       await expect(sheet(page)).toContainText("Forêt ancienne");
       await expect(sheet(page).locator(".trait.weak").first()).toContainText("Contondant -15 %");
@@ -46,11 +46,24 @@ export function registerCodexTests() {
       await page.keyboard.press(";");
       const panel = page.locator("#side-panel");
       await expect(panel).toContainText("Rien à consulter ici");
-      await expect(panel).toContainText("40 à découvrir");
+      await expect(panel).toContainText("44 à découvrir");
       await shelf(page, "items").click();
       await expect(sheet(page)).toContainText("Potion de soin");
       await expect(sheet(page)).toContainText("Marché, 1 zone(s) inconnue(s)");
       await expect(panel).not.toContainText("Forêt ancienne");
+    });
+
+    test("hides the enemies and resources of a zone until they are met (#92)", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.legacy.discoveries = ["forest"];
+        save.legacy.codex.creatures = { "ancient-wolf": 1 };
+      });
+      await page.keyboard.press(";");
+      await shelf(page, "zones").click();
+      await expect(sheet(page)).toContainText("Loup ancien, 1 ennemi(s) inconnu(s)");
+      await expect(sheet(page)).toContainText("ressource(s) inconnue(s)");
+      await expect(sheet(page)).not.toContainText("Gobelin");
     });
 
     test("every entry of every shelf has a readable sheet", async ({ page }) => {

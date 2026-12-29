@@ -5,12 +5,13 @@ import { notify, warn } from "./feedback.js";
 import { itemName } from "./game-helpers.js";
 import { save, combat, persist, runState, grantRunItem } from "./state.js";
 import { totals } from "./formulas.js";
-import { EXPLORE_GAINS, FREE_REST, REST_OPTIONS, STUDIES, availableTraining, elementalStudyGain, isZoneLocked } from "./activities.js";
+import { EXPLORE_GAINS, FREE_REST, REST_OPTIONS, STUDIES, ambushChance, availableTraining, elementalStudyGain, isZoneLocked } from "./activities.js";
 import { gainMastery, log } from "./gains.js";
 import { discoverZone, spendGold } from "./economy.js";
 import { advanceYear, completeAction } from "./lifecycle.js";
 import { recordExploration } from "./quests.js";
 import { performWork } from "./work.js";
+import { startCombat } from "./combat-start.js";
 import { renderGame } from "./render.js";
 
 export * from "./gains.js";
@@ -115,6 +116,12 @@ export function exploreZone(zoneId) {
   if (!zone) return;
   const r = runState();
   if (isZoneLocked(zone, r)) return warn("Cette zone n'est pas encore accessible.");
+  if (Math.random() < ambushChance(zone)) {
+    log(`Embuscade dans ${zone.name} : l'exploration échoue et l'ennemi prend l'initiative.`);
+    notify(`Embuscade dans ${zone.name} !`);
+    startCombat(zone.id, { ambush: true });
+    return;
+  }
   if (!r.discoveredZones.includes(zone.id) && r.classId === "relicHunter" && Math.random() < 0.25) {
     grantRunItem("old-gem");
   }

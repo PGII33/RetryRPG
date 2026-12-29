@@ -140,6 +140,11 @@ export function isZoneLocked(zone, run = save.run) {
 /** Statistiques gagnées à chaque exploration, quelle que soit la zone. */
 export const EXPLORE_GAINS = { agility: 0.2, luck: 0.15 };
 
+/** Chance qu'une exploration tourne à l'embuscade : la zone l'augmente, l'Agilité la réduit. */
+export function ambushChance(zone) {
+  return Math.max(0.05, Math.min(0.35, 0.1 + 0.02 * zone.difficulty - 0.004 * (totals().agility || 0)));
+}
+
 /** Repos gratuit : récupération et chance de guérir la maladie en cours ou attrapée dans l'année. */
 export const FREE_REST = { hp: 18, mana: 12, cureChance: 0.45 };
 

@@ -1,10 +1,12 @@
 import { ATTACKS } from "./game-data.js";
-import { attackById, companionById, elementalById } from "./catalog.js";
-import { combat, persist, runState } from "./state.js";
+import { attackById, companionById, elementalById, item } from "./catalog.js";
+import { combat, persist, qty, runState } from "./state.js";
+import { applyConsumable } from "./consumables.js";
+import { nameAction, recordTurn } from "./combat-recap.js";
 import { coopState, sendCoopMessage, sendCoopState } from "./coop.js";
 import { renderGame } from "./render.js";
 import { processEnemyTurnStatuses, tickEnemyStatuses, tickPlayerStatuses } from "./combat-statuses.js";
-import { allAlliesDead, firstLivingEnemyIndex, syncPlayerAllyFromRun, syncRunFromPlayerAlly } from "./combat-units.js";
+import { allAlliesDead, firstLivingEnemyIndex, isGuestControlled, syncPlayerAllyFromRun, syncRunFromPlayerAlly } from "./combat-units.js";
 import { buildTurnQueue, effectiveUnitSpeed } from "./combat-queue.js";
 import { chooseAutoAttackForAlly } from "./combat-ai.js";
 import { executeAllyAttack, executeEnemyTurn, triggerFinishCombat } from "./combat-attacks.js";
@@ -175,9 +177,9 @@ export function resumeWithAutomaticTurn(c, allyIndex) {
 export function toggleAllyAuto(allyId) {
   const r = runState();
   if (coopState.role === "guest" && combat?.isCoop) {
-    if (allyId !== "player-2") return;
-    const current = Boolean(combat.allies?.[1]?.auto);
-    sendCoopMessage({ type: "TOGGLE_AUTO", auto: !current });
+    const unit = combat.allies.find(a => a.id === allyId);
+    if (!isGuestControlled(unit)) return;
+    sendCoopMessage({ type: "TOGGLE_AUTO", allyId, auto: !unit.auto });
     return;
   }
   if (!combat) {
@@ -194,7 +196,7 @@ export function toggleAllyAuto(allyId) {
   if (allyIndex < 0) return;
   const ally = combat.allies[allyIndex];
   ally.auto = !ally.auto;
-  if (r && !ally.isGuest) {
+  if (r && !isGuestControlled(ally)) {
     r.allyAutoModes ||= { player: false };
     r.allyAutoModes[ally.id] = ally.auto;
   }
@@ -227,13 +229,13 @@ export function setFullAuto(enabled) {
 export function chooseAttack(id, targetIndex = null) {
   if (!combat || combat.finished || combat.isStepping) return;
   if (coopState.role === "guest" && combat.isCoop) {
-    if (combat.waitingForAllyIndex !== 1) return;
+    if (!isGuestControlled(combat.allies[combat.waitingForAllyIndex])) return;
     const tIdx = targetIndex ?? combat.selectedTarget ?? firstLivingEnemyIndex(combat);
     sendCoopMessage({ type: "ACTION", attackId: id, targetIndex: tIdx });
     return;
   }
   const activeIdx = Number.isInteger(combat.waitingForAllyIndex) ? combat.waitingForAllyIndex : 0;
-  if (combat.isCoop && activeIdx !== 0) return;
+  if (combat.isCoop && isGuestControlled(combat.allies[activeIdx])) return;
   const a = attackById(id);
   if (!a) return;
   if (Number.isInteger(targetIndex) && combat.enemies[targetIndex]?.hp > 0) {
@@ -245,8 +247,9 @@ export function chooseAttack(id, targetIndex = null) {
 export function autoTurn() {
   if (!combat || combat.finished || combat.isStepping) return;
   if (coopState.role === "guest" && combat.isCoop) {
-    if (combat.waitingForAllyIndex !== 1) return;
-    const { attack, targetIndex } = chooseAutoAttackForAlly(1);
+    const index = combat.waitingForAllyIndex;
+    if (!isGuestControlled(combat.allies[index])) return;
+    const { attack, targetIndex } = chooseAutoAttackForAlly(index);
     const atk = attack || ATTACKS[0];
     const tIdx = Number.isInteger(targetIndex)
       ? targetIndex
@@ -255,7 +258,7 @@ export function autoTurn() {
     return;
   }
   const activeIdx = Number.isInteger(combat.waitingForAllyIndex) ? combat.waitingForAllyIndex : 0;
-  if (combat.isCoop && activeIdx !== 0) return;
+  if (combat.isCoop && isGuestControlled(combat.allies[activeIdx])) return;
   const { attack, targetIndex } = chooseAutoAttackForAlly(activeIdx);
   if (Number.isInteger(targetIndex)) combat.selectedTarget = targetIndex;
   resolveRound(attack || ATTACKS[0], activeIdx);
@@ -273,7 +276,57 @@ export function resolveRound(a, allyIndex = null) {
   }
   const ok = executeAllyAttack(idx, a, c.selectedTarget);
   if (!ok || !combat || combat.finished) return;
+  endAllyTurn(c, idx);
+}
 
+/** Utiliser un consommable du sac prend le tour du personnage. */
+export function useCombatItem(id) {
+  const c = combat;
+  if (!c || c.finished || c.isStepping || item(id)?.kind !== "consumable" || !qty(id)) return;
+  const idx = c.waitingForAllyIndex;
+  const ally = c.allies[idx];
+  if (coopState.role === "guest" && c.isCoop) {
+    if (!ally?.isGuest) return;
+    applyConsumable(id);
+    persist();
+    sendCoopMessage({ type: "ITEM", itemId: id });
+    return;
+  }
+  if (!ally?.isPlayer) return;
+  spendTurnOnItem(c, idx, id, () => {
+    const line = applyConsumable(id);
+    syncPlayerAllyFromRun(c);
+    return line;
+  });
+}
+
+/** L'invité a puisé dans son propre sac : l'hôte applique l'effet à son personnage. */
+export function useGuestItem(id) {
+  const c = combat;
+  const idx = c?.waitingForAllyIndex;
+  const ally = c?.allies[idx];
+  const entry = item(id);
+  if (!ally?.isGuest || c.finished || entry?.kind !== "consumable") return;
+  spendTurnOnItem(c, idx, id, () => {
+    ally.hp = Math.min(ally.maxHp, ally.hp + (entry.effect?.hp || 0));
+    ally.mana = Math.min(ally.maxMana, ally.mana + (entry.effect?.mana || 0));
+    return `${ally.name} utilise ${entry.name}.`;
+  });
+}
+
+function spendTurnOnItem(c, idx, id, apply) {
+  const ally = c.allies[idx];
+  recordTurn(c, ally, () => {
+    nameAction(c, item(id).name, false);
+    c.actingId = ally.uid;
+    c.lastTargetId = ally.uid;
+    c.log.unshift(`Tour ${c.turn} : ${apply()}`);
+  });
+  endAllyTurn(c, idx);
+}
+
+/** Passe la main après l'action d'un allié contrôlé à la main. */
+function endAllyTurn(c, idx) {
   c.waitingForAllyIndex = null;
   const currentEntry = c.turnQueue[c.queueIndex];
   if (currentEntry && currentEntry.side === "ally" && currentEntry.index === idx) {

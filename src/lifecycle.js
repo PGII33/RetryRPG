@@ -8,6 +8,7 @@ import { applyHeritageStartingMasteries, classLineage, ensureClassAttack, grantS
 import { gainClassXp, gainStat, log, unlockChecks } from "./gains.js";
 import { refreshCompanionShop, refreshShop } from "./economy.js";
 import { ageQuests, refreshQuestOffers } from "./quests.js";
+import { birthRecord, lifeNovelties } from "./novelties.js";
 import { renderCreate, renderDeath, renderGame } from "./render.js";
 
 export function contractDisease() {
@@ -142,6 +143,7 @@ export function die(reason) {
     questsCompleted: r.quests.completed,
     causeCategory,
     reason,
+    novelties: lifeNovelties(r, save.legacy),
     log: [...r.log]
   };
 
@@ -200,6 +202,7 @@ export function startLife({ name = "", classId = "none", jobId = "none" } = {}) 
   const bonusMaxHp = historicalLevel("manaHeart") * (MASTERY_DOMAINS.manaHeart?.passive?.maxHp || 5);
   r.maxHp = 100 + bonusMaxHp;
   r.hp = r.maxHp;
+  r.birthRecord = birthRecord(save.legacy);
   setSaveRun(r);
   r.mana = totals().maxMana;
   refreshQuestOffers();

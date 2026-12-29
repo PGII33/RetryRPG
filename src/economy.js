@@ -1,14 +1,14 @@
 import { GAME_CONFIG, ELEMENTS, CLASSES, ITEMS, COMPANIONS } from "./game-data.js";
 import { companionById, elementalById, item } from "./catalog.js";
-import { fmtGold, statName } from "./format.js";
+import { fmtGold } from "./format.js";
 import { warn } from "./feedback.js";
 import { countAlchemistIngredients, itemName } from "./game-helpers.js";
 import { save, combat, persist, runState, qty, removeItem, grantRunItem } from "./state.js";
 import { eligibleShopItems, normalizeShopStock, rollCompanionShopStock, rollShopStock } from "./stock.js";
-import { totals } from "./formulas.js";
 import { elementalStats, scaledAllyCost } from "./progression.js";
 import { canEquipItem, canUseClassItem } from "./activities.js";
-import { gainStat, log, unlockChecks } from "./gains.js";
+import { log, unlockChecks } from "./gains.js";
+import { applyConsumable } from "./consumables.js";
 import { chooseClass } from "./character.js";
 import { renderGame } from "./render.js";
 
@@ -201,16 +201,7 @@ export function useItem(id) {
     renderGame();
     return;
   }
-  removeItem(id);
-  if (i.effect?.hp) r.hp = Math.min(r.maxHp, r.hp + i.effect.hp);
-  if (i.effect?.mana) r.mana = Math.min(totals().maxMana, r.mana + i.effect.mana);
-  if (i.effect?.stat) {
-    gainStat(i.effect.stat, i.effect.amount);
-    log(`Utilisation : ${i.name} · +${i.effect.amount} ${statName(i.effect.stat)}.`);
-  } else {
-    log(`Utilisation : ${i.name}.`);
-  }
-  if (i.id === "health-potion" && r.diseases.length && Math.random() < 0.2) r.diseases.shift();
+  log(applyConsumable(id));
   persist();
   renderGame();
 }

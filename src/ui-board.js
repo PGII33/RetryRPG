@@ -1,7 +1,7 @@
 import { ZONES } from "./game-data.js";
 import { esc, fmtBonuses, fmtNumber } from "./format.js";
 import { save } from "./state.js";
-import { EXPLORE_GAINS, isZoneLocked, zoneProgress } from "./activities.js";
+import { EXPLORE_GAINS, ambushChance, isZoneLocked, zoneProgress } from "./activities.js";
 import { familyEntries } from "./ui-actions.js";
 import { crewCostText } from "./ui-group.js";
 import { bagPaneMarkup, marketPaneMarkup } from "./ui-inventory.js";
@@ -65,13 +65,14 @@ function familyMarkup([id, , keys]) {
 }
 
 function zoneTile(zone, key) {
-  const tip = `${zone.name} — ${zone.description} Ennemis : ${zone.enemy.join(", ")}. Ressources : ${zoneRewards(zone)}.`;
+  const risk = `${Math.round(ambushChance(zone) * 100)} %`;
+  const tip = `${zone.name} — ${zone.description} Explorer : ${risk} d'embuscade. Ennemis : ${zone.enemy.join(", ")}. Ressources : ${zoneRewards(zone)}.`;
   const quest = zoneQuestText(zone.id);
   const shortcut = shift => (key ? ` data-key="${shift}${key}"` : "");
   return `<article class="zone-tile${goalClass(EXPLORE_GAINS)}" data-tip="${esc(tip)}">
     <kbd>${key}</kbd>
     <div><b>${zone.name}</b><small>Diff. ${zone.difficulty} · ${quest ? `<b class="price">${quest}</b>` : zoneStatus(zone)}</small></div>
-    <button type="button" data-explore-zone="${zone.id}"${shortcut("shift+")} aria-label="Explorer : ${zone.name}">Explorer</button>
+    <button type="button" data-explore-zone="${zone.id}"${shortcut("shift+")} aria-label="Explorer : ${zone.name}" title="${risk} d'embuscade">Explorer<small class="risk">⚠ ${risk}</small></button>
     <button type="button" data-combat-zone="${zone.id}"${shortcut("")} aria-label="Combattre : ${zone.name}">Combattre</button>
   </article>`;
 }

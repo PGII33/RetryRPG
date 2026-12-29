@@ -89,7 +89,7 @@ Toute la partie tient sur un écran : les actions les plus fréquentes se jouent
 * **Plateau** : *Études*, *Entraînement*, *Travail*, *Repos* et *Zones* côte à côte, puis le *Sac*, le *Marché* et les *Quêtes*. Une colonne trop pleine affine ses tuiles puis range le surplus dans **Tout voir**, où une étoile garde un favori sur le plateau.
 * **Colonne de droite** : le *Groupe* (alliés, rôle, coût du prochain combat) et les dernières lignes du *Journal*. Les menus s'y ouvrent sans masquer le plateau : *Équipement* (comparaison par emplacement), *Perso*, *Journal*, *Codex*, *Duo*, *Lignée*, *Aide* et *Partie*.
 * **Journal** : relit la vie en cours et les vies passées, par catégorie ou par mot.
-* **Codex** : fiches des monstres rencontrés, des objets obtenus, des alliés, zones, attaques, classes, métiers et altérations connus. Il est conservé d'une vie à l'autre et indique combien il reste à découvrir.
+* **Codex** : fiches des monstres rencontrés, des objets obtenus, des alliés, zones, attaques, classes, métiers et altérations connus. Les ennemis et ressources d'une zone restent masqués tant qu'ils n'ont pas été rencontrés. Il est conservé d'une vie à l'autre et indique combien il reste à découvrir.
 * **Clavier** : la lettre d'une tuile la joue, un chiffre combat dans la zone, Maj + chiffre l'explore, Espace refait la dernière action et Échap ferme un panneau.
 * **Sauvegarde** : **Exporter** et **Importer** permettent de transférer une partie sous forme de fichier JSON. Une confirmation est demandée avant de remplacer une partie existante.
 
@@ -116,11 +116,30 @@ Toutes les activités sont visibles en même temps sur le plateau, par famille :
 ## Zones, combat et économie
 
 * **21 zones progressives** : de la *Forêt ancienne* (difficulté 1) jusqu'au *Panthéon de l'éternité* (difficulté 15), incluant l'*Antre du Dragon* (difficulté 8), avec prérequis de statistiques ou d'affinités élémentaires.
-* **Exploration vs Combat** : explorer une zone permet de la découvrir et de récolter des ressources sans lancer d'affrontement ; les combats se lancent directement depuis la colonne **Zones**.
+* **Exploration vs Combat** : explorer une zone permet de la découvrir et de récolter des ressources ; les combats se lancent directement depuis la colonne **Zones**.
+* **Embuscades** : une exploration peut rater (de 5 à 35 % selon la difficulté de la zone, moins avec de l'Agilité, chance affichée sous **Explorer**). Elle ne rapporte alors rien et déclenche un combat ordinaire où l'adversaire frappe le premier. Des mercenaires que l'on ne peut pas payer restent à l'écart.
+* **Objets en combat** : à son tour, le personnage peut utiliser un consommable du sac, ce qui prend son tour.
 * **Combat au tour par tour** : file d'attente ordonnée par vitesse gérant plusieurs alliés et ennemis, jouable en mode **Manuel** ou **Automatique** par unité, avec **4 emplacements d'attaques** personnalisables dans *Perso* (par glisser-déposer ou sélection). Le bandeau du tour montre qui a agi, sur qui et avec quel effet, chaque attaque annonce ses dégâts attendus, et **Tout en auto** joue le combat jusqu'au bout. Un combat compte pour **une seule année** quelle que soit sa durée en tours. Le mode automatique compare les dégâts utiles, les altérations encore absentes et le coût de chaque attaque, et protège l'équipe blessée s'il le peut. Il n'utilise plus les attaques coûtant des années lorsque le personnage approche de l'âge mortel.
 * **Techniques, passifs et altérations d'état** : les attaques liées à une arme exigent que celle-ci soit équipée, à l'exception des attaques à *Mains nues* (dont *Coup de poing*), toujours utilisables et qui font progresser leur maîtrise dédiée. Les techniques gagnent en puissance (+25 % par rang) et précision (+1 % par rang) avec la maîtrise associée, et affichent leurs bonus de scaling (*Défense*, *Savoir*, rangs cumulés d'*Archives* et amplification sous *Protection*). Certaines évolutions apportent des passifs propres : **+10 résistance contondante** (*Colosse*), **riposte d'épines** amplifiée sous *Protection* (*Citadelle*), **-25 %** sur les coûts en or des mercenaires, en mana des invocations élémentaires et en mana des techniques alliées (*Stratège*), et **+30 %** de PV, Défense et puissance pour les élémentaires invoqués (*Évocateur*). Les combats gèrent huit altérations d'état (*Brûlure*, *Poison* de niveau 1 à 7, *Ralentissement*, *Étourdissement*, *Défense réduite*, *Aveuglement*, *Déséquilibre* et *Protection*). Le *Déséquilibre*, propre au Vent, rend la cible plus facile à toucher (+20 précision) et à frapper en critique (+25 %).
-* **Alliés, invocations et Coop 2v2** : jusqu'à **3 mercenaires** non engagés sont proposés dans le *Groupe* avec un renouvellement tous les **10 ans** (contrat initial puis solde par combat). Les **élémentaires** se lient contre du mana dès le rang *Apprenti* dans l'affinité correspondante et consomment du mana à chaque invocation en combat ; chacune de leurs attaques fait progresser cette affinité. Leur poing élémentaire ne coûte pas de mana ; ils apprennent le sort du mage de leur élément à *Initié*, puis deux attaques que le joueur ne peut pas obtenir, à *Adepte* et à *Maître*. Un mode **Coop 2v2** optionnel permet également de combattre à deux via WebRTC par échange de codes d'offre et de réponse.
+* **Alliés et invocations** : jusqu'à **3 mercenaires** non engagés sont proposés dans le *Groupe* avec un renouvellement tous les **10 ans** (contrat initial puis solde par combat). Les **élémentaires** se lient contre du mana dès le rang *Apprenti* dans l'affinité correspondante et consomment du mana à chaque invocation en combat ; chacune de leurs attaques fait progresser cette affinité. Leur poing élémentaire ne coûte pas de mana ; ils apprennent le sort du mage de leur élément à *Initié*, puis deux attaques que le joueur ne peut pas obtenir, à *Adepte* et à *Maître*.
 * **Commerce et équipement** : le stock marchand se renouvelle tous les **5 ans** (4 objets de base + 1 par zone découverte), ou à la demande d'un *Marchand* contre un an (sauf l'année précédant un renouvellement gratuit). L'équipement couvre **9 emplacements** soumis à des prérequis statistiques, et les améliorations de forge (`+1`, `+2`, …) s'appliquent durablement à l'objet à travers toutes les générations.
+
+---
+
+## Jeu à deux
+
+Le menu **Duo** relie deux joueurs en WebRTC, sans serveur, par échange d'un code d'offre et d'un code de réponse. L'hôte propose un combat et l'invité doit l'accepter. Un personnage qui tombe **meurt**. Une connexion perdue annule le combat.
+
+* **Chasse au boss (2J)** : un seul gros ennemi, dont les PV, la puissance et la défense suivent le nombre de joueurs. Chacun vient avec ses alliés sélectionnés et paie leur solde. Le boss enchaîne attaques de zone et frappes lourdes ; ses attaques à cible unique visent les alliés tant qu'il en reste, mais une attaque de zone peut tuer un joueur, même si le boss tombe ensuite. Chaque survivant d'une victoire reçoit un trophée exclusif, de l'or et de l'XP de classe.
+
+| Boss | Difficulté | Trophée | Or |
+| :--- | :--- | :--- | :--- |
+| Colosse de givre | 8 | Cœur du colosse | 150 po |
+| Hydre des tempêtes | 10 | Croc de l'hydre | 250 po |
+| Dévoreur abyssal | 12 | Manteau abyssal | 400 po |
+| Titan des origines | 15 | Couronne du titan | 700 po |
+
+* **Duel à mort (1V1)** : les deux personnages s'affrontent seuls. Le vainqueur prend l'or et tout le sac du perdant. Les attaques coûtant de l'or ou des années n'en coûtent pas en duel. Après 50 tours, personne ne meurt.
 
 ---
 
@@ -128,8 +147,8 @@ Toutes les activités sont visibles en même temps sur le plateau, par famille :
 
 Trois quêtes sont proposées à la naissance puis tous les **3 ans**, et jusqu'à **4** peuvent être suivies à la fois. Elles ne visent que des zones accessibles et rapportent de l'or, un objet ou les deux, selon la difficulté.
 
-* **Chasse** : vaincre un monstre donné, en solo ou en duo. **Exploration** : explorer plusieurs fois une zone. Toutes deux ont une limite d'âge.
-* **Livraison** : remettre des objets du sac, sans limite de temps. **Affaire** : payer aussitôt un objet moins cher qu'au marché.
+* **Chasse** : vaincre un monstre donné. **Exploration** : explorer plusieurs fois une zone. Toutes deux ont une limite d'âge.
+* **Livraison** : remettre des objets du sac, sans limite de temps.
 
 Une quête abandonnée redevient disponible jusqu'au prochain renouvellement. Les quêtes sont perdues à la mort.
 
@@ -137,7 +156,7 @@ Une quête abandonnée redevient disponible jusqu'au prochain renouvellement. Le
 
 ## Héritage et fin de vie
 
-* **Bilan de fin de vie** : à la mort du personnage (vieillissement, maladie critique, combat ou abandon), un écran récapitulatif présente la cause du décès, les statistiques finales, la progression de classe et de métier, les zones découvertes et les gains d'héritage avant de créer la génération suivante.
+* **Bilan de fin de vie** : à la mort du personnage (vieillissement, maladie critique, combat ou abandon), un écran récapitulatif présente la cause du décès, les statistiques finales, la progression de classe et de métier, les zones découvertes, les **nouveautés** de cette vie (premières fois et niveaux jamais atteints) et les gains d'héritage avant de créer la génération suivante.
 
 Chaque maîtrise d'arme, affinité élémentaire, classe, métier et technique conserve le **meilleur rang atteint** au cours des vies passées. Chaque niveau historique au-dessus de *Débutant* dans une classe, un métier ou *Maîtrise du temps* ajoute **+0,5 an d'espérance de vie**. Les armes, les affinités et la *Maîtrise du poison* débutent chaque nouvelle vie **3 rangs** sous leur meilleur rang.
 
@@ -215,14 +234,17 @@ Le code est découpé en couches ; une couche n'importe jamais celle du dessus (
 │   │  # 3. Actions de jeu
 │   ├── gains.js                # Journal, gains de statistiques et d'XP, déblocages
 │   ├── character.js            # Classe, métier, attaques équipées et alliés sélectionnés
-│   ├── economy.js              # Commerce, mercenaires, élémentaires, équipement et consommables
+│   ├── economy.js              # Commerce, mercenaires, élémentaires et équipement
+│   ├── consumables.js          # Effets des consommables, en combat ou non
+│   ├── novelties.js            # Ce qu'une vie a apporté de nouveau à la lignée
 │   ├── quests.js               # Propositions, avancement, expiration et récompenses des quêtes
 │   ├── lifecycle.js            # Naissance, passage des années, maladies et mort
 │   ├── work.js                 # Exécution des actions de travail
 │   ├── actions.js              # Point d'entrée des actions (études, entraînement, repos, exploration)
 │   ├── repeat.js               # Répétition d'une action et raisons d'arrêt
 │   ├── save-import.js          # Import d'une sauvegarde avec confirmation et restauration en cas d'échec
-│   ├── coop.js                 # Signalisation manuelle WebRTC, snapshots et messages Coop
+│   ├── coop.js                 # Signalisation manuelle WebRTC et messages entre joueurs
+│   ├── coop-snapshot.js        # Portrait du personnage envoyé à l'autre joueur
 │   ├── combat-statuses.js      # Normalisation, application et décrémentation des altérations d'état
 │   ├── combat-units.js         # État initial d'un combat, créatures, alliés et synchronisation
 │   ├── combat-damage.js        # Résolution des stats d'attaque, dégâts et riposte de Citadelle
@@ -231,7 +253,10 @@ Le code est découpé en couches ; une couche n'importe jamais celle du dessus (
 │   ├── combat-ai.js            # Choix automatiques des alliés et des ennemis
 │   ├── combat-attacks.js       # Exécution des attaques alliées et ennemies
 │   ├── combat-engine.js        # Déroulement des tours et commandes du joueur
-│   ├── combat-coop.js          # Rencontres Coop 2v2 et écouteurs WebRTC
+│   ├── combat-party.js         # Alliés qui suivent le personnage et leur coût
+│   ├── combat-start.js         # Ouverture d'un combat de zone, voulu ou en embuscade
+│   ├── combat-coop.js          # Accords entre joueurs, chasse au boss et écouteurs réseau
+│   ├── combat-duel.js          # Duel à mort et butin
 │   ├── combat.js               # Point d'entrée public du combat (startCombat, finishCombat)
 │   │  # 4. Interface
 │   ├── ui.js                   # Écrans, panneaux et orchestration du rendu
@@ -250,7 +275,8 @@ Le code est découpé en couches ; une couche n'importe jamais celle du dessus (
 │   ├── ui-codex.js             # Panneau Codex : rayons et fiches
 │   ├── ui-help.js              # Aide sur les statistiques
 │   ├── ui-summary.js           # Panneau Perso et bilan de fin de vie
-│   ├── ui-coop.js              # Panneau Duo (connexion Coop 2v2)
+│   ├── ui-coop.js              # Panneau Duo (connexion, boss et duel)
+│   ├── ui-duel.js              # Duel en cours
 │   ├── ui-stats.js             # Attaques, statistiques détaillées et maîtrises
 │   ├── ui-legacy.js            # Panneau Lignée
 │   └── fonts/                  # Police Barlow Semi Condensed embarquée (licence OFL)
@@ -269,5 +295,6 @@ Le code est découpé en couches ; une couche n'importe jamais celle du dessus (
         ├── lifecycle-ui.js             # Cycle de vie, sauvegarde et rendu
         ├── progression-legacy.js       # Héritage, progression historique et migration
         ├── ui-feedback.js              # Navigation, confirmations, notifications et accessibilité
+        ├── duo.js                      # Boss à deux joueurs et duel
         └── unlocks-all.js              # Vérification exhaustive de tous les déblocages
 ```

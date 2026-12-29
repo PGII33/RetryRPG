@@ -1,4 +1,4 @@
-import { save } from "./state.js";
+import { save, combat } from "./state.js";
 import { deadlyAge } from "./formulas.js";
 
 /** Garde-fou de la répétition « Max » lorsque rien d'autre ne l'arrête. */
@@ -14,7 +14,7 @@ function diseaseReason(run, before) {
 
 /**
  * Exécute `perform` jusqu'à `times` fois et s'arrête avant l'âge mortel, dès qu'une maladie est contractée ou
- * s'aggrave, ou quand l'action devient impossible. La première exécution est toujours celle demandée par le joueur.
+ * s'aggrave, dès qu'un combat se déclenche, ou quand l'action devient impossible. La première exécution est toujours celle demandée par le joueur.
  */
 export function repeatAction(perform, times = 1) {
   const life = save.run;
@@ -35,7 +35,8 @@ export function repeatAction(perform, times = 1) {
       break;
     }
     done++;
-    if (times > 1) reason = diseaseReason(life, disease);
+    if (combat) reason = "embuscade";
+    else if (times > 1) reason = diseaseReason(life, disease);
   }
   return { done, reason: done < times ? reason : "", died: false };
 }

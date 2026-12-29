@@ -29,6 +29,21 @@ export function characterPanelMarkup() {
     ${classJobMarkup()}${combatStatsMarkup()}`;
 }
 
+/** Ce que cette vie a apporté à la lignée : records et premières fois. */
+function noveltiesMarkup(novelties) {
+  if (!novelties) return "";
+  const { discoveries, records, bestAge } = novelties;
+  const rows = [
+    ...(bestAge ? [["Record de longévité", `${fmtNumber(bestAge)} ans`]] : []),
+    ...(records.length ? [["Niveaux jamais atteints", records.join(", ")]] : []),
+    ...discoveries.map(({ title, names }) => [`${title} (${names.length})`, names.join(", ")])
+  ];
+  const body = rows.length
+    ? rows.map(([title, text]) => `<div>${title} : <b>${esc(text)}</b></div>`).join("")
+    : '<div class="muted">Rien de nouveau pour la lignée cette fois.</div>';
+  return `<div class="novelties"><h3>Nouveautés de cette vie</h3><div class="summary-list">${body}</div></div>`;
+}
+
 export function deathSummaryMarkup(summary) {
   if (!summary) return "";
   const recentLogs = logItems((summary.log || []).slice(0, 8));
@@ -47,6 +62,7 @@ export function deathSummaryMarkup(summary) {
       <div>Fortune : <b>${fmtGold(summary.gold || 0)}</b> en poche · <b>${fmtGold(summary.goldSpent || 0)}</b> dépensées ou perdues</div>
     </div>
     <div class="stat-grid">${stats}</div>
+    ${noveltiesMarkup(summary.novelties)}
     <button id="continue-next-life" class="primary-button" type="button">Passer à la vie suivante</button>
   </div>
   ${recentLogs ? `<div class="panel"><h3>Derniers événements de cette vie</h3><ul class="event-log">${recentLogs}</ul></div>` : ""}`;

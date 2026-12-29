@@ -1,8 +1,4 @@
-import { COOP_ENCOUNTERS } from "./game-data.js";
-import { attackById, countPlayerRelics, item } from "./catalog.js";
-import { runState } from "./state.js";
-import { totals, inheritedBonuses, lifeExpectancy } from "./formulas.js";
-import { attackAvailability, attackMasteryStats, archiveMasteryTotalLevel } from "./progression.js";
+import { createPlayerSnapshot } from "./coop-snapshot.js";
 
 const ICE_CONFIG = {
   iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
@@ -13,7 +9,7 @@ export const coopState = {
   status: "idle",
   localCode: "",
   remoteSnapshot: null,
-  selectedEncounterId: COOP_ENCOUNTERS[0]?.id || "frost-flame-lords",
+  pending: null, // combat proposé ou accepté, en attente du premier état : { kind, id }
   error: ""
 };
 
@@ -21,22 +17,19 @@ let peerConnection = null;
 let dataChannel = null;
 let customSender = null;
 
-const handlers = {
-  onState: null,
-  onGuestAction: null,
-  onGuestToggleAuto: null,
-  onFinish: null,
-  onStatusChange: null
-};
+/** Un gestionnaire par type de message reçu, enregistré par les règles des combats à deux. */
+const handlers = {};
+let statusListener = null;
+let closeListener = null;
 
-export function registerCoopHandlers(nextHandlers = {}) {
-  Object.assign(handlers, nextHandlers);
+export function registerCoopHandlers({ onStatusChange, onClose, ...messages }) {
+  Object.assign(handlers, messages);
+  statusListener = onStatusChange || statusListener;
+  closeListener = onClose || closeListener;
 }
 
 function emitStatusChange() {
-  if (typeof handlers.onStatusChange === "function") {
-    handlers.onStatusChange(coopState);
-  }
+  statusListener?.(coopState);
 }
 
 function bytesToBase64(bytes) {
@@ -97,74 +90,6 @@ export async function decodeCoopPayload(code) {
   return JSON.parse(new TextDecoder().decode(raw));
 }
 
-export function createPlayerSnapshot() {
-  const r = runState();
-  if (!r) return null;
-  const tot = totals();
-  const inh = inheritedBonuses();
-  const equipped = (r.equippedAttacks || []).filter(Boolean);
-  const attackList = equipped.length ? equipped : ["punch"];
-  const attackDetails = {};
-  attackList.forEach(id => {
-    const a = attackById(id);
-    if (!a) return;
-    const stats = attackMasteryStats(r, a);
-    const cost = Math.max(0, Math.ceil(stats.mana * (1 - (inh.manaEfficiency || 0) / 100)));
-    attackDetails[id] = {
-      power: stats.power,
-      accuracy: stats.accuracy,
-      mana: cost,
-      levelLabel: stats.levelLabel,
-      available: attackAvailability(r, a, cost).available
-    };
-  });
-  const equippedWeapons = Object.values(r.equipment || {})
-    .map(id => item(id)?.weapon)
-    .filter(Boolean);
-
-  return {
-    name: r.name || "Voyageur",
-    hp: Math.max(1, Math.ceil(r.hp)),
-    maxHp: r.maxHp,
-    mana: Math.max(0, Math.ceil(r.mana)),
-    maxMana: Math.ceil(tot.maxMana),
-    classId: r.classId,
-    age: r.age,
-    lifeExpectancy: lifeExpectancy(),
-    gold: r.gold || 0,
-    relicsCount: countPlayerRelics(r),
-    archiveMasteryLevel: archiveMasteryTotalLevel(r),
-    totals: {
-      strength: tot.strength,
-      magicPower: tot.magicPower,
-      defense: tot.defense,
-      knowledge: tot.knowledge || 0,
-      attackSpeed: tot.attackSpeed,
-      evasion: tot.evasion,
-      accuracy: tot.accuracy,
-      crit: tot.crit,
-      critDamage: tot.critDamage,
-      luck: tot.luck,
-      maxMana: tot.maxMana,
-      slashRes: tot.slashRes || 0,
-      pierceRes: tot.pierceRes || 0,
-      bluntRes: tot.bluntRes || 0,
-      fireRes: tot.fireRes || 0,
-      iceRes: tot.iceRes || 0,
-      windRes: tot.windRes || 0,
-      earthRes: tot.earthRes || 0,
-      darknessRes: tot.darknessRes || 0,
-      poisonRes: tot.poisonRes || 0,
-      magicResistance: tot.magicResistance || 0
-    },
-    inheritedDamage: inh.damage || 0,
-    equippedAttacks: attackList,
-    attackDetails,
-    equippedWeapons,
-    auto: Boolean(r.allyAutoModes?.guest)
-  };
-}
-
 function waitForIceGathering(pc, timeoutMs = 1200) {
   if (pc.iceGatheringState === "complete") return Promise.resolve();
   return new Promise(resolve => {
@@ -207,6 +132,7 @@ function wireDataChannel(channel) {
     if (coopState.status === "connected") {
       coopState.status = "idle";
       coopState.role = null;
+      closeListener?.();
       emitStatusChange();
     }
   };
@@ -230,6 +156,8 @@ export function disconnectCoop() {
   coopState.localCode = "";
   coopState.remoteSnapshot = null;
   coopState.error = "";
+  coopState.pending = null;
+  closeListener?.();
   emitStatusChange();
 }
 
@@ -344,11 +272,6 @@ export function sendCoopState(combatObj) {
   return sendCoopMessage({ type: "STATE", combat: combatObj });
 }
 
-export function sendCoopFinish(finishInfo) {
-  if (coopState.role !== "host" || !isCoopConnected()) return false;
-  return sendCoopMessage({ type: "COOP_FINISH", ...finishInfo });
-}
-
 export function handleCoopMessage(rawOrObj) {
   const msg = typeof rawOrObj === "string" ? JSON.parse(rawOrObj) : rawOrObj;
   if (!msg || typeof msg !== "object") return;
@@ -357,21 +280,7 @@ export function handleCoopMessage(rawOrObj) {
     emitStatusChange();
     return;
   }
-  if (msg.type === "STATE" && typeof handlers.onState === "function") {
-    handlers.onState(msg.combat);
-    return;
-  }
-  if (msg.type === "ACTION" && typeof handlers.onGuestAction === "function") {
-    handlers.onGuestAction(msg);
-    return;
-  }
-  if (msg.type === "TOGGLE_AUTO" && typeof handlers.onGuestToggleAuto === "function") {
-    handlers.onGuestToggleAuto(msg);
-    return;
-  }
-  if (msg.type === "COOP_FINISH" && typeof handlers.onFinish === "function") {
-    handlers.onFinish(msg);
-  }
+  if (Object.hasOwn(handlers, msg.type)) handlers[msg.type](msg);
 }
 
 export function setCoopTestTransport({ role, remoteSnapshot = null, send = null } = {}) {

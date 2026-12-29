@@ -2,15 +2,13 @@ import { CREATURES } from "./game-data.js";
 import { item, zoneById } from "./catalog.js";
 
 /**
- * Une quête est une simple fiche : `{ uid, type, target, zone, need, progress, gold, item, cost, giver, deadline }`.
- * `target` désigne un monstre (`hunt`), une zone (`explore`) ou un objet (`deliver`) ; `trade` échange `cost` pièces
- * d'or contre un objet. `deadline` est le dernier âge pour la rendre, ou `null`.
+ * Une quête est une simple fiche : `{ uid, type, target, zone, need, progress, gold, item, giver, deadline }`.
+ * `target` désigne un monstre (`hunt`), une zone (`explore`) ou un objet (`deliver`). `deadline` est le dernier âge pour la rendre, ou `null`.
  */
 export const QUEST_TYPES = {
   hunt: { label: "Chasse", givers: ["La guilde des chasseurs", "Un garde de la route", "Des villageois inquiets"], exists: id => Boolean(CREATURES[id]) },
   explore: { label: "Exploration", givers: ["Le cartographe", "Un érudit de passage", "Un convoi égaré"], exists: id => Boolean(zoneById(id)) },
-  deliver: { label: "Livraison", givers: ["L'hospice", "Le quartier-maître", "Un collectionneur"], exists: id => Boolean(item(id)) },
-  trade: { label: "Affaire", givers: ["Un marchand endetté", "Une veuve", "Un soldat sur le départ"], exists: id => Boolean(item(id)) }
+  deliver: { label: "Livraison", givers: ["L'hospice", "Le quartier-maître", "Un collectionneur"], exists: id => Boolean(item(id)) }
 };
 
 export const emptyQuests = () => ({ offers: [], active: [], nextUid: 1, completed: 0 });
@@ -42,10 +40,9 @@ export function normalizeQuests(quests) {
   };
 }
 
-export function questObjective({ type, target, need, cost }) {
+export function questObjective({ type, target, need }) {
   const times = need > 1 ? ` ×${need}` : "";
   if (type === "hunt") return `Vaincre ${CREATURES[target].name}${times}`;
   if (type === "explore") return `Explorer ${zoneById(target).name}${times}`;
-  if (type === "deliver") return `Livrer ${item(target).name}${times}`;
-  return `Payer ${cost} po`;
+  return `Livrer ${item(target).name}${times}`;
 }

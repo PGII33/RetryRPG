@@ -12,7 +12,7 @@ import {
   applyEnemyStatuses, applyPlayerStatuses, hasEnemyStatus, normalizeEnemyStatuses, processEnemyTurnStatuses
 } from "./combat-statuses.js";
 import {
-  allAlliesDead, allEnemiesDead, ensureValidSelectedTarget, syncPlayerAllyFromRun, syncRunFromPlayerAlly
+  allAlliesDead, allEnemiesDead, ensureValidSelectedTarget, isPlayerUnit, syncPlayerAllyFromRun, syncRunFromPlayerAlly
 } from "./combat-units.js";
 import {
   allyHitChance, allyTotals, calculateAllyDamage, calculateCitadelThorns, calculateEnemyDamage, computeAttackStatsForAlly
@@ -79,6 +79,12 @@ function gainAttackClassXp(ally, a) {
 /** Chaque attaque d'un élémentaire fait progresser l'affinité correspondante du personnage. */
 function gainElementalXp(ally) {
   if (!ally.isElemental) return "";
+  if (ally.owner === "guest") {
+    // L'affinité revient au joueur qui a invoqué : on la compte pour la lui rendre à la fin du combat.
+    const xp = (combat.guestElementXp ||= {});
+    xp[ally.element] = (xp[ally.element] || 0) + BASE_ELEMENT_XP;
+    return "";
+  }
   const gained = gainMastery("elementMastery", ally.element, BASE_ELEMENT_XP);
   log(`Attaque de ${ally.name} : +${gained} XP de ${ELEMENTS[ally.element]}.`);
   return ` +${gained} XP de ${ELEMENTS[ally.element]}.`;
@@ -287,9 +293,11 @@ function playEnemyTurn(enemyIndex) {
 
   const livingAllies = c.allies.filter(a => a.hp > 0);
   if (!livingAllies.length) return;
+  const others = e.prioritizesAllies ? livingAllies.filter(a => !isPlayerUnit(a)) : [];
+  const pool = others.length ? others : livingAllies;
   const targets = chosen.target === "all"
     ? livingAllies
-    : [livingAllies[Math.floor(Math.random() * livingAllies.length)]];
+    : [pool[Math.floor(Math.random() * pool.length)]];
 
   const isSlowed = hasEnemyStatus(e, "slow");
   const effectiveEnemySpeed = isSlowed ? e.speed * ENEMY_STATUS_EFFECTS.slow.speedMultiplier : e.speed;
@@ -324,7 +332,7 @@ function playEnemyTurn(enemyIndex) {
     const targetPrefix = c.allies.length > 1 ? ` à ${ally.name}` : "";
     c.log.unshift(`${e.name} (${chosen.name}) inflige ${damageTaken} dégâts${targetPrefix}${isSlowed ? " (ralenti)" : ""}${isGuarded ? " (Garde)" : ""}${statusMsg}.${thornsMsg}`);
 
-    if (ally.isPlayer && ally.hp <= 0 && Math.random() < 0.12) {
+    if (isPlayerUnit(ally) && ally.hp <= 0 && Math.random() < 0.12) {
       ally.hp = 1;
       c.log.unshift("Dernier souffle : vous survivez à l'attaque mortelle.");
     } else if (ally.hp <= 0) {

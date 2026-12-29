@@ -43,22 +43,27 @@ Le code est stratifié. Un module n'importe que des modules de sa couche ou des 
    * `src/economy.js` : `spendGold`, achats, ventes, équipement, consommables et découverte de zone (`discoverZone`).
    * `src/quests.js` : Tirage des quêtes proposées, avancement (`recordVictory`, `recordExploration`), expiration et récompenses.
    * `src/lifecycle.js` : `startLife`, `advanceYear`, `completeAction`, maladies, `abandonLife`, `die`.
+   * `src/consumables.js` : **Source unique** des effets des consommables, en combat ou non.
+   * `src/novelties.js` : Photographie de la lignée à la naissance et bilan des nouveautés à la mort.
    * `src/work.js` : Exécution des actions de travail (`performWork`, table `WORK_ACTIONS`).
    * `src/actions.js` : Point d'entrée (`doAction`, `exploreZone`), ré-exporte `gains`, `character`, `economy` et `lifecycle`.
    * `src/repeat.js` : `repeatAction`, répétition d'une action et raisons d'arrêt (âge mortel, maladie, action impossible).
    * `src/save-import.js` : Import d'une sauvegarde avec confirmation et retour arrière.
-   * `src/coop.js` : Signalisation WebRTC et messages Coop.
+   * `src/coop.js` : Signalisation WebRTC et messages entre joueurs.
+   * `src/coop-snapshot.js` : Portrait du personnage envoyé à l'autre joueur.
    * `src/combat-statuses.js`, `src/combat-units.js`, `src/combat-damage.js` : Altérations d'état, unités (`createCombat`) et formules de dégâts.
    * `src/combat-recap.js` : Mémorise ce que chaque unité a fait et subi (`lastAct`, `lastHit`) pour l'affichage du tour.
    * `src/combat-queue.js`, `src/combat-ai.js`, `src/combat-attacks.js` : Ordre des tours, décisions automatiques et exécution des attaques.
    * `src/combat-engine.js` : Déroulement des tours (`advanceTurnQueue`, `resolveRound`) et commandes du joueur.
-   * `src/combat-coop.js` : Rencontres 2v2 et écouteurs réseau.
+   * `src/combat-party.js`, `src/combat-start.js` : Alliés engagés et ouverture d'un combat de zone (voulu ou en embuscade).
+   * `src/combat-coop.js` : Accords entre joueurs, chasse au boss et écouteurs réseau.
+   * `src/combat-duel.js` : Duel à mort et butin.
    * `src/combat.js` : Point d'entrée public (`startCombat`, `finishCombat`), ré-exporte les modules `combat-*.js`.
 4. **Interface**
    * `src/ui-state.js` : Choix d'affichage de la session (`uiState` : panneau ouvert, répétition, filtres), jamais sauvegardés.
    * `src/ui-dom.js` : Conservation du focus, du défilement, des champs et des `<details>` entre deux rendus.
    * `src/ui-shared.js`, `src/ui-attacks.js` : Composants réutilisables.
-   * `src/ui-status.js`, `src/ui-board.js`, `src/ui-actions.js`, `src/ui-group.js`, `src/ui-inventory.js`, `src/ui-quests.js`, `src/ui-combat.js` : Barre du haut, plateau d'actions, groupe, sac, marché, équipement, quêtes et combat.
+   * `src/ui-status.js`, `src/ui-board.js`, `src/ui-actions.js`, `src/ui-group.js`, `src/ui-inventory.js`, `src/ui-quests.js`, `src/ui-combat.js`, `src/ui-duel.js` : Barre du haut, plateau d'actions, groupe, sac, marché, équipement, quêtes et combat.
    * `src/ui-summary.js`, `src/ui-journal.js`, `src/ui-codex.js`, `src/ui-help.js`, `src/ui-coop.js`, `src/ui-stats.js`, `src/ui-legacy.js` : Contenu des autres panneaux et bilan de fin de vie.
    * `src/ui.js` : Écrans, panneaux (`PANELS`) et rendu.
    * `app.js` : Écouteurs DOM. Chaque attribut `data-*` d'un bouton est associé à une action dans `GAME_CLICKS` ou `COMBAT_CLICKS`.
@@ -133,15 +138,19 @@ Tout refactoring doit améliorer la lisibilité et la maintenabilité sans alté
   * Les améliorations de forge (`save.legacy.itemUpgrades`) sont permanentes entre les générations et sans plafond de niveau.
 * **Quêtes** : elles vivent dans `save.run.quests` et disparaissent avec le personnage. Les propositions se renouvellent tous les `QUEST_REFRESH_YEARS` ans et ne visent que des zones accessibles. Toute nouvelle façon de vaincre un monstre ou d'explorer doit appeler `recordVictory` ou `recordExploration`.
 * **Codex** : `save.legacy.codex` est conservé d'une vie à l'autre. `observeCodex()` y inscrit ce que montrent `save.run` et `combat` ; une nouvelle catégorie s'ajoute là et dans `SHELVES` (`src/ui-codex.js`). Ce qui reste inconnu n'apparaît que sous forme de nombre.
+* **Jeu à deux** :
+  * Aucun combat ne s'ouvre sans l'accord des deux joueurs, et un invité ignore tout état reçu sans combat accepté.
+  * L'hôte fait tous les calculs. Les données reçues de l'autre joueur (butin, objets) sont validées contre le catalogue.
+  * Un joueur qui tombe meurt, même si le boss est vaincu. Les attaques à cible unique d'un boss visent d'abord les unités qui ne sont pas des joueurs.
 * **Séparation Exploration / Combat** :
-  * Explorer une zone (`exploreZone`) ne déclenche jamais de combat.
+  * Explorer une zone (`exploreZone`) peut rater (`ambushChance`, `src/activities.js`) : aucune exploration n'est alors comptée et un combat ordinaire s'ouvre, l'adversaire jouant en premier. C'est le seul cas où explorer déclenche un combat, et il interrompt la répétition.
   * Combattre dans une zone (`startCombat`) n'augmente pas le compteur `explorations` mais marque la zone comme découverte et, en cas de victoire, l'ajoute à `clearedZones`.
 
 ---
 
 ## 6. Tests et checklist avant validation d'une tâche
 * **Organisation des tests** :
-  * `tests/game.spec.js` enregistre les suites définies dans `tests/suites/` (`actions-economy.js`, `classes-jobs.js`, `combat-statuses.js`, `lifecycle-ui.js`, `progression-legacy.js`, `board.js`, `quests.js`, `codex.js`, `ui-feedback.js`, `unlocks-all.js`) et utilise les helpers de `tests/helpers/test-utils.js`.
+  * `tests/game.spec.js` enregistre les suites définies dans `tests/suites/` (`actions-economy.js`, `classes-jobs.js`, `combat-statuses.js`, `lifecycle-ui.js`, `progression-legacy.js`, `board.js`, `quests.js`, `codex.js`, `ui-feedback.js`, `duo.js`, `unlocks-all.js`) et utilise les helpers de `tests/helpers/test-utils.js`.
   * `architecture.spec.js` et `save-import-export.spec.js` sont des fichiers autonomes, exécutés directement par Playwright.
   * Utiliser `endLife(page)` pour terminer une vie : la confirmation est une fenêtre HTML, pas une boîte de dialogue native.
   * Ajouter tout nouveau test dans la suite thématique correspondante.

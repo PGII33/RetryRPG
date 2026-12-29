@@ -968,7 +968,7 @@ test("speed-based turn order executes faster enemies sequentially before manual 
       expect(saved.run.allyAutoModes.player).toBe(false);
     });
 
-    test("serverless 2v2 coop synchronizes offer/answer, combat state, guest actions, and rewards between Host and Guest", async ({ browser }) => {
+    test("serverless two-player boss hunt synchronizes offer/answer, combat state, guest actions, and rewards between Host and Guest", async ({ browser }) => {
       const ctx = await browser.newContext();
       const hostPage = await ctx.newPage();
       const guestPage = await ctx.newPage();
@@ -1020,24 +1020,30 @@ test("speed-based turn order executes faster enemies sequentially before manual 
       await expect(guestPage.locator(".coop-panel")).toContainText("HoteAri", { timeout: 7000 });
 
       // Host launches a 2v2 encounter
-      await hostPage.locator('[data-coop-combat="frost-flame-lords"]').click();
-      await expect(hostPage.locator("#game-screen")).toContainText("Coop 2v2");
-      await expect(guestPage.locator("#game-screen")).toContainText("Coop 2v2", { timeout: 5000 });
+      await hostPage.locator('[data-coop-combat="frost-colossus-hunt"]').click();
+      await hostPage.locator("#confirm-dialog [data-dialog-confirm]").click();
+      await guestPage.locator("#confirm-dialog [data-dialog-confirm]").click();
+      await expect(hostPage.locator("#game-screen")).toContainText("2J ·", { timeout: 5000 });
+      await expect(guestPage.locator("#game-screen")).toContainText("2J ·", { timeout: 5000 });
 
       // Speed up stepping on Host and lower enemy HP so both players finish combat cleanly
       await hostPage.evaluate(async () => {
         const state = await import("/src/state.js");
         state.combat.stepDelayMs = 0;
-        state.combat.enemies[0].hp = 5;
-        state.combat.enemies[1].hp = 5;
+        state.combat.enemies[0].hp = 40;
+        Math.random = () => 0.5;
       });
 
       // Host's manual turn (Host agility 25 > Guest agility 20 > bosses speed 15)
       await expect(hostPage.locator('[data-attack="punch"]')).toBeVisible({ timeout: 5000 });
       await hostPage.locator('[data-attack="punch"]').click();
 
-      // After Host kills enemy 0, Guest (allies[1]) receives STATE and gets manual turn
+      // After the Host's strike, Guest (allies[1]) receives STATE and gets manual turn
       await expect(guestPage.locator('[data-attack="fire"]')).toBeVisible({ timeout: 5000 });
+      await hostPage.evaluate(async () => {
+        const state = await import("/src/state.js");
+        state.combat.enemies[0].hp = 1;
+      });
       await guestPage.locator('[data-attack="fire"]').click();
 
       // Both Host and Guest finish combat and return to Combat tab with rewards logged
@@ -1045,8 +1051,9 @@ test("speed-based turn order executes faster enemies sequentially before manual 
       await expect(guestPage.locator("[data-combat-zone]").first()).toBeVisible({ timeout: 5000 });
 
       const guestSave = await getSave(guestPage);
-      expect(guestSave.run.itemsFound).toBeGreaterThanOrEqual(1);
-      expect(guestSave.run.log.some(l => l.includes("Coop 2v2 remportée"))).toBe(true);
+      expect(guestSave.run.inventory["colossus-heart"]).toBe(1);
+      expect(guestSave.run.age).toBe(17);
+      expect(guestSave.run.log.some(l => l.includes("Le Colosse de givre est vaincu"))).toBe(true);
 
       await ctx.close();
     });

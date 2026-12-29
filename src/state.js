@@ -75,6 +75,7 @@ export function newRun() {
     selectedElementals: [],
     allyAutoModes: { player: false },
     quests: emptyQuests(),
+    birthRecord: null,
     log: []
   };
 }
@@ -166,6 +167,7 @@ export function normalizeRun(r) {
   r.shopStock = normalizeShopStock(r.shopStock, GAME_CONFIG.BASE_SHOP_SLOTS + discoveredCount);
 
   r.quests = normalizeQuests(r.quests);
+  r.birthRecord ??= null;
 
   r.masteryLevels ||= {};
   Object.keys(MASTERY_DOMAINS).forEach(id => {

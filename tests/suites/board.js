@@ -204,6 +204,54 @@ export function registerBoardTests() {
       expect(run.clearedZones).toEqual(["forest"]);
     });
 
+    test("an exploration can turn into an ambush where the enemy strikes first (#93)", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.stats.agility = 30;
+      });
+      await setRandom(page, 0);
+      await page.locator('[data-repeat="5"]').click();
+      await page.locator('[data-explore-zone="forest"]').click();
+      await expect(page.locator("#game-screen")).toContainText("Embuscade dans Forêt ancienne");
+      const combat = await page.evaluate(async () => {
+        const state = await import("/src/state.js");
+        return { first: state.combat.turnQueue[0].side, explorations: state.save.run.explorations, age: state.save.run.age };
+      });
+      expect(combat).toEqual({ first: "enemy", explorations: 0, age: 16 });
+    });
+
+    test("a consumable used in combat takes the turn (#49)", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.hp = 40;
+        save.run.stats.agility = 20;
+      });
+      await setRandom(page, 0.5);
+      await page.locator('[data-combat-zone="forest"]').click();
+      await page.locator(".combat-items summary").click();
+      await page.locator('[data-combat-use="health-potion"]').click();
+      await expect(page.locator(".battle-log")).toContainText("Utilisation : Potion de soin");
+      await expect(page.locator(".battle-log")).toContainText("inflige");
+      const { run } = await getSave(page);
+      expect(run.inventory["health-potion"]).toBeUndefined();
+      expect(run.hp).toBeGreaterThan(40);
+    });
+
+    test("the death recap lists what this life brought to the lineage (#71)", async ({ page }) => {
+      await startNewRun(page);
+      await patchSave(page, save => {
+        save.run.inventory["old-gem"] = 1;
+        save.run.weaponMastery.sword.xp = 25;
+        save.run.discoveredZones = ["forest"];
+        save.legacy.discoveries = ["forest"];
+      });
+      await endLife(page);
+      const recap = page.locator(".novelties");
+      await expect(recap).toContainText("Zones découvertes (1) : Forêt ancienne");
+      await expect(recap).toContainText("Objets obtenus");
+      await expect(recap).toContainText("Niveaux jamais atteints");
+    });
+
     test("the help lists every statistic with ways to raise it", async ({ page }) => {
       await startNewRun(page);
       await openPanel(page, "help");

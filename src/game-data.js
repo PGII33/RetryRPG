@@ -229,6 +229,10 @@ Object.keys(JOBS).filter(id => id !== "none").forEach(id => {
 });
 
 export const ITEMS = [
+  { id: "colossus-heart", name: "Cœur du colosse", kind: "equipment", rarity: "Mythique", price: 0, sell: 180, slot: "accessory1", bonus: { constitution: 2, defense: 4 }, req: {}, description: "Trophée du Colosse de givre, obtenu à deux joueurs." },
+  { id: "hydra-fang", name: "Croc de l'hydre", kind: "equipment", rarity: "Mythique", price: 0, sell: 240, slot: "accessory2", bonus: { agility: 2, attackSpeed: 3 }, req: {}, description: "Trophée de l'Hydre des tempêtes, obtenu à deux joueurs." },
+  { id: "abyss-mantle", name: "Manteau abyssal", kind: "equipment", rarity: "Mythique", price: 0, sell: 320, slot: "chest", bonus: { magic: 3, maxMana: 20, darknessRes: 20 }, req: {}, description: "Trophée du Dévoreur abyssal, obtenu à deux joueurs." },
+  { id: "titan-crown", name: "Couronne du titan", kind: "equipment", rarity: "Mythique", price: 0, sell: 500, slot: "helmet", bonus: { strength: 3, magic: 3, constitution: 3, luck: 3 }, req: {}, description: "Trophée du Titan des origines, obtenu à deux joueurs." },
   { id: "golem-core", name: "Noyau de golem", kind: "special", rarity: "Mythique", price: 0, sell: 200, classUnlock: "citadel", description: "Un cœur minéral indestructible permettant à un Gardien d'évoluer en Citadelle." },
   { id: "iron-sword", name: "Épée de fer", kind: "equipment", rarity: "Commun", slot: "main", weapon: "sword", price: 42, sell: 24, bonus: { strength: 1, accuracy: 2 }, req: { strength: 4 } },
   { id: "hunter-bow", name: "Arc du pisteur", kind: "equipment", rarity: "Inhabituel", slot: "main", weapon: "bow", price: 78, sell: 42, bonus: { agility: 2, accuracy: 4 }, req: { agility: 5 } },
@@ -397,6 +401,10 @@ export const ELEMENTALS = [
 ];
 
 export const CREATURES = {
+  "frost-colossus": { id: "frost-colossus", name: "Colosse de givre", hp: 320, defense: 14, speed: 10, power: 14, res: { slash: 25, pierce: 30, blunt: -20, fire: -35, ice: 80, wind: 20, earth: 10, magic: 10 }, attacks: ["avalanche", "titan-fist"] },
+  "storm-hydra": { id: "storm-hydra", name: "Hydre des tempêtes", hp: 450, defense: 16, speed: 16, power: 20, res: { slash: -20, pierce: 20, blunt: 20, fire: -25, ice: 20, wind: 75, earth: 10, magic: 15 }, attacks: ["venom-storm", "titan-fist"] },
+  "abyss-devourer": { id: "abyss-devourer", name: "Dévoreur abyssal", hp: 600, defense: 20, speed: 20, power: 26, res: { slash: 30, pierce: 30, blunt: 15, fire: 10, ice: 20, wind: 20, earth: -20, darkness: 85, magic: -10 }, attacks: ["void-wave", "titan-fist", "soul-shatter"] },
+  "origin-titan": { id: "origin-titan", name: "Titan des origines", hp: 850, defense: 26, speed: 24, power: 32, res: { slash: 35, pierce: 35, blunt: 25, fire: 35, ice: 35, wind: 35, earth: 35, magic: 25 }, attacks: ["cataclysm-blast", "titan-fist", "sovereign-judgment"] },
   "ancient-wolf": { id: "ancient-wolf", name: "Loup ancien", hp: 62, defense: 3, speed: 5, power: 5, res: { slash: -15, pierce: 0, blunt: 0, fire: -25, ice: 10, wind: 5, earth: 10, magic: 0 }, attacks: ["bite", "claw"] },
   "goblin-prowler": { id: "goblin-prowler", name: "Gobelin rôdeur", hp: 60, defense: 2, speed: 4, power: 5, res: { slash: 0, pierce: -10, blunt: -15, fire: 0, ice: 0, wind: 10, earth: 0, magic: 0 }, attacks: ["club-hit", "dart"] },
   "rusted-sentinel": { id: "rusted-sentinel", name: "Sentinelle rouillée", hp: 85, defense: 9, speed: 7, power: 8, res: { slash: 45, pierce: 40, blunt: -30, fire: 10, ice: 15, wind: 20, earth: -15, magic: 5 }, attacks: ["heavy-slam", "shield-bash"] },
@@ -541,6 +549,11 @@ export const ZONES = [
 ];
 
 export const ENEMY_ATTACKS = {
+  "titan-fist": { id: "titan-fist", name: "Poing titanesque", type: "physical", damage: "blunt", power: 18, accuracy: 88, target: "single", status: ["stun"], statusChance: 0.2 },
+  "avalanche": { id: "avalanche", name: "Avalanche", type: "magic", damage: "ice", power: 6, accuracy: 90, target: "all", status: ["slow"], statusChance: 0.4 },
+  "venom-storm": { id: "venom-storm", name: "Tempête de venin", type: "magic", damage: "wind", power: 6, accuracy: 92, target: "all", status: ["poison"], statusChance: 0.4 },
+  "void-wave": { id: "void-wave", name: "Vague du néant", type: "magic", damage: "darkness", power: 8, accuracy: 92, target: "all", status: ["blind"], statusChance: 0.4 },
+  "cataclysm-blast": { id: "cataclysm-blast", name: "Déflagration originelle", type: "magic", damage: "fire", power: 10, accuracy: 93, target: "all", status: ["burn"], statusChance: 0.5 },
   "bite": { id: "bite", name: "Morsure sauvage", type: "physical", damage: "pierce", power: 2, accuracy: 95, target: "single" },
   "claw": { id: "claw", name: "Coup de griffes", type: "physical", damage: "slash", power: 2, accuracy: 92, target: "single" },
   "club-hit": { id: "club-hit", name: "Coup de gourdin", type: "physical", damage: "blunt", power: 2, accuracy: 90, target: "single" },
@@ -599,12 +612,16 @@ export const ENEMY_ATTACKS = {
   "dragon-claws": { id: "dragon-claws", name: "Griffes du wyrm", type: "physical", damage: "slash", power: 11, accuracy: 94, target: "single", status: ["defenseDown"], statusChance: 0.35 }
 };
 
-export const COOP_ENCOUNTERS = [
-  { id: "frost-flame-lords", name: "Seigneurs des Élémentaires", difficulty: 8, description: "Duo feu & glace coordonnant brûlures et ralentissements.", enemies: ["ember-lord", "winter-warden"], hpScale: 1.5, reward: ["ember-pendant", "frost-orb"] },
-  { id: "iron-arcane-duo", name: "Gardiens de la Citadelle", difficulty: 10, description: "Un colosse blindé aux frappes physiques et un archimage de soutien.", enemies: ["iron-golem", "wandering-archmage"], hpScale: 1.65, reward: ["guardian-mail", "arcane-robe", "focus-tome"] },
-  { id: "shadow-celestial-pair", name: "Juges de la Faille", difficulty: 12, description: "Vitesse extrême, poison et assauts aériens implacables.", enemies: ["shadow-reaper", "silver-valkyrie"], hpScale: 1.4, reward: ["rogue-daggers", "swift-greaves", "ranger-longbow"] },
-  { id: "primordial-pantheon", name: "Souverains des Origines", difficulty: 15, description: "Le duo mythique ultime combinant flammes cendreuses et jugement éternel.", enemies: ["ash-dragon", "eternal-sovereign"], hpScale: 1.5, reward: ["mage-focus", "warrior-blade"] }
+/** Boss du mode 2J : `boss` désigne la créature, `trophy` la récompense exclusive de chaque survivant. */
+export const BOSSES = [
+  { id: "frost-colossus-hunt", name: "Le Colosse de givre", difficulty: 8, description: "Une montagne de glace qui balaie tout le groupe.", boss: "frost-colossus", trophy: "colossus-heart", gold: 150 },
+  { id: "storm-hydra-hunt", name: "L'Hydre des tempêtes", difficulty: 10, description: "Ses têtes crachent venin et bourrasques sur tout le monde.", boss: "storm-hydra", trophy: "hydra-fang", gold: 250 },
+  { id: "abyss-devourer-hunt", name: "Le Dévoreur abyssal", difficulty: 12, description: "Une ombre affamée qui aveugle avant de frapper.", boss: "abyss-devourer", trophy: "abyss-mantle", gold: 400 },
+  { id: "origin-titan-hunt", name: "Le Titan des origines", difficulty: 15, description: "Le plus grand péril connu de la lignée.", boss: "origin-titan", trophy: "titan-crown", gold: 700 }
 ];
+
+/** Les statistiques d'un boss suivent le nombre de joueurs : PV par joueur, puis bonus par joueur supplémentaire. */
+export const BOSS_SCALING = { powerPerExtraPlayer: 4, defensePerExtraPlayer: 2 };
 
 export const STATUS = {
   burn: "Brûlure",

@@ -14,6 +14,7 @@ import { bagPaneMarkup, equipmentPanelMarkup, marketPaneMarkup } from "./ui-inve
 import { battleLogMarkup, combatMarkup } from "./ui-combat.js";
 import { questPaneMarkup } from "./ui-quests.js";
 import { coopPanelMarkup } from "./ui-coop.js";
+import { duelMarkup } from "./ui-duel.js";
 import { journalPanelMarkup, miniJournalMarkup } from "./ui-journal.js";
 import { codexPanelMarkup } from "./ui-codex.js";
 import { helpPanelMarkup } from "./ui-help.js";
@@ -46,7 +47,7 @@ const PANELS = {
   game: gamePanelMarkup,
   list: listPanelMarkup
 };
-const PANEL_TITLES = { ...Object.fromEntries(MENUS), group: "Groupe complet", character: "Personnage", duo: "Duo 2v2" };
+const PANEL_TITLES = { ...Object.fromEntries(MENUS), group: "Groupe complet", character: "Personnage", duo: "Duo 2J" };
 
 const $ = selector => document.querySelector(selector);
 
@@ -128,7 +129,7 @@ export function renderGame() {
     $("#status-bar").innerHTML = statusBarMarkup(inCombat);
     $("#stats-bar").innerHTML = statsBarMarkup();
     $("#repeat-bar").innerHTML = repeatBarMarkup();
-    $("#tab-content").innerHTML = inCombat ? combatMarkup() : boardMarkup();
+    $("#tab-content").innerHTML = inCombat ? (combat.isDuel ? duelMarkup() : combatMarkup()) : boardMarkup();
     $("#side").innerHTML = sideMarkup();
     $("#foot").innerHTML = inCombat ? "" : footMarkup();
   });

@@ -10,6 +10,7 @@ import { registerBoardTests } from "./suites/board.js";
 import { registerQuestTests } from "./suites/quests.js";
 import { registerCodexTests } from "./suites/codex.js";
 import { registerUiFeedbackTests } from "./suites/ui-feedback.js";
+import { registerDuoTests } from "./suites/duo.js";
 
 test.beforeEach(async ({ page }) => {
   await resetBrowserSave(page);
@@ -25,3 +26,4 @@ registerBoardTests();
 registerQuestTests();
 registerCodexTests();
 registerUiFeedbackTests();
+registerDuoTests();

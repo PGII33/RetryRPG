@@ -30,7 +30,7 @@ export function observeCodex() {
   discover("items", [...Object.keys(r.inventory), ...Object.values(r.equipment)]);
   discover("allies", [...COMPANIONS, ...ELEMENTALS].map(ally => ally.id).filter(id => r.unlockedCompanions.includes(id) || r.unlockedElementals.includes(id)));
   discover("attacks", knownAttacks(r));
-  if (!combat) return;
+  if (!combat || combat.isDuel) return;
   combat.enemies.forEach(({ id }) => (save.legacy.codex.creatures[id] ??= 0));
   discover("statuses", [...combat.allies, ...combat.enemies].flatMap(unit => (unit.statuses || []).map(status => status.id || status)));
 }

@@ -258,6 +258,14 @@ export function allEnemiesDead(c) {
   return (c?.enemies || []).every(e => e.hp <= 0);
 }
 
+/** Personnage d'un joueur, hôte ou invité. */
+export const isPlayerUnit = unit => Boolean(unit?.isPlayer || unit?.isGuest);
+
+/** Unité que commande le joueur invité : son personnage et les alliés qu'il a amenés. */
+export const isGuestControlled = unit => Boolean(unit?.isGuest || unit?.owner === "guest");
+
+/** À deux joueurs, le combat est perdu quand les deux personnages sont tombés, même s'il reste des alliés. */
 export function allAlliesDead(c) {
-  return (c?.allies || []).every(a => a.hp <= 0);
+  const allies = c?.allies || [];
+  return (c?.isCoop ? allies.filter(isPlayerUnit) : allies).every(a => a.hp <= 0);
 }

@@ -4,7 +4,7 @@ import {
   abandonLife, acceptQuest, buy, buyAndEquip, buyCompanion, chooseClass, chooseJob, claimQuest, doAction, dropQuest, equip, equipAttackToSlot, exploreZone,
   removeAttackFromSlot, sell, setAttack, startLife, toggleCompanion, toggleElemental, unlockElemental, useItem
 } from "./src/actions.js";
-import { autoTurn, chooseAttack, selectTarget, setFullAuto, startCombat, startCoopCombat, toggleAllyAuto } from "./src/combat.js";
+import { autoTurn, chooseAttack, selectTarget, setFullAuto, startCombat, requestDuoFight, duelAttack, duelUseItem, toggleAllyAuto, useCombatItem } from "./src/combat.js";
 import { acceptGuestAnswer, createHostSession, disconnectCoop, joinHostSession } from "./src/coop.js";
 import { notify, warn } from "./src/feedback.js";
 import { repeatAction } from "./src/repeat.js";
@@ -60,7 +60,8 @@ function copyCoopCode() {
 
 /** Chaque clé correspond à un attribut `data-*` (en camelCase) porté par un bouton. */
 const COMBAT_CLICKS = {
-  attack: id => chooseAttack(id),
+  attack: id => (combat.isDuel ? duelAttack(id) : chooseAttack(id)),
+  combatUse: id => (combat.isDuel ? duelUseItem(id) : useCombatItem(id)),
   selectTarget,
   toggleAllyAuto,
   autoTurn: () => autoTurn(),
@@ -110,7 +111,8 @@ const GAME_CLICKS = {
   coopAccept: () => acceptGuestAnswer(fieldValue("#coop-answer-input")).catch(err => warn(err?.message || "Code réponse invalide.")),
   coopJoin: () => joinHostSession(fieldValue("#coop-offer-input")).catch(err => warn(err?.message || "Code d'offre invalide.")),
   coopDisconnect: () => disconnectCoop(),
-  coopCombat: startCoopCombat
+  coopCombat: id => requestDuoFight("boss", id),
+  coopDuel: () => requestDuoFight("duel")
 };
 
 const LEGACY_CLICKS = {

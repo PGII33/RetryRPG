@@ -6,7 +6,6 @@ import { itemName } from "./game-helpers.js";
 import { save, combat, grantRunItem, persist, qty, removeItem } from "./state.js";
 import { eligibleShopItems } from "./stock.js";
 import { isZoneLocked } from "./activities.js";
-import { spendGold } from "./economy.js";
 import { log } from "./gains.js";
 import { QUEST_TYPES, questObjective } from "./quest-rules.js";
 import { renderGame } from "./render.js";
@@ -18,7 +17,6 @@ const STEP_VALUE = {
   explore: difficulty => 12 + 6 * difficulty
 };
 const DELIVERY_MARGIN = 1.3;
-const TRADE_DISCOUNT = 0.8;
 const DELIVERABLE_KINDS = ["material", "ingredient", "valuable"];
 const ROLL_ATTEMPTS = 12;
 
@@ -62,11 +60,6 @@ const QUEST_ROLLS = {
     if (!target) return null;
     const need = item(target).price > 40 ? between(1, 2) : between(3, 5);
     return { target, need, deadline: null, ...rollReward(item(target).price * need * DELIVERY_MARGIN) };
-  },
-  trade() {
-    const budget = Math.max(60, (save.run.gold || 0) * 1.5);
-    const reward = pickRandom(eligibleShopItems().filter(i => i.price >= 30 && i.price <= budget));
-    return { target: reward.id, need: 1, gold: 0, item: reward.id, cost: roundTo5(reward.price * TRADE_DISCOUNT), deadline: null };
   }
 };
 
@@ -155,21 +148,15 @@ function commit() {
   renderGame();
 }
 
-/** Accepte une quête proposée ; une affaire se règle aussitôt. */
+/** Accepte une quête proposée. */
 export function acceptQuest(uid) {
   if (combat || !save.run) return;
   const { quests } = save.run;
   const quest = findQuest(quests.offers, uid);
   if (!quest) return;
-  if (quest.type === "trade") {
-    if ((save.run.gold || 0) < quest.cost) return warn(`Or insuffisant (${fmtGold(quest.cost)} requis).`);
-    spendGold(quest.cost);
-    giveReward(quest);
-  } else {
-    if (quests.active.length >= MAX_ACTIVE_QUESTS) return warn(`Vous suivez déjà ${MAX_ACTIVE_QUESTS} quêtes.`);
-    quests.active.push(quest);
-    log(`Quête acceptée : ${questObjective(quest)} (${questReward(quest)}).`);
-  }
+  if (quests.active.length >= MAX_ACTIVE_QUESTS) return warn(`Vous suivez déjà ${MAX_ACTIVE_QUESTS} quêtes.`);
+  quests.active.push(quest);
+  log(`Quête acceptée : ${questObjective(quest)} (${questReward(quest)}).`);
   quests.offers = quests.offers.filter(other => other !== quest);
   commit();
 }

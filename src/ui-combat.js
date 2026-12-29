@@ -1,8 +1,10 @@
 import { STATUS } from "./game-data.js";
 import { attackById } from "./catalog.js";
 import { esc, fmtNumber } from "./format.js";
-import { save, combat } from "./state.js";
+import { save, combat, qty } from "./state.js";
+import { bagConsumables, effectText } from "./consumables.js";
 import { coopState } from "./coop.js";
+import { isGuestControlled, isPlayerUnit } from "./combat-units.js";
 import { attackCard, companionAttackCard, DAMAGE_LABELS } from "./ui-attacks.js";
 import { gaugeMarkup } from "./ui-shared.js";
 
@@ -27,8 +29,12 @@ const lastHitMarkup = (unit, turn) => (unit.lastHit?.turn >= turn - 1 ? deltaMar
 function unitType(ally) {
   if (ally.isPlayer) return "Vous";
   if (ally.isGuest) return "Joueur 2";
-  return ally.isElemental ? "Invocation" : "Mercenaire";
+  const kind = ally.isElemental ? "Invocation" : "Mercenaire";
+  return ally.owner === "guest" ? `${kind} J2` : kind;
 }
+
+/** À deux, chacun ne commande que son personnage et ses alliés. */
+const isMine = (unit, c) => !c.isCoop || isGuestControlled(unit) === (coopState.role === "guest");
 
 function unitClasses(unit, c) {
   return [
@@ -69,10 +75,7 @@ function roundMarkup(c) {
 }
 
 function allyMarkup(ally, idx, c) {
-  const canToggleAuto = !(
-    c.isCoop &&
-    ((coopState.role === "host" && ally.isGuest) || (coopState.role === "guest" && !ally.isGuest))
-  );
+  const canToggleAuto = isMine(ally, c);
   const active = c.waitingForAllyIndex === idx && !c.isStepping;
   const statuses = formatStatuses(ally.statuses);
   return `<article class="unit ${ally.isGuest ? "partner" : ally.isPlayer ? "self" : "ally"} ${unitClasses(ally, c)}${active ? " unit-active-turn" : ""}" data-unit-uid="${ally.uid}">
@@ -111,13 +114,12 @@ function choicesMarkup(c) {
   const active = Number.isInteger(index) ? c.allies[index] : null;
   if (c.isStepping || !active) return '<p class="notice" role="status">Tour en cours…</p>';
 
-  const isMine = !c.isCoop || (coopState.role === "guest" ? index === 1 : index === 0);
-  if (!isMine) return `<p class="notice partner" role="status">En attente de l'action de <b>${esc(active.name)}</b>…</p>`;
+  if (!isMine(active, c)) return `<p class="notice partner" role="status">En attente de l'action de <b>${esc(active.name)}</b>…</p>`;
   if (active.auto) {
     return `<p class="notice">L'automatisation contrôle <b>${esc(active.name)}</b>. <button type="button" class="primary-button" data-auto-turn>Résoudre le tour automatique</button></p>`;
   }
 
-  const own = active.isPlayer || active.isGuest;
+  const own = isPlayerUnit(active);
   const known = (own ? save.run.equippedAttacks : active.attacks).filter(Boolean);
   const target = c.enemies[c.selectedTarget]?.hp > 0 ? c.enemies[c.selectedTarget] : c.enemies.find(e => e.hp > 0);
   const cards = (known.length ? known : ["punch"]).map((id, i) => {
@@ -125,7 +127,16 @@ function choicesMarkup(c) {
     const key = ATTACK_KEYS[i] || "";
     return own ? attackCard(attack, { target, key }) : companionAttackCard(attack, active, { target, key });
   });
-  return `<h2>Tour de ${esc(active.name)} — Choisir une attaque${target ? ` <span class="muted">sur ${esc(target.name)}</span>` : ""}</h2><div class="attack-grid">${cards.join("")}</div>`;
+  return `<h2>Tour de ${esc(active.name)} — Choisir une attaque${target ? ` <span class="muted">sur ${esc(target.name)}</span>` : ""}</h2><div class="attack-grid">${cards.join("")}</div>${own ? itemsMarkup() : ""}`;
+}
+
+/** Sac ouvert en combat : utiliser un consommable prend le tour. */
+function itemsMarkup() {
+  const buttons = bagConsumables().map(
+    entry => `<button type="button" class="mini" data-combat-use="${entry.id}">${esc(entry.name)} ×${fmtNumber(qty(entry.id))} <span class="muted">${effectText(entry.id)}</span></button>`
+  );
+  return `<details class="combat-items" data-keep-open="combat-items"><summary>Objets (${buttons.length}) · un objet prend le tour</summary>
+    <div class="chips">${buttons.join("") || '<p class="empty">Aucun consommable dans le sac.</p>'}</div></details>`;
 }
 
 export function combatMarkup() {
@@ -134,7 +145,7 @@ export function combatMarkup() {
   const auto = c.isCoop
     ? ""
     : `<button type="button" class="full-auto${fullAuto ? " active" : ""}" data-full-auto="${fullAuto ? "off" : "on"}" data-key="p" aria-pressed="${fullAuto}"><kbd>P</kbd> ${fullAuto ? "Reprendre la main" : "Tout en auto"}</button>`;
-  const partner = c.isCoop ? `<span class="partner-link">Coop 2v2 · ${esc(coopState.remoteSnapshot?.name || "Partenaire")}</span>` : "";
+  const partner = c.isCoop ? `<span class="partner-link">2J · ${esc(coopState.remoteSnapshot?.name || "Partenaire")}</span>` : "";
   return `<div class="fight">
     <div class="fight-bar"><b>${esc(c.zone?.name || "Combat")}</b><span class="muted">Tour ${fmtNumber(c.turn)}</span>${partner}${auto}</div>
     ${roundMarkup(c)}

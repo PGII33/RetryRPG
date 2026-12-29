@@ -1,26 +1,30 @@
 import {
-  ATTACKS, CLASSES, COMPANIONS, CREATURES, ELEMENTALS, ELEMENTS, ENEMY_ATTACKS, ITEMS, JOBS, SLOTS, STATUS, WEAPONS, ZONES
+  ATTACKS, BOSSES, CLASSES, COMPANIONS, CREATURES, ELEMENTALS, ELEMENTS, ENEMY_ATTACKS, ITEMS, JOBS, SLOTS, STATUS, WEAPONS, ZONES
 } from "./game-data.js";
 import { ENEMY_STATUS_EFFECTS, PLAYER_STATUS_EFFECTS } from "./status-config.js";
-import { attackById } from "./catalog.js";
+import { attackById, item } from "./catalog.js";
 import { esc, fmtBonuses, fmtGold, fmtNumber, statName } from "./format.js";
 import { itemBonuses, itemName } from "./game-helpers.js";
 import { save } from "./state.js";
 import { eligibleShopItems } from "./stock.js";
 import { DAMAGE_LABELS } from "./ui-attacks.js";
-import { zoneRequirement, zoneRewards } from "./ui-shared.js";
+import { zoneRequirement } from "./ui-shared.js";
 import { uiState } from "./ui-state.js";
 
 const codex = () => save.legacy.codex;
 const isKnownZone = zone => (save.legacy.discoveries || []).includes(zone.id);
 const attackNames = ids => ids.map(id => attackById(id)?.name).filter(Boolean).join(", ");
 
-/** Zones déjà découvertes, puis le nombre de celles qui restent secrètes. */
-function placesText(zones) {
-  const known = zones.filter(isKnownZone).map(zone => zone.name);
-  const hidden = zones.length - known.length;
-  return [...known, hidden ? `${hidden} zone(s) inconnue(s)` : ""].filter(Boolean).join(", ");
+/** Noms des entrées déjà connues, puis le nombre de celles qui restent secrètes. */
+function maskedText(entries, knows, secret) {
+  const known = entries.filter(knows).map(entry => entry.name);
+  const hidden = entries.length - known.length;
+  return [...known, hidden ? `${hidden} ${secret}` : ""].filter(Boolean).join(", ");
 }
+
+const placesText = zones => maskedText(zones, isKnownZone, "zone(s) inconnue(s)");
+const isKnownCreature = creature => creature.id in codex().creatures;
+const isKnownItem = entry => codex().items.includes(entry.id);
 
 function creatureEntry(creature) {
   const resistances = Object.entries(creature.res).filter(([, value]) => value).sort((a, b) => a[1] - b[1]);
@@ -31,7 +35,7 @@ function creatureEntry(creature) {
       ["Défense", creature.defense],
       ["Vitesse", creature.speed],
       ["Attaques", creature.attacks.map(id => ENEMY_ATTACKS[id]?.name).filter(Boolean).join(", ")],
-      ["Lieu", placesText(ZONES.filter(zone => zone.encounters.flat().includes(creature.id))) || "Combats en duo"]
+      ["Lieu", placesText(ZONES.filter(zone => zone.encounters.flat().includes(creature.id))) || "Boss à deux joueurs"]
     ],
     traits: resistances.map(([type, value]) => ({ text: `${DAMAGE_LABELS[type] || type} ${value > 0 ? "+" : ""}${value} %`, weak: value < 0 }))
   };
@@ -40,7 +44,8 @@ function creatureEntry(creature) {
 function itemEntry(entry) {
   const requirements = Object.entries(entry.req || {}).map(([id, value]) => `${statName(id)} ${value}`).join(", ");
   const places = placesText(ZONES.filter(zone => zone.reward.includes(entry.id)));
-  const sources = [eligibleShopItems().includes(entry) ? "Marché" : "", places].filter(Boolean).join(", ");
+  const trophy = BOSSES.find(boss => boss.trophy === entry.id);
+  const sources = [eligibleShopItems().includes(entry) ? "Marché" : "", places, trophy && `Boss : ${trophy.name}`].filter(Boolean).join(", ");
   return {
     subtitle: [entry.rarity, SLOTS[entry.slot], WEAPONS[entry.weapon]].filter(Boolean).join(" · "),
     description: entry.description,
@@ -76,7 +81,11 @@ function allyEntry(ally) {
 const zoneEntry = zone => ({
   subtitle: `Difficulté ${zone.difficulty}`,
   description: zone.description,
-  facts: [["Prérequis", zoneRequirement(zone)], ["Ennemis", zone.enemy.join(", ")], ["Ressources", zoneRewards(zone)]]
+  facts: [
+    ["Prérequis", zoneRequirement(zone)],
+    ["Ennemis", maskedText([...new Set(zone.encounters.flat())].map(id => CREATURES[id]), isKnownCreature, "ennemi(s) inconnu(s)")],
+    ["Ressources", maskedText(zone.reward.map(item), isKnownItem, "ressource(s) inconnue(s)")]
+  ]
 });
 
 const attackEntry = attack => ({
@@ -130,8 +139,8 @@ const withIds = catalog => Object.entries(catalog).filter(([id]) => id !== "none
 
 /** Rayons du Codex : tout ce qui existe, ce que la lignée connaît et la fiche d'une entrée. */
 const SHELVES = [
-  { id: "creatures", label: "Monstres", all: () => Object.values(CREATURES), knows: entry => entry.id in codex().creatures, describe: creatureEntry },
-  { id: "items", label: "Objets", all: () => ITEMS, knows: entry => codex().items.includes(entry.id), describe: itemEntry },
+  { id: "creatures", label: "Monstres", all: () => Object.values(CREATURES), knows: isKnownCreature, describe: creatureEntry },
+  { id: "items", label: "Objets", all: () => ITEMS, knows: isKnownItem, describe: itemEntry },
   { id: "allies", label: "Alliés", all: () => [...COMPANIONS, ...ELEMENTALS], knows: entry => codex().allies.includes(entry.id), describe: allyEntry },
   { id: "zones", label: "Zones", all: () => ZONES, knows: isKnownZone, describe: zoneEntry },
   { id: "attacks", label: "Attaques", all: () => ATTACKS, knows: entry => codex().attacks.includes(entry.id), describe: attackEntry },
